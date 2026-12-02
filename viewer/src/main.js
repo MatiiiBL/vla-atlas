@@ -216,16 +216,30 @@ $("play").addEventListener("click", () => {
   }
 });
 for (const [id, mode] of [["view-orbit", "orbit"], ["view-policy", "policy"]]) {
-  $(id).addEventListener("click", () => {
-    replay.setMode(mode);
-    $("view-orbit").classList.toggle("on", mode === "orbit");
-    $("view-policy").classList.toggle("on", mode === "policy");
-  });
+  $(id).addEventListener("click", () => setView(mode));
 }
 
 // ---------- boot ----------
-async function selectRun(runId) {
-  const run = state.atlas.runs.find((r) => r.run_id === runId);
+const NOTE_ORBIT =
+  "3D replay from recorded body poses. Lighting here is an approximation of the simulator's; the camera image on the right is the exact frame the policy saw.";
+const NOTE_POLICY =
+  "The policy camera's pose, mirrored left-right to match the policy's image: LIBERO turns MuJoCo's upside-down render by 180°, so the policy is trained and run on mirrored images. The orbit view is not mirrored.";
+
+// Deep links: ?run=<run_id>&episode=<episode_id>&view=policy|orbit
+const params = new URLSearchParams(location.search);
+
+function setView(mode) {
+  replay.setMode(mode);
+  // LIBERO rotates MuJoCo's upside-down render by 180 degrees, which leaves the policy's image
+  // mirrored left-right. Mirror the 3D view the same way so the two match side by side.
+  $("three-canvas").classList.toggle("mirrored", mode === "policy");
+  $("stage-note").textContent = mode === "policy" ? NOTE_POLICY : NOTE_ORBIT;
+  $("view-orbit").classList.toggle("on", mode === "orbit");
+  $("view-policy").classList.toggle("on", mode === "policy");
+}
+
+async function selectRun(runId, episodeId = null) {
+  const run = state.atlas.runs.find((r) => r.run_id === runId) ?? state.atlas.runs[0];
   state.run = run;
   state.level = null;
   $("factor-desc").textContent = run.factor_description;
@@ -234,7 +248,7 @@ async function selectRun(runId) {
   await replay.load(`${DATA}/runs/${run.run_id}/scene`);
   drawRateChart(run);
   drawMatrix(run);
-  const first = run.episodes.find((e) => e.success) ?? run.episodes[0];
+  const first = run.episodes.find((e) => e.id === episodeId) ?? run.episodes.find((e) => e.success) ?? run.episodes[0];
   await openEpisode(run, first.id);
 }
 
@@ -256,7 +270,10 @@ async function boot() {
     sel.appendChild(o);
   }
   sel.addEventListener("change", () => selectRun(sel.value));
-  await selectRun(state.atlas.runs[0].run_id);
+  const runId = params.get("run") ?? state.atlas.runs[0].run_id;
+  sel.value = runId;
+  await selectRun(runId, params.get("episode"));
+  if (params.get("view") === "policy") setView("policy");
   window.addEventListener("resize", () => state.run && drawRateChart(state.run));
 }
 

@@ -50,14 +50,14 @@
               <button id="view-orbit" class="seg on" type="button">Orbit</button>
               <button id="view-policy" class="seg" type="button">Policy camera</button>
             </div>
-            <p class="stage-note">
+            <p class="stage-note" id="stage-note">
               3D replay from recorded body poses. Lighting here is an approximation of the
               simulator's; the camera image on the right is the exact frame the policy saw.
             </p>
           </div>
           <aside class="side">
             <video id="policy-video" muted playsinline preload="auto"></video>
-            <p class="video-label">What the policy saw (agentview camera, 360×360)</p>
+            <p class="video-label">What the policy saw: the agentview camera at 360×360, mirrored left-right by LIBERO's convention</p>
             <blockquote id="instruction" class="instruction"></blockquote>
             <p id="outcome" class="outcome"></p>
             <svg id="action-chart" role="img" aria-label="Commanded end-effector translation over time"></svg>
