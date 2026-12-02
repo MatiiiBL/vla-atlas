@@ -33,6 +33,18 @@ also gives the evidence for each choice below.
   initial-state × level grid, and a replay (3D scene from the recorded poses,
   the policy's camera video, the instruction, the actions and the outcome on
   one timeline). It builds to plain static files with relative URLs.
+- **A web-sized scene** (`viewer/tools/pack-scene.mjs`): the raw MuJoCo export
+  is 23.1 MB (9.8 MB gzipped, 250k triangles). The packer simplifies each mesh
+  with [meshoptimizer](https://github.com/zeux/meshoptimizer) up to an error
+  that grows with its distance from the policy camera (0.25 mm per metre, so
+  far objects get simpler geometry), quantizes it, encodes it with
+  meshoptimizer's codec, and stores identical textures once, as JPEG. The
+  result is 0.92 MB (0.78 MB gzipped, 84k triangles), and runs of the same
+  scene share one copy. Rendered side by side in headless Chromium (10 views,
+  two episodes, orbit and policy camera), the mean pixel difference from the
+  unpacked scene is under 1/255, and about 1% of pixels differ by more than
+  8/255, along silhouettes and texture detail. One change is visible: the
+  robot, which MuJoCo stores with flat per-face normals, is now smooth-shaded.
 
 ## What does not exist yet
 
@@ -42,8 +54,6 @@ also gives the evidence for each choice below.
 - Enough episodes to say much. Four episodes per level cannot separate a
   lighting effect from chance (see below); the next milestone is 20 or more
   initial states per level, with several seeds each.
-- A web-ready scene: the exported scene is 23 MB (8.4 MB gzipped) and needs
-  decimation before it goes on a site.
 - Anything about real robots. These are simulated episodes.
 
 ## Results
@@ -160,15 +170,17 @@ python scripts/lerobot_eval_local.py --policy.path=$HOME/vla-atlas-data/models/s
 python scripts/run_sweep.py --run-id slice1-lighting --factor lighting \
   --levels 0.15 0.35 0.6 1.0 1.6 --init-states 0 1 2 3
 python scripts/run_sweep.py --run-id slice1-repeat --factor lighting --levels 1.0 --init-states 0 1 2 3
+(cd viewer && npm ci)   # the scene packer (Node) needs viewer/node_modules
 python scripts/summarize.py slice1-lighting slice1-repeat --viewer   # results/ + viewer/public/data/
 python scripts/plot_atlas.py slice1-lighting && python scripts/levels_strip.py slice1-lighting
 
-cd viewer && npm ci && npx vite build && npx vite preview   # or serve viewer/dist/ with any static server
+cd viewer && npx vite build && npx vite preview   # or serve viewer/dist/ with any static server
 ```
 
 The viewer opens on the first successful episode; `?run=slice1-lighting&episode=lighting-1.6_init00_r0&view=policy`
 links straight to one episode and camera. `viewer/dist/` is plain static files with relative URLs. I checked it
-served from a subfolder inside an iframe, as a Next.js `public/` folder would serve it.
+served from a subfolder inside an iframe, as a Next.js `public/` folder would serve it (again after the scene
+packing, from `/deep/sub/new/` in an iframe: deep link, policy view, video and replay all loaded, no errors).
 
 `run_sweep.py` refuses to run from a tree with uncommitted changes, so every
 result names a commit.

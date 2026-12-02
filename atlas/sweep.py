@@ -25,7 +25,6 @@ from pathlib import Path
 import numpy as np
 
 from atlas import integration
-from atlas.export_scene import export_scene
 
 integration.register()
 
@@ -160,6 +159,8 @@ def run_episode(cfg, level, init_state, repeat, policy, pre, post, env_pre, env_
     seed = cfg.seed_base + init_state  # same seed at every level: paired across levels
 
     vec = make_vector_env(cfg, level, init_state)
+    if export_scene_once:
+        vec._envs[0].export_stock_scene_to = run_dir / "scene"
     poses, frames, stamps = [], [], []
 
     def record(env):
@@ -191,8 +192,6 @@ def run_episode(cfg, level, init_state, repeat, policy, pre, post, env_pre, env_
     wall_s = time.perf_counter() - t0
 
     inner = vec._envs[0]
-    if export_scene_once:
-        export_scene(inner.atlas_model(), run_dir / "scene")
     instruction = inner.task_description
     factor_info = inner.factor_info
     init_used = inner.atlas_init_state_id()

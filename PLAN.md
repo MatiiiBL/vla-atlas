@@ -159,12 +159,17 @@ so the atlas can show large effects and cannot show small ones.
 
 Static files only: `viewer/dist/` plus a `data/` folder. It needs no server
 code, so a Next.js site can serve it from `public/` (or an iframe) under any
-path. Data per run: `scene.json` + `meshes.bin` + textures once, and per
+path. Data: one packed scene per distinct scene (`data/scenes/<hash>/`:
+`scene.json` + meshoptimizer-encoded `meshes.bin` + JPEG textures), and per
 episode `meta.json` (instruction, outcome, actions), `poses.bin` (float32 body
 poses per step) and `agentview.mp4`.
 
-Size: about 0.3 MB of poses and 0.1–0.3 MB of video per episode, and about
-23 MB for the scene as exported today (8.4 MB gzipped; 292k triangles, mostly the robot and two 42k-triangle bowls; it needs decimation before it goes on a site), so 500 episodes come to about 200–300 MB. That
+Size: about 0.3 MB of poses and 0.1–0.3 MB of video per episode. The scene was
+23.1 MB raw (9.8 MB gzipped, 250k triangles, mostly the robot and two
+42k-triangle bowls). Packed by `viewer/tools/pack-scene.mjs` it is 0.92 MB
+(0.78 MB gzipped, 84k triangles), with a mean pixel difference under 1/255
+in side-by-side renders (done 2026-12-02). So 500 episodes come to about
+200–300 MB, almost all of it poses and video. That
 is too much to put in git or in a site repo, so the atlas data for the site
 will need hosting (decision for Matías: a release asset, a bucket, or a
 subset).
@@ -196,7 +201,7 @@ subset).
 | | what | done when |
 | --- | --- | --- |
 | M0 | environment, calibration, vertical slice (lighting: 5 levels × 4 initial states, a repeatability check, the viewer) | **done 2026-12-02** (README has the numbers) |
-| M1 | calibration at scale: 50 episodes on the stock task, several seeds per initial state; pick tasks with a stock rate between about 40% and 90%; decimate the exported scene for the web | baseline with an interval |
+| M1 | calibration at scale: 50 episodes on the stock task, several seeds per initial state; pick tasks with a stock rate between about 40% and 90%; decimate the exported scene for the web (**done 2026-12-02**) | baseline with an interval |
 | M2 | runtime factors: colour, texture, wording, camera; 20 initial states per level | 4 factor sweeps + charts |
 | M3 | generated scenes: distractors, layout, size, with sampled and saved initial states | 3 more sweeps |
 | M4 | viewer: atlas overview across factors, episode filters, embed test in a Next.js page (local only) | Matías's review |

@@ -5,11 +5,19 @@
 Writes results/<run_id>/summary.json and results/<run_id>/episodes.jsonl (small,
 committed: the numbers), and with --viewer, viewer/public/data/ (scene,
 poses, videos: large, not committed).
+
+The viewer gets each scene packed for the web (viewer/tools/pack-scene.mjs:
+simplified, quantized, meshopt-compressed, textures deduplicated) under
+data/scenes/<hash of the raw export>/, so runs of the same scene share one copy.
+Packing needs Node and `npm ci` in viewer/.
 """
 import argparse
+import hashlib
 import json
 import math
 import shutil
+import subprocess
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -86,16 +94,63 @@ def summarize(run_id: str, results_dir: Path) -> dict:
     return summary
 
 
+def stock_scene_json(raw_scene: Path, first_meta: dict) -> bytes:
+    """The raw scene.json with stock lights. Exports made before scene.json had a "stock" flag were
+    written after the run's first episode had scaled every light by its level; undo that from the
+    stock values the episode recorded (the viewer applies each episode's level itself)."""
+    scene = json.loads((raw_scene / "scene.json").read_text())
+    if "stock" not in scene and first_meta["factor"] == "lighting" and first_meta["level"] != 1.0:
+        lv, info = first_meta["level"], first_meta["factor_info"]
+        for light, diffuse in zip(scene["lights"], info["light_diffuse_stock"]):
+            light["diffuse"] = [round(x, 4) for x in diffuse]  # recorded from float32
+            light["ambient"] = [round(x / lv, 4) for x in light["ambient"]]
+        scene["headlight"] = {"diffuse": [round(x, 4) for x in info["headlight_diffuse_stock"]],
+                              "ambient": [round(x / lv, 4) for x in scene["headlight"]["ambient"]]}
+    scene["stock"] = True
+    # canonical bytes, so the same scene hashes the same whichever run exported it
+    return json.dumps(scene, sort_keys=True, separators=(",", ":")).encode()
+
+
+def pack_scene(raw_scene: Path, first_meta: dict, first_frame: np.ndarray, dest: Path) -> str:
+    """Pack a raw scene export for the web, once per distinct scene. Returns its path under dest."""
+    scene_json = stock_scene_json(raw_scene, first_meta)
+    h = hashlib.sha256(b"scene.json" + scene_json)
+    for f in sorted(raw_scene.iterdir()):
+        if f.name != "scene.json":
+            h.update(f.name.encode())
+            h.update(f.read_bytes())
+    rel = f"scenes/{h.hexdigest()[:12]}"
+    out = dest / rel
+    if not (out / "scene.json").exists():
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = Path(tmp) / "raw"
+            shutil.copytree(raw_scene, raw)
+            (raw / "scene.json").write_bytes(scene_json)
+            # Every body's pose at step 0: the packer simplifies meshes far from the policy camera more.
+            frame = Path(tmp) / "frame.json"
+            frame.write_text(json.dumps({"poses": np.round(first_frame, 6).tolist()}))
+            res = subprocess.run(["node", str(REPO / "viewer" / "tools" / "pack-scene.mjs"), str(raw),
+                                  str(out), "--frame", str(frame)], capture_output=True, text=True)
+            if res.returncode != 0:
+                raise RuntimeError(f"pack-scene failed (run `npm ci` in viewer/?):\n{res.stderr}")
+            report = json.loads(res.stdout)
+            print(f"packed {raw_scene} -> {rel}: {report['triangles'][0]} -> {report['triangles'][1]} triangles, "
+                  f"meshes.bin {report['meshes_bin'] / 1e6:.2f} MB")
+    return rel
+
+
 def export_viewer(summary: dict, dest: Path) -> dict:
     run_id = summary["run_id"]
     src = P.DATA / "runs" / run_id
     dst = dest / "runs" / run_id
     if dst.exists():
         shutil.rmtree(dst)
-    shutil.copytree(src / "scene", dst / "scene")
+    lines = [json.loads(line) for line in (src / "episodes.jsonl").read_text().splitlines() if line.strip()]
+    first_dir = src / "episodes" / lines[0]["episode_id"]
+    first_meta = json.loads((first_dir / "meta.json").read_text())
+    scene = pack_scene(src / "scene", first_meta, np.load(first_dir / "poses.npy")[0], dest)
     episodes = []
-    for line in (src / "episodes.jsonl").read_text().splitlines():
-        e = json.loads(line)
+    for e in lines:
         ed = dst / "episodes" / e["episode_id"]
         ed.mkdir(parents=True)
         meta = json.loads((src / "episodes" / e["episode_id"] / "meta.json").read_text())
@@ -110,6 +165,7 @@ def export_viewer(summary: dict, dest: Path) -> dict:
     n_per = summary["levels"][0]["n"] if summary["levels"] else 0
     return {
         "run_id": run_id,
+        "scene": scene,
         "factor": summary["factor"],
         "factor_description": summary["factor_description"],
         "instruction": summary["instruction"],

@@ -1,7 +1,8 @@
-// Builds a three.js scene from atlas/export_scene.py's output and poses it per step.
-// MuJoCo is z-up with (w, x, y, z) quaternions; three.js takes (x, y, z, w).
+// Builds a three.js scene from a packed scene (viewer/tools/pack-scene.mjs, format vla-atlas-scene/2)
+// and poses it per step. MuJoCo is z-up with (w, x, y, z) quaternions; three.js takes (x, y, z, w).
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { MeshoptDecoder } from "meshoptimizer/decoder";
 
 const Z_TO_Y = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
 
@@ -41,14 +42,38 @@ function primitive(g) {
   }
 }
 
+// Decodes one mesh: meshoptimizer vertex/index codecs over quantized attributes (see pack-scene.mjs).
 function meshGeometry(layout, buffer) {
+  const n = layout.vertices;
+  const stream = (spec, filter) => {
+    const out = new Uint8Array(n * spec.stride);
+    MeshoptDecoder.decodeVertexBuffer(out, n, spec.stride, new Uint8Array(buffer, spec.offset, spec.length), filter);
+    return out;
+  };
   const geo = new THREE.BufferGeometry();
-  const view = (spec) => new Float32Array(buffer, spec.offset, spec.length);
-  geo.setAttribute("position", new THREE.BufferAttribute(view(layout.position), 3));
-  if (layout.normal) geo.setAttribute("normal", new THREE.BufferAttribute(view(layout.normal), 3));
-  else geo.computeVertexNormals();
-  if (layout.uv) geo.setAttribute("uv", new THREE.BufferAttribute(view(layout.uv), 2));
-  if (layout.index) geo.setIndex(new THREE.BufferAttribute(new Uint32Array(buffer, layout.index.offset, layout.index.length), 1));
+  const P = layout.position;
+  const qp = new Uint16Array(stream(P).buffer);
+  const pos = new Float32Array(n * 3);
+  for (let v = 0; v < n; v++) for (let a = 0; a < 3; a++) pos[3 * v + a] = P.min[a] + qp[4 * v + a] * P.scale;
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  if (layout.normal) {
+    const qn = new Int8Array(stream(layout.normal, layout.normal.filter).buffer);
+    const nor = new Float32Array(n * 3);
+    for (let v = 0; v < n; v++) for (let a = 0; a < 3; a++) nor[3 * v + a] = qn[4 * v + a] / 127;
+    geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+  }
+  if (layout.uv) {
+    const U = layout.uv;
+    const qu = new Uint16Array(stream(U).buffer);
+    const uv = new Float32Array(n * 2);
+    for (let v = 0; v < n; v++) for (let a = 0; a < 2; a++) uv[2 * v + a] = U.min[a] + qu[2 * v + a] * U.scale;
+    geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  }
+  const I = layout.index;
+  const idx = new Uint8Array(layout.count * I.size);
+  MeshoptDecoder.decodeIndexBuffer(idx, layout.count, I.size, new Uint8Array(buffer, I.offset, I.length));
+  geo.setIndex(new THREE.BufferAttribute(I.size === 2 ? new Uint16Array(idx.buffer) : new Uint32Array(idx.buffer), 1));
+  if (!layout.normal) geo.computeVertexNormals();
   return geo;
 }
 
@@ -96,20 +121,27 @@ export class Replay {
   }
 
   async load(baseUrl) {
+    if (this.loadedUrl === baseUrl) return; // runs that share a scene keep it
     const [scene, buffer] = await Promise.all([
       fetch(`${baseUrl}/scene.json`).then((r) => r.json()),
       fetch(`${baseUrl}/meshes.bin`).then((r) => r.arrayBuffer()),
+      MeshoptDecoder.ready,
     ]);
+    if (scene.format !== "vla-atlas-scene/2") throw new Error(`unsupported scene format ${scene.format}`);
     this.root.clear();
     this.sceneData = scene;
     const loader = new THREE.TextureLoader();
     const textures = {};
+    const byFile = {};
     for (const [id, t] of Object.entries(scene.textures)) {
-      const tex = loader.load(`${baseUrl}/${t.file}`);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      tex.flipY = false;
-      textures[id] = tex;
+      if (!byFile[t.file]) {
+        const tex = loader.load(`${baseUrl}/${t.file}`);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.flipY = false;
+        byFile[t.file] = tex;
+      }
+      textures[id] = byFile[t.file];
     }
     const geoCache = {};
     this.bodies = scene.bodies.map(() => {
@@ -169,6 +201,7 @@ export class Replay {
     this.nbody = scene.bodies.length;
     this.setupLights(scene, 1.0);
     this.setupCameras(scene);
+    this.loadedUrl = baseUrl;
   }
 
   setupLights(scene, scale) {

@@ -245,7 +245,7 @@ async function selectRun(runId, episodeId = null) {
   $("factor-desc").textContent = run.factor_description;
   $("provenance").textContent = run.provenance;
   $("footer-notes").textContent = run.notes;
-  await replay.load(`${DATA}/runs/${run.run_id}/scene`);
+  await replay.load(`${DATA}/${run.scene}`);
   drawRateChart(run);
   drawMatrix(run);
   const first = run.episodes.find((e) => e.id === episodeId) ?? run.episodes.find((e) => e.success) ?? run.episodes[0];

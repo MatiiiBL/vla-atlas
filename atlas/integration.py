@@ -47,9 +47,17 @@ class SceneLiberoEnv(LiberoEnv):
         if instruction is not None:
             self.task_description = instruction
         self.factor_info: dict[str, Any] = {}
+        # Set to a directory to export the scene (atlas/export_scene.py) at the next reset, from the
+        # stock model, before the factor changes it: the viewer applies each episode's level itself.
+        self.export_stock_scene_to = None
 
     def reset(self, seed=None, **kwargs):
         obs, info = super().reset(seed=seed, **kwargs)
+        if self.export_stock_scene_to is not None:
+            from atlas.export_scene import export_scene
+
+            export_scene(self.atlas_model(), self.export_stock_scene_to, stock=True)
+            self.export_stock_scene_to = None
         if self.factor is not None and self.level is not None:
             self.factor_info = factors.apply(self._env.env, self.factor, self.level)
             # The observation above was rendered with the stock scene: render it again.

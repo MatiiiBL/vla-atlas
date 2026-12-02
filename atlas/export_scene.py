@@ -83,7 +83,8 @@ def _mesh_arrays(m: mujoco.MjModel, k: int) -> dict[str, np.ndarray]:
     return out
 
 
-def export_scene(m: mujoco.MjModel, out_dir: Path) -> dict:
+def export_scene(m: mujoco.MjModel, out_dir: Path, stock: bool = False) -> dict:
+    """stock=True records that the model had no factor applied (the sweep exports it that way)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     geoms, used_meshes, used_mats = [], set(), set()
     for g in range(m.ngeom):
@@ -183,6 +184,7 @@ def export_scene(m: mujoco.MjModel, out_dir: Path) -> dict:
     ]
     scene = {
         "format": "vla-atlas-scene/1",
+        "stock": stock,
         "bodies": bodies,
         "geoms": geoms,
         "materials": {str(k): v for k, v in materials.items()},
