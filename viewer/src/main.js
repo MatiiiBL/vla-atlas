@@ -174,6 +174,9 @@ async function openEpisode(run, id) {
   state.meta = meta;
   replay.setEpisode(poses, meta.nbody);
   replay.setLightScale(meta.factor === "lighting" ? meta.level : 1.0);
+  if (state.colourMats) replay.setMaterialColour(state.colourMats, null); // undo the previous episode's colour
+  state.colourMats = meta.factor === "colour" ? meta.factor_info?.materials : null;
+  if (state.colourMats) replay.setMaterialColour(state.colourMats, meta.factor_info.rgb ?? null);
   const video = $("policy-video");
   video.src = `${base}/agentview.mp4`;
   video.addEventListener("loadeddata", () => { video.currentTime = (state.step + 0.5) / FPS; }, { once: true });

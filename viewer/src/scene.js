@@ -144,6 +144,7 @@ export class Replay {
       textures[id] = byFile[t.file];
     }
     const geoCache = {};
+    this.matMeshes = {};
     this.bodies = scene.bodies.map(() => {
       const g = new THREE.Group();
       g.matrixAutoUpdate = true;
@@ -194,6 +195,7 @@ export class Replay {
         }
       }
       const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial(params));
+      if (g.material >= 0) (this.matMeshes[g.material] ??= []).push(mesh);
       mesh.position.set(...g.pos);
       mesh.quaternion.copy(mjQuat(g.quat));
       this.bodies[g.body].add(mesh);
@@ -218,6 +220,24 @@ export class Replay {
       this.lights.push(light);
     }
     for (const l of this.lights) this.root.add(l);
+  }
+
+  // The colour factor: give these MuJoCo materials one flat linear-RGB colour (no texture), or restore them (rgb null).
+  setMaterialColour(materials, rgb) {
+    for (const id of materials ?? []) {
+      for (const mesh of this.matMeshes?.[id] ?? []) {
+        const mat = mesh.material;
+        mat.userData.stock ??= { color: mat.color.clone(), map: mat.map };
+        if (rgb) {
+          mat.color.setRGB(rgb[0], rgb[1], rgb[2]); // linear, as MuJoCo uses it
+          mat.map = null;
+        } else {
+          mat.color.copy(mat.userData.stock.color);
+          mat.map = mat.userData.stock.map;
+        }
+        mat.needsUpdate = true;
+      }
+    }
   }
 
   setLightScale(scale) {

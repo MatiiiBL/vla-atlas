@@ -60,7 +60,30 @@ BACKGROUND = Factor(
 # Which room each non-stock background level uses (~/vla-atlas-data/rooms/<name>/, placement in its room.json).
 ROOMS = {1.0: "living_room_1scanaday"}
 
-FACTORS = {f.name: f for f in (LIGHTING, BACKGROUND)}
+# Object colour: the target bowl's material loses its texture and takes one flat colour. Physics untouched.
+# Level 0 is the stock bowl (textured; it renders dark metallic grey).
+COLOURS = {
+    1.0: ("red", (0.75, 0.08, 0.06)),
+    2.0: ("green", (0.10, 0.55, 0.12)),
+    3.0: ("blue", (0.08, 0.20, 0.75)),
+    4.0: ("yellow", (0.85, 0.65, 0.05)),
+}
+COLOUR = Factor(
+    name="colour",
+    description=(
+        "The colour of the target bowl only (the 'black bowl' the instruction names). Its texture is removed and "
+        "its material set to one flat colour; the other black bowl, the instruction and the physics are stock. "
+        "So at every level but stock, the instruction's 'black bowl' no longer describes the target."
+    ),
+    levels=(0.0, 1.0, 2.0, 3.0, 4.0),
+    stock=0.0,
+    level_labels={0.0: "black (stock)"} | {k: v[0] for k, v in COLOURS.items()},
+    axis_label="colour of the target bowl",
+)
+# The LIBERO object whose material is recoloured: the target of LIBERO-Spatial task 0 (its BDDL goal).
+COLOUR_TARGET = "akita_black_bowl_1"
+
+FACTORS = {f.name: f for f in (LIGHTING, BACKGROUND, COLOUR)}
 
 
 def _model(robosuite_env: Any):
@@ -89,9 +112,33 @@ def apply_lighting(robosuite_env: Any, scale: float) -> dict[str, Any]:
     }
 
 
+def apply_colour(robosuite_env: Any, level: float, target: str = COLOUR_TARGET) -> dict[str, Any]:
+    """Give the target object's materials one flat colour. Call after each (hard) reset."""
+    import mujoco
+
+    m = _model(robosuite_env)
+    mats = sorted({int(m.geom_matid[g]) for g in range(m.ngeom) if m.geom_matid[g] >= 0 and
+                   (mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, int(m.geom_bodyid[g])) or "").startswith(target + "_")})
+    if not mats:
+        raise RuntimeError(f"no material found on {target!r}")
+    info: dict[str, Any] = {"target": target, "materials": mats,
+                            "mat_rgba_stock": [m.mat_rgba[i].round(4).tolist() for i in mats]}
+    if level in COLOURS:
+        name, rgb = COLOURS[level]
+        for i in mats:
+            m.mat_texid[i] = -1  # drop the texture, or the colour is multiplied by a near-black image
+            m.mat_rgba[i, :3] = rgb
+        info |= {"colour": name, "rgb": list(rgb)}
+    elif level != COLOUR.stock:
+        raise KeyError(f"unknown colour level {level}; known: {sorted(COLOURS)}")
+    return info
+
+
 def apply(robosuite_env: Any, factor: str, level: float) -> dict[str, Any]:
     if factor == "lighting":
         return apply_lighting(robosuite_env, level)
+    if factor == "colour":
+        return apply_colour(robosuite_env, level)
     if factor == "background":  # built into the model at load time (atlas.room.install_room)
         name = ROOMS.get(level)
         info = {"room": name, "bodies": int(_model(robosuite_env).nbody)}
