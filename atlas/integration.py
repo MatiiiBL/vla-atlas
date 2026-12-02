@@ -51,12 +51,22 @@ class SceneLiberoEnv(LiberoEnv):
         # stock model, before the factor changes it: the viewer applies each episode's level itself.
         self.export_stock_scene_to = None
 
+    def _ensure_env(self) -> None:
+        fresh = self._env is None
+        super()._ensure_env()
+        if fresh and self.factor == "background" and factors.ROOMS.get(self.level):
+            # Model-level factor: every later (hard) reset builds the scene inside the room.
+            from atlas import room
+
+            room.install_room(self._env.env, factors.ROOMS[self.level])
+
     def reset(self, seed=None, **kwargs):
         obs, info = super().reset(seed=seed, **kwargs)
         if self.export_stock_scene_to is not None:
             from atlas.export_scene import export_scene
 
-            export_scene(self.atlas_model(), self.export_stock_scene_to, stock=True)
+            # "stock" = before any post-reset factor; a background room is part of the built model.
+            export_scene(self.atlas_model(), self.export_stock_scene_to, stock=self.factor != "background")
             self.export_stock_scene_to = None
         if self.factor is not None and self.level is not None:
             self.factor_info = factors.apply(self._env.env, self.factor, self.level)

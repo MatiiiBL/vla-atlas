@@ -59,7 +59,7 @@ function drawRateChart(run) {
     });
   });
   const xl = el("text", { x: (m.l + W - m.r) / 2, y: H - 4, "text-anchor": "middle" }, svg);
-  xl.textContent = `${run.factor} (scale on every light)`;
+  xl.textContent = run.axis_label ?? run.factor;
   $("rate-chart-title").textContent =
     `Success rate of ${run.policy_label} on “${run.instruction}”, by ${run.factor}. ` +
     `${run.levels[0].n} episodes per level; whiskers are 95% Wilson intervals.`;
@@ -158,7 +158,8 @@ async function openEpisode(run, id) {
   const video = $("policy-video");
   video.src = `${base}/agentview.mp4`;
   video.addEventListener("loadeddata", () => { video.currentTime = (state.step + 0.5) / FPS; }, { once: true });
-  $("episode-name").textContent = `${meta.factor} ${meta.level}×, initial state #${meta.init_state}, seed ${meta.seed}`;
+  const label = run.levels.find((L) => L.level === meta.level)?.label ?? String(meta.level);
+  $("episode-name").textContent = `${meta.factor} ${label}, initial state #${meta.init_state}, seed ${meta.seed}`;
   $("instruction").textContent = `“${meta.instruction}”`;
   $("outcome").innerHTML = meta.success
     ? `<span class="ok">✓ Success</span> at step ${meta.success_step} of at most ${meta.max_steps}`

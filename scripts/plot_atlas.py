@@ -50,7 +50,7 @@ def plot(summary: dict, theme: str, path: Path) -> None:
     for s in ax.spines.values():
         s.set_visible(False)
     ax.tick_params(length=0)
-    ax.set_xlabel(f"{summary['factor']}: scale on every light", color=t["muted"], fontsize=8.5)
+    ax.set_xlabel(summary.get("axis_label", summary["factor"]), color=t["muted"], fontsize=8.5)
     n = levels[0]["n"]
     ax.set_title(
         f"SmolVLA-LIBERO success rate by {summary['factor']}, {n} episodes per level "

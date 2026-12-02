@@ -6,8 +6,10 @@ runs the same initial states and the same seeds at every level (a paired
 design), so a difference between levels comes from the factor alone, up to the
 nondeterminism measured in PLAN.md.
 
-Only `lighting` exists so far. It is purely visual: it changes what the cameras
-see and nothing in the physics.
+`lighting` is purely visual: it changes what the cameras see and nothing in the
+physics. `background` swaps LIBERO's floor and walls for a scanned room
+(atlas/room.py); it changes the scene's static geometry, and it is applied when
+the model is built rather than after reset (see atlas/integration.py).
 """
 from __future__ import annotations
 
@@ -25,6 +27,7 @@ class Factor:
     stock: float
     unit: str = ""
     level_labels: dict[float, str] = field(default_factory=dict)
+    axis_label: str = ""  # what the levels mean, for chart axes
 
     def label(self, level: float) -> str:
         return self.level_labels.get(level, f"{level:g}{self.unit}")
@@ -39,9 +42,24 @@ LIGHTING = Factor(
     levels=(0.15, 0.35, 0.6, 1.0, 1.6),
     stock=1.0,
     unit="x",
+    axis_label="lighting: scale on every light",
 )
 
-FACTORS = {f.name: f for f in (LIGHTING,)}
+BACKGROUND = Factor(
+    name="background",
+    description=(
+        "What surrounds the table: LIBERO's own floor and walls (stock), or a phone-scanned room around the "
+        "same table, robot, objects, lights and cameras (visual-only scan, box proxies for collision)."
+    ),
+    levels=(0.0, 1.0),
+    stock=0.0,
+    level_labels={0.0: "stock", 1.0: "scanned room"},
+    axis_label="background",
+)
+# Which room each non-stock background level uses (~/vla-atlas-data/rooms/<name>/, placement in its room.json).
+ROOMS = {1.0: "living_room_1scanaday"}
+
+FACTORS = {f.name: f for f in (LIGHTING, BACKGROUND)}
 
 
 def _model(robosuite_env: Any):
@@ -73,4 +91,15 @@ def apply_lighting(robosuite_env: Any, scale: float) -> dict[str, Any]:
 def apply(robosuite_env: Any, factor: str, level: float) -> dict[str, Any]:
     if factor == "lighting":
         return apply_lighting(robosuite_env, level)
+    if factor == "background":  # built into the model at load time (atlas.room.install_room)
+        name = ROOMS.get(level)
+        info = {"room": name, "bodies": int(_model(robosuite_env).nbody)}
+        if name:
+            import json
+
+            from atlas.room import ROOMS_DIR
+
+            room = json.loads((ROOMS_DIR / name / "room.json").read_text())
+            info |= {"placement": room["placement"], "source": room["source"].get("url")}
+        return info
     raise KeyError(f"unknown factor {factor!r}; known: {sorted(FACTORS)}")

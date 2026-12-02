@@ -70,6 +70,7 @@ def summarize(run_id: str, results_dir: Path) -> dict:
         "instruction": eps[0]["instruction"] if eps else None,
         "factor": cfg["factor"],
         "factor_description": factor.description,
+        "axis_label": factor.axis_label or cfg["factor"],
         "levels": levels,
         "paired": {str(k): v for k, v in sorted(by_init.items())},
         "n_episodes": len(eps),
@@ -106,7 +107,7 @@ def stock_scene_json(raw_scene: Path, first_meta: dict) -> bytes:
             light["ambient"] = [round(x / lv, 4) for x in light["ambient"]]
         scene["headlight"] = {"diffuse": [round(x, 4) for x in info["headlight_diffuse_stock"]],
                               "ambient": [round(x / lv, 4) for x in scene["headlight"]["ambient"]]}
-    scene["stock"] = True
+    scene.setdefault("stock", True)
     # canonical bytes, so the same scene hashes the same whichever run exported it
     return json.dumps(scene, sort_keys=True, separators=(",", ":")).encode()
 
@@ -168,6 +169,7 @@ def export_viewer(summary: dict, dest: Path) -> dict:
         "scene": scene,
         "factor": summary["factor"],
         "factor_description": summary["factor_description"],
+        "axis_label": summary["axis_label"],
         "instruction": summary["instruction"],
         "policy_label": "SmolVLA (LIBERO fine-tune)",
         "levels": summary["levels"],
