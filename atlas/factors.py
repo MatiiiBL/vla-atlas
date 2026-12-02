@@ -77,7 +77,7 @@ COLOUR = Factor(
     ),
     levels=(0.0, 1.0, 2.0, 3.0, 4.0),
     stock=0.0,
-    level_labels={0.0: "black (stock)"} | {k: v[0] for k, v in COLOURS.items()},
+    level_labels={0.0: "black"} | {k: v[0] for k, v in COLOURS.items()},
     axis_label="colour of the target bowl",
 )
 # The LIBERO object whose material is recoloured: the target of LIBERO-Spatial task 0 (its BDDL goal).
