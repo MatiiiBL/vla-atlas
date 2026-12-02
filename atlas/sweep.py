@@ -10,11 +10,18 @@ way `lerobot-eval` sets them up (see `load_policy`); only the env differs
   agentview.mp4  the policy's third-person camera, the frames it was given
 
 and RUN_DIR/scene/ (atlas/export_scene.py) once per run.
+
+Order and seeds: repeat (seed) outermost, then initial state, then level, so a
+sweep stopped early still holds complete paired blocks. Repeat r of initial
+state i uses seed seed_base + i + 1000 r at every level (r = 0 gives the seeds
+of the first slice). A run can be resumed: episodes already in episodes.jsonl
+are skipped, and every (re)start is recorded in run.json's "sessions".
 """
 from __future__ import annotations
 
 import json
 import platform
+import resource
 import subprocess
 import time
 from contextlib import nullcontext
@@ -49,6 +56,7 @@ class SweepConfig:
     init_states: list[int] = field(default_factory=lambda: [0])
     repeats: int = 1
     seed_base: int = 1000
+    repeat_seed_stride: int = 1000  # seed = seed_base + init_state + stride * repeat
     policy_path: str = ""
     device: str = "mps"
     n_action_steps: int | None = None  # None: the checkpoint's own value
@@ -82,10 +90,17 @@ def machine_info() -> dict[str, str]:
     }
 
 
-def git_state(repo: Path) -> dict[str, str | bool]:
+CODE_PATHS = ("atlas", "scripts", "pyproject.toml", "viewer/tools")  # what decides an episode's outcome
+
+
+def git_state(repo: Path) -> dict[str, str | bool | list]:
+    """HEAD, and whether the tree has uncommitted changes: anywhere ("dirty"), and in the code that runs
+    episodes ("dirty_code"; docs, results and viewer data do not change outcomes)."""
     rev = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True)
-    dirty = subprocess.run(["git", "-C", str(repo), "status", "--porcelain"], capture_output=True, text=True)
-    return {"commit": rev.stdout.strip(), "dirty": bool(dirty.stdout.strip())}
+    status = subprocess.run(["git", "-C", str(repo), "status", "--porcelain"], capture_output=True, text=True)
+    changed = [line[3:] for line in status.stdout.splitlines() if line.strip()]
+    code = [f for f in changed if any(f == c or f.startswith(c + "/") for c in CODE_PATHS)]
+    return {"commit": rev.stdout.strip(), "dirty": bool(changed), "dirty_code": bool(code), "changed": changed}
 
 
 def load_policy(cfg: SweepConfig, env_cfg: LiberoEnvConfig):
@@ -151,12 +166,25 @@ def write_mp4(frames: list[np.ndarray], path: Path, fps: int = 20) -> None:
         raise RuntimeError(f"ffmpeg failed writing {path}")
 
 
+def episode_seed(cfg: SweepConfig, init_state: int, repeat: int) -> int:
+    return cfg.seed_base + init_state + cfg.repeat_seed_stride * repeat
+
+
+def episode_id(cfg: SweepConfig, level: float, init_state: int, repeat: int) -> str:
+    return f"{cfg.factor}-{level:g}_init{init_state:02d}_r{repeat}"
+
+
+def plan(cfg: SweepConfig) -> list[tuple[float, int, int]]:
+    """(level, init_state, repeat) in run order: seed-major, then initial state, then level."""
+    return [(lv, i, r) for r in range(cfg.repeats) for i in cfg.init_states for lv in cfg.levels]
+
+
 def run_episode(cfg, level, init_state, repeat, policy, pre, post, env_pre, env_post, run_dir: Path,
                 export_scene_once: bool) -> dict:
-    episode_id = f"{cfg.factor}-{level:g}_init{init_state:02d}_r{repeat}"
-    ep_dir = run_dir / "episodes" / episode_id
+    ep_id = episode_id(cfg, level, init_state, repeat)
+    ep_dir = run_dir / "episodes" / ep_id
     ep_dir.mkdir(parents=True, exist_ok=True)
-    seed = cfg.seed_base + init_state  # same seed at every level: paired across levels
+    seed = episode_seed(cfg, init_state, repeat)  # same seed at every level: paired across levels
 
     vec = make_vector_env(cfg, level, init_state)
     if export_scene_once:
@@ -207,7 +235,7 @@ def run_episode(cfg, level, init_state, repeat, policy, pre, post, env_pre, env_
     write_mp4(frames, ep_dir / "agentview.mp4")
     step_ms = np.diff(np.array(stamps)) * 1000
     meta = {
-        "episode_id": episode_id,
+        "episode_id": ep_id,
         "suite": cfg.suite,
         "task_id": cfg.task_id,
         "instruction": instruction,
@@ -232,34 +260,66 @@ def run_episode(cfg, level, init_state, repeat, policy, pre, post, env_pre, env_
     return {k: v for k, v in meta.items() if k != "actions"}
 
 
-def run_sweep(cfg: SweepConfig, run_dir: Path, repo: Path) -> list[dict]:
+def run_sweep(cfg: SweepConfig, run_dir: Path, repo: Path, resume: bool = False) -> list[dict]:
     run_dir.mkdir(parents=True, exist_ok=True)
+    log_path = run_dir / "episodes.jsonl"
+    done = {}
+    if log_path.exists():
+        if not resume:
+            raise SystemExit(f"{run_dir} already has episodes; pass --resume to continue it, or pick a new --run-id")
+        for line in log_path.read_text().splitlines():
+            if line.strip():
+                e = json.loads(line)
+                if (run_dir / "episodes" / e["episode_id"] / "meta.json").exists():
+                    done[e["episode_id"]] = e
+    session = {"git": git_state(repo), "started": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "skipped": len(done)}
+    header_path = run_dir / "run.json"
+    if header_path.exists():
+        header = json.loads(header_path.read_text())
+        if header["config"] != asdict(cfg):
+            raise SystemExit(f"config differs from {header_path}; a resumed run must use the same settings:\n"
+                             f"  stored: {header['config']}\n  given:  {asdict(cfg)}")
+        header.setdefault("sessions", []).append(session)
+    else:
+        header = None
     env_cfg = LiberoEnvConfig(task=cfg.suite, task_ids=[cfg.task_id],
                               observation_height=cfg.observation_size, observation_width=cfg.observation_size)
     policy, policy_cfg, pre, post, env_pre, env_post = load_policy(cfg, env_cfg)
-    header = {
-        "config": asdict(cfg),
-        "policy": {"type": policy_cfg.type, "n_action_steps": policy_cfg.n_action_steps,
-                   "chunk_size": policy_cfg.chunk_size, "num_steps": getattr(policy_cfg, "num_steps", None)},
-        "machine": machine_info(),
-        "versions": _versions(),
-        "git": git_state(repo),
-        "started": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
-    }
-    (run_dir / "run.json").write_text(json.dumps(header, indent=2))
-    results = []
-    first = True
-    with open(run_dir / "episodes.jsonl", "a") as log:
-        for init_state in cfg.init_states:
-            for level in cfg.levels:
-                for r in range(cfg.repeats):
-                    res = run_episode(cfg, level, init_state, r, policy, pre, post, env_pre, env_post,
-                                      run_dir, export_scene_once=first)
-                    first = False
-                    results.append(res)
-                    log.write(json.dumps(res) + "\n")
-                    log.flush()
-                    print(f"[{len(results)}] {res['episode_id']}: success={res['success']} "
-                          f"steps={res['n_steps']} wall={res['wall_s']}s policy={res['policy_ms_median']}ms",
-                          flush=True)
+    if header is None:
+        header = {
+            "config": asdict(cfg),
+            "policy": {"type": policy_cfg.type, "n_action_steps": policy_cfg.n_action_steps,
+                       "chunk_size": policy_cfg.chunk_size, "num_steps": getattr(policy_cfg, "num_steps", None)},
+            "machine": machine_info(),
+            "versions": _versions(),
+            "git": session["git"],
+            "started": session["started"],
+            "sessions": [session],
+        }
+    header_path.write_text(json.dumps(header, indent=2))
+
+    todo = [(lv, i, r) for lv, i, r in plan(cfg) if episode_id(cfg, lv, i, r) not in done]
+    total = len(plan(cfg))
+    print(f"{time.strftime('%H:%M:%S')} {cfg.run_id}: {total} episodes planned, {len(done)} already done, "
+          f"{len(todo)} to run", flush=True)
+    results = list(done.values())
+    walls = []
+    t_session = time.perf_counter()
+    with open(log_path, "a") as log:
+        for level, init_state, r in todo:
+            export = not (run_dir / "scene" / "scene.json").exists()
+            res = run_episode(cfg, level, init_state, r, policy, pre, post, env_pre, env_post, run_dir,
+                              export_scene_once=export)
+            results.append(res)
+            log.write(json.dumps(res) + "\n")
+            log.flush()
+            walls.append(res["wall_s"])
+            left = total - len(results)
+            eta_min = left * float(np.mean(walls)) / 60
+            rss_gb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2**30  # bytes on macOS
+            print(f"{time.strftime('%H:%M:%S')} [{len(results)}/{total}] {res['episode_id']} seed={res['seed']}: "
+                  f"success={res['success']} steps={res['n_steps']} wall={res['wall_s']}s "
+                  f"policy={res['policy_ms_median']}ms | session {(time.perf_counter() - t_session) / 60:.1f} min, "
+                  f"ETA {eta_min:.0f} min, peak RSS {rss_gb:.1f} GB", flush=True)
+    print(f"{time.strftime('%H:%M:%S')} {cfg.run_id}: complete, {len(results)}/{total} episodes", flush=True)
     return results

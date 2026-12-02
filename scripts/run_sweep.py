@@ -5,7 +5,8 @@ Example (the first slice):
       --levels 0.15 0.35 0.6 1.0 1.6 --init-states 0 1 2 3 4 5
 
 Raw output goes to ~/vla-atlas-data/runs/<run-id>/ (not in git); summarize it
-with scripts/summarize.py.
+with scripts/summarize.py. --resume continues a stopped run with the same
+settings, skipping the episodes it already recorded.
 """
 import argparse
 from pathlib import Path
@@ -29,10 +30,12 @@ ap.add_argument("--device", default="mps")
 ap.add_argument("--n-action-steps", type=int, default=None)
 ap.add_argument("--max-steps", type=int, default=None)
 ap.add_argument("--allow-dirty", action="store_true", help="run from a tree with uncommitted changes")
+ap.add_argument("--resume", action="store_true", help="continue a run with the same settings")
 a = ap.parse_args()
 
-if git_state(REPO)["dirty"] and not a.allow_dirty:
-    raise SystemExit("refusing to run from a dirty tree (results must name a commit); commit or pass --allow-dirty")
+if git_state(REPO)["dirty_code"] and not a.allow_dirty:
+    raise SystemExit("refusing to run with uncommitted changes in atlas/, scripts/, pyproject.toml or viewer/tools/ "
+                     "(results must name the commit of the code that produced them); commit or pass --allow-dirty")
 
 cfg = SweepConfig(
     run_id=a.run_id, suite=a.suite, task_id=a.task_id, factor=a.factor, levels=a.levels,
@@ -40,7 +43,5 @@ cfg = SweepConfig(
     device=a.device, n_action_steps=a.n_action_steps, max_steps=a.max_steps,
 )
 run_dir = P.DATA / "runs" / a.run_id
-if (run_dir / "episodes.jsonl").exists():
-    raise SystemExit(f"{run_dir} already has episodes; pick a new --run-id")
-run_sweep(cfg, run_dir, REPO)
+run_sweep(cfg, run_dir, REPO, resume=a.resume)
 print("done:", run_dir)

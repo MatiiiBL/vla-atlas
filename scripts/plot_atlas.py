@@ -1,11 +1,11 @@
 """Plot a sweep's success rate per level, with 95% Wilson intervals and the counts.
 
-  python scripts/plot_atlas.py RUN_ID      # reads results/RUN_ID/summary.json
+  python scripts/plot_atlas.py RUN_ID [--results-dir results]   # reads <results-dir>/RUN_ID/summary.json
 
 Writes results/RUN_ID/rate.png and rate-dark.png (for the README's <picture>).
 """
+import argparse
 import json
-import sys
 from pathlib import Path
 
 import matplotlib
@@ -52,17 +52,22 @@ def plot(summary: dict, theme: str, path: Path) -> None:
     ax.tick_params(length=0)
     ax.set_xlabel(summary.get("axis_label", summary["factor"]), color=t["muted"], fontsize=8.5)
     n = levels[0]["n"]
-    ax.set_title(
-        f"SmolVLA-LIBERO success rate by {summary['factor']}, {n} episodes per level "
-        f"(95% Wilson intervals)", color=t["text"], fontsize=9.5, loc="left")
+    cfg = summary["config"]
+    per = (f"{n} episodes per level ({len(cfg['init_states'])} initial states x {cfg['repeats']} seeds)"
+           if cfg.get("repeats", 1) > 1 else f"{n} episodes per level")
+    ax.set_title(f"SmolVLA-LIBERO success rate by {summary['factor']}, {per} (95% Wilson intervals)",
+                 color=t["text"], fontsize=9.5 if cfg.get("repeats", 1) == 1 else 8.5, loc="left")
     fig.tight_layout()
     fig.savefig(path, facecolor=t["surface"])
     plt.close(fig)
 
 
 def main():
-    run_id = sys.argv[1]
-    out = REPO / "results" / run_id
+    ap = argparse.ArgumentParser()
+    ap.add_argument("run_id")
+    ap.add_argument("--results-dir", type=Path, default=REPO / "results")
+    a = ap.parse_args()
+    out = a.results_dir / a.run_id
     summary = json.loads((out / "summary.json").read_text())
     plot(summary, "light", out / "rate.png")
     plot(summary, "dark", out / "rate-dark.png")

@@ -94,6 +94,10 @@ figure { margin: 0; position: relative; }
 .cell.sel { outline: 2px solid var(--focus); outline-offset: 1px; }
 .cell:focus-visible { outline: 2px solid var(--series-1); outline-offset: 1px; }
 .col-stock { text-decoration: underline; text-underline-offset: 3px; }
+/* several seeds per cell: a 4-wide grid of small squares and the cell's count */
+.cell-group { display: grid; grid-template-columns: repeat(4, 16px); gap: 2px; justify-content: center; padding: 2px; }
+.cell.mini { width: 16px; height: 16px; font-size: 10px; border-radius: 3px; }
+.cell-count { grid-column: 1 / -1; text-align: center; font-size: 10px; color: var(--text-secondary); white-space: nowrap; }
 
 .replay-body { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: 18px; margin-top: 10px; }
 .stage { position: relative; }

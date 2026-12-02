@@ -62,7 +62,8 @@ function drawRateChart(run) {
   xl.textContent = run.axis_label ?? run.factor;
   $("rate-chart-title").textContent =
     `Success rate of ${run.policy_label} on “${run.instruction}”, by ${run.factor}. ` +
-    `${run.levels[0].n} episodes per level; whiskers are 95% Wilson intervals.`;
+    `${run.levels[0].n} episodes per level; whiskers are 95% Wilson intervals` +
+    (run.cells && run.cells[0]?.n > 1 ? ` (pooled over initial states and seeds, which are not independent).` : ".");
 }
 
 // ---------- paired matrix: initial state x level ----------
@@ -89,17 +90,35 @@ function drawMatrix(run) {
     row.appendChild(th);
     for (const L of run.levels) {
       const td = row.insertCell();
-      const ep = run.episodes.find((e) => e.init_state === init && e.level === L.level);
-      if (!ep) continue;
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = `cell ${ep.success ? "ok" : "fail"}${state.episode === ep.id ? " sel" : ""}`;
-      b.textContent = ep.success ? "✓" : "✗";
-      b.title = `${ep.id}: ${ep.success ? `success at step ${ep.success_step}` : `failed (stopped at step ${ep.n_steps})`}`;
-      b.setAttribute("aria-label", b.title);
-      if (state.level !== null && state.level !== L.level) b.style.opacity = 0.35;
-      b.addEventListener("click", () => openEpisode(run, ep.id));
-      td.appendChild(b);
+      // every seed of this (initial state, level) cell, in seed order
+      const eps = run.episodes
+        .filter((e) => e.init_state === init && e.level === L.level)
+        .sort((a, b) => (a.repeat ?? 0) - (b.repeat ?? 0));
+      if (!eps.length) continue;
+      const many = eps.length > 1;
+      const box = document.createElement("div");
+      box.className = many ? "cell-group" : "";
+      if (state.level !== null && state.level !== L.level) box.style.opacity = 0.35;
+      for (const ep of eps) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = `cell${many ? " mini" : ""} ${ep.success ? "ok" : "fail"}${state.episode === ep.id ? " sel" : ""}`;
+        b.textContent = ep.success ? "✓" : "✗";
+        b.title = `${ep.id} (seed ${ep.seed ?? "?"}): ${ep.success ? `success at step ${ep.success_step}` : `failed (stopped at step ${ep.n_steps})`}`;
+        b.setAttribute("aria-label", b.title);
+        b.addEventListener("click", () => openEpisode(run, ep.id));
+        box.appendChild(b);
+      }
+      if (many) {
+        const c = (run.cells ?? []).find((x) => x.init_state === init && x.level === L.level);
+        const k = eps.filter((e) => e.success).length;
+        const cap = document.createElement("div");
+        cap.className = "cell-count";
+        cap.textContent = c ? `${k}/${eps.length} · ${pct(c.ci95[0])}–${pct(c.ci95[1])}` : `${k}/${eps.length}`;
+        cap.title = "successes / seeds, and the cell's 95% Wilson interval";
+        box.appendChild(cap);
+      }
+      td.appendChild(box);
     }
   }
 }
@@ -159,7 +178,8 @@ async function openEpisode(run, id) {
   video.src = `${base}/agentview.mp4`;
   video.addEventListener("loadeddata", () => { video.currentTime = (state.step + 0.5) / FPS; }, { once: true });
   const label = run.levels.find((L) => L.level === meta.level)?.label ?? String(meta.level);
-  $("episode-name").textContent = `${meta.factor} ${label}, initial state #${meta.init_state}, seed ${meta.seed}`;
+  $("episode-name").textContent =
+    `${meta.factor} ${label}, initial state #${meta.init_state}, seed ${meta.seed}` + (meta.repeat ? ` (repeat ${meta.repeat})` : "");
   $("instruction").textContent = `“${meta.instruction}”`;
   $("outcome").innerHTML = meta.success
     ? `<span class="ok">✓ Success</span> at step ${meta.success_step} of at most ${meta.max_steps}`

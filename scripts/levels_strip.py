@@ -31,6 +31,7 @@ def main():
     ap.add_argument("run_id")
     ap.add_argument("--init-state", type=int, default=0)
     ap.add_argument("--size", type=int, default=200)
+    ap.add_argument("--results-dir", type=Path, default=REPO / "results")
     a = ap.parse_args()
     run = P.DATA / "runs" / a.run_id
     eps = [json.loads(l) for l in (run / "episodes.jsonl").read_text().splitlines() if l.strip()]
@@ -46,7 +47,7 @@ def main():
         mark = "succeeded" if e["success"] else "failed"
         text = f"{factor.label(e['level'])}{' (stock)' if e['level'] == factor.stock else ''}: {mark}"
         draw.text((x + 2, a.size + 5), text, fill=(25, 25, 25))
-    out = REPO / "results" / a.run_id / "levels.jpg"
+    out = a.results_dir / a.run_id / "levels.jpg"
     out.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(out, quality=88, optimize=True)
     print("wrote", out, f"{out.stat().st_size / 1e3:.0f} kB")

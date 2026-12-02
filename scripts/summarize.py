@@ -55,10 +55,19 @@ def summarize(run_id: str, results_dir: Path) -> dict:
             "ci95": [round(lo, 4), round(hi, 4)],
             "median_steps_success": float(np.median([e["n_steps"] for e in sel if e["success"]])) if k else None,
         })
-    # Paired view: for each init state, which levels succeeded.
+    # Paired view: for each init state and level, the outcome of every repeat (seed), in repeat order.
     by_init = {}
-    for e in eps:
-        by_init.setdefault(e["init_state"], {})[str(e["level"])] = e["success"]
+    for e in sorted(eps, key=lambda e: e.get("repeat", 0)):
+        by_init.setdefault(e["init_state"], {}).setdefault(str(e["level"]), []).append(e["success"])
+    # Cells: one (initial state, level) pair over its seeds, with its own interval.
+    cells = []
+    for init in sorted(by_init):
+        for lv in cfg["levels"]:
+            outs = by_init[init].get(str(lv), [])
+            k, n = sum(outs), len(outs)
+            lo, hi = wilson(k, n)
+            cells.append({"init_state": init, "level": lv, "n": n, "successes": k,
+                          "rate": round(k / n, 4) if n else None, "ci95": [round(lo, 4), round(hi, 4)]})
     wall = [e["wall_s"] for e in eps]
     pol = [e["policy_ms_median"] for e in eps if e["policy_ms_median"]]
     stp = [e["step_ms_median"] for e in eps if e["step_ms_median"]]
@@ -73,6 +82,10 @@ def summarize(run_id: str, results_dir: Path) -> dict:
         "axis_label": factor.axis_label or cfg["factor"],
         "levels": levels,
         "paired": {str(k): v for k, v in sorted(by_init.items())},
+        "cells": cells,
+        "interval_note": ("95% Wilson score intervals. A level's interval pools its initial states and seeds as if "
+                          "independent; episodes from the same initial state are correlated, so it is too narrow "
+                          "when initial states differ a lot. Each cell's interval covers its seeds only."),
         "n_episodes": len(eps),
         "timing": {
             "episode_wall_s_median": round(float(np.median(wall)), 1) if wall else None,
@@ -161,7 +174,7 @@ def export_viewer(summary: dict, dest: Path) -> dict:
         (ed / "meta.json").write_text(json.dumps(meta, separators=(",", ":")))
         shutil.copy(src / "episodes" / e["episode_id"] / "agentview.mp4", ed / "agentview.mp4")
         episodes.append({k: e[k] for k in ("level", "init_state", "success", "success_step", "n_steps")}
-                        | {"id": e["episode_id"]})
+                        | {"id": e["episode_id"], "repeat": e.get("repeat", 0), "seed": e["seed"]})
     m, v, g = summary["machine"], summary["versions"], summary["git"]
     n_per = summary["levels"][0]["n"] if summary["levels"] else 0
     return {
@@ -173,6 +186,7 @@ def export_viewer(summary: dict, dest: Path) -> dict:
         "instruction": summary["instruction"],
         "policy_label": "SmolVLA (LIBERO fine-tune)",
         "levels": summary["levels"],
+        "cells": summary["cells"],
         "episodes": episodes,
         "provenance": (
             f"Measured {summary['started'][:10]} on an {m['chip']} ({m['model']}, {m['memory_gb']} GB, {m['os']}): "
@@ -180,7 +194,7 @@ def export_viewer(summary: dict, dest: Path) -> dict:
             f"{summary['config']['task_id']}, in MuJoCo {v['mujoco']} via robosuite {v['robosuite']} / LIBERO "
             f"(hf-libero {v['hf-libero']}), lerobot {v['lerobot']}, torch {v['torch']} on MPS. "
             f"{summary['n_episodes']} episodes, {n_per} per level. Commit {g['commit'][:7]}"
-            f"{' (dirty tree)' if g['dirty'] else ''}."
+            f"{' (uncommitted code changes)' if g.get('dirty_code', g['dirty']) else ''}."
         ),
         "notes": (
             "Simulation only: one small policy, one scene, one task, a handful of episodes per level. "
@@ -196,6 +210,8 @@ def main():
     ap.add_argument("--viewer", action="store_true")
     ap.add_argument("--results-dir", type=Path, default=REPO / "results",
                     help="where summary.json goes (default: results/, which is committed)")
+    ap.add_argument("--viewer-dir", type=Path, default=REPO / "viewer" / "public" / "data",
+                    help="where --viewer writes (default: viewer/public/data/)")
     a = ap.parse_args()
     runs = []
     for rid in a.run_ids:
@@ -203,9 +219,9 @@ def main():
         print(json.dumps({"run": rid, "levels": [(l["label"], f"{l['successes']}/{l['n']}") for l in s["levels"]],
                           "timing": s["timing"]}, indent=1))
         if a.viewer:
-            runs.append(export_viewer(s, REPO / "viewer" / "public" / "data"))
+            runs.append(export_viewer(s, a.viewer_dir))
     if a.viewer:
-        (REPO / "viewer" / "public" / "data" / "atlas.json").write_text(json.dumps({"runs": runs}, indent=1))
+        (a.viewer_dir / "atlas.json").write_text(json.dumps({"runs": runs}, indent=1))
 
 
 if __name__ == "__main__":
