@@ -11,3 +11,7 @@ runs/
 *.mp4
 .DS_Store
 node_modules/
+# Viewer build output and exported data (large; regenerate with scripts/summarize.py --viewer)
+viewer/dist/
+viewer/public/data/
+*.egg-info/

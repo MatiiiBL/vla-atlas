@@ -1,0 +1,46 @@
+"""Run a one-factor sweep and record every episode.
+
+Example (the first slice):
+  python scripts/run_sweep.py --run-id slice-lighting --factor lighting \
+      --levels 0.15 0.35 0.6 1.0 1.6 --init-states 0 1 2 3 4 5
+
+Raw output goes to ~/vla-atlas-data/runs/<run-id>/ (not in git); summarize it
+with scripts/summarize.py.
+"""
+import argparse
+from pathlib import Path
+
+import atlas.paths as P
+from atlas.sweep import SweepConfig, git_state, run_sweep
+
+REPO = Path(__file__).resolve().parents[1]
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--run-id", required=True)
+ap.add_argument("--suite", default="libero_spatial")
+ap.add_argument("--task-id", type=int, default=0)
+ap.add_argument("--factor", default="lighting")
+ap.add_argument("--levels", type=float, nargs="+", required=True)
+ap.add_argument("--init-states", type=int, nargs="+", required=True)
+ap.add_argument("--repeats", type=int, default=1)
+ap.add_argument("--seed-base", type=int, default=1000)
+ap.add_argument("--policy-path", default=str(P.SMOLVLA_LIBERO))
+ap.add_argument("--device", default="mps")
+ap.add_argument("--n-action-steps", type=int, default=None)
+ap.add_argument("--max-steps", type=int, default=None)
+ap.add_argument("--allow-dirty", action="store_true", help="run from a tree with uncommitted changes")
+a = ap.parse_args()
+
+if git_state(REPO)["dirty"] and not a.allow_dirty:
+    raise SystemExit("refusing to run from a dirty tree (results must name a commit); commit or pass --allow-dirty")
+
+cfg = SweepConfig(
+    run_id=a.run_id, suite=a.suite, task_id=a.task_id, factor=a.factor, levels=a.levels,
+    init_states=a.init_states, repeats=a.repeats, seed_base=a.seed_base, policy_path=a.policy_path,
+    device=a.device, n_action_steps=a.n_action_steps, max_steps=a.max_steps,
+)
+run_dir = P.DATA / "runs" / a.run_id
+if (run_dir / "episodes.jsonl").exists():
+    raise SystemExit(f"{run_dir} already has episodes; pick a new --run-id")
+run_sweep(cfg, run_dir, REPO)
+print("done:", run_dir)

@@ -1,0 +1,116 @@
+"""A lerobot sim integration: stock LIBERO plus one scene factor.
+
+lerobot's `LocalVectorEnv` loads `lerobot.sim.integrations.<type>`; `register()`
+puts this module there as `atlas_libero`, so lerobot's own `rollout()` (the loop
+`lerobot-eval` uses) runs our scenes without a fork of that loop. The env is
+lerobot's `LiberoEnv` with three additions:
+
+- after each reset it applies the scene factor and re-renders the observation,
+  so the policy's first frame already shows the modified scene;
+- it can override the instruction the policy is given;
+- `atlas_snapshot()` returns every body's world pose, for the 3D replay.
+"""
+from __future__ import annotations
+
+import sys
+from collections.abc import Callable, Mapping, Sequence
+from functools import partial
+from typing import Any
+
+import numpy as np
+
+import atlas.paths as P
+
+P.point_libero_at_assets()
+
+from lerobot.sim.integrations import libero as _libero  # noqa: E402
+from lerobot.sim.integrations.libero import LiberoEnv  # noqa: E402
+
+from atlas import factors  # noqa: E402
+
+NAME = "atlas_libero"
+canonical_observation = _libero.canonical_observation
+conventions = _libero.conventions
+
+
+def register() -> None:
+    sys.modules[f"lerobot.sim.integrations.{NAME}"] = sys.modules[__name__]
+
+
+class SceneLiberoEnv(LiberoEnv):
+    def __init__(self, *args, factor: str | None = None, level: float | None = None,
+                 instruction: str | None = None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.factor = factor
+        self.level = level
+        self.stock_instruction = self.task_description
+        if instruction is not None:
+            self.task_description = instruction
+        self.factor_info: dict[str, Any] = {}
+
+    def reset(self, seed=None, **kwargs):
+        obs, info = super().reset(seed=seed, **kwargs)
+        if self.factor is not None and self.level is not None:
+            self.factor_info = factors.apply(self._env.env, self.factor, self.level)
+            # The observation above was rendered with the stock scene: render it again.
+            raw = self._env.env._get_observations(force_update=True)
+            obs = self._format_raw_obs(raw)
+        return obs, info
+
+    # --- recording -----------------------------------------------------------------
+    def atlas_snapshot(self) -> dict[str, np.ndarray]:
+        sim = self._env.sim
+        d = getattr(sim.data, "_data", sim.data)
+        return {"xpos": np.array(d.xpos, dtype=np.float32), "xquat": np.array(d.xquat, dtype=np.float32)}
+
+    def atlas_model(self):
+        m = self._env.sim.model
+        return getattr(m, "_model", m)
+
+    def atlas_init_state_id(self) -> int:
+        # LiberoEnv advances init_state_id after using it.
+        return int(self.init_state_id - self._reset_stride)
+
+
+def env_fns(
+    task: str,
+    n_envs: int,
+    gym_kwargs: Mapping[str, Any] | None = None,
+    camera_name: str | Sequence[str] = "agentview_image,robot0_eye_in_hand_image",
+    init_states: bool = True,
+    control_mode: str = "relative",
+    episode_length: int | None = None,
+    camera_name_mapping: dict[str, str] | None = None,
+    is_libero_plus: bool = False,
+    task_id: int = 0,
+    first_init_state: int = 0,
+    factor: str | None = None,
+    level: float | None = None,
+    instruction: str | None = None,
+) -> dict[str, dict[int, list[Callable[[], Any]]]]:
+    """Like lerobot's `libero.env_fns`, for one task, with a scene factor and a first initial state."""
+    suite = _libero._get_suite(task)
+    camera_names = _libero.parse_camera_names(camera_name)
+    gym_kwargs = dict(gym_kwargs or {})
+    gym_kwargs.pop("task_ids", None)
+
+    def make(episode_index: int) -> SceneLiberoEnv:
+        return SceneLiberoEnv(
+            task_suite=suite,
+            task_id=task_id,
+            task_suite_name=task,
+            camera_name=camera_names,
+            init_states=init_states,
+            episode_length=episode_length,
+            episode_index=first_init_state + episode_index,
+            n_envs=n_envs,
+            control_mode=control_mode,
+            camera_name_mapping=camera_name_mapping,
+            is_libero_plus=is_libero_plus,
+            factor=factor,
+            level=level,
+            instruction=instruction,
+            **gym_kwargs,
+        )
+
+    return {task: {task_id: [partial(make, i) for i in range(n_envs)]}}
