@@ -1,0 +1,165 @@
+{
+  "run_id": "slice1-lighting",
+  "what": "smolvla (smolvla_libero) on libero_spatial task 0, factor 'lighting', 4 stored initial states x 5 levels x 1 repeat(s), simulated",
+  "instruction": "pick up the black bowl between the plate and the ramekin and place it on the plate",
+  "factor": "lighting",
+  "factor_description": "Every light in the scene (LIBERO's two point lights and MuJoCo's headlight), diffuse, ambient and specular, multiplied by one scale. 1.0 is the stock scene.",
+  "levels": [
+    {
+      "level": 0.15,
+      "label": "0.15x",
+      "stock": false,
+      "n": 4,
+      "successes": 4,
+      "rate": 1.0,
+      "ci95": [
+        0.5101,
+        1.0
+      ],
+      "median_steps_success": 75.5
+    },
+    {
+      "level": 0.35,
+      "label": "0.35x",
+      "stock": false,
+      "n": 4,
+      "successes": 3,
+      "rate": 0.75,
+      "ci95": [
+        0.3006,
+        0.9544
+      ],
+      "median_steps_success": 78.0
+    },
+    {
+      "level": 0.6,
+      "label": "0.6x",
+      "stock": false,
+      "n": 4,
+      "successes": 3,
+      "rate": 0.75,
+      "ci95": [
+        0.3006,
+        0.9544
+      ],
+      "median_steps_success": 94.0
+    },
+    {
+      "level": 1.0,
+      "label": "1x",
+      "stock": true,
+      "n": 4,
+      "successes": 3,
+      "rate": 0.75,
+      "ci95": [
+        0.3006,
+        0.9544
+      ],
+      "median_steps_success": 92.0
+    },
+    {
+      "level": 1.6,
+      "label": "1.6x",
+      "stock": false,
+      "n": 4,
+      "successes": 1,
+      "rate": 0.25,
+      "ci95": [
+        0.0456,
+        0.6994
+      ],
+      "median_steps_success": 75.0
+    }
+  ],
+  "paired": {
+    "0": {
+      "0.15": true,
+      "0.35": true,
+      "0.6": true,
+      "1.0": true,
+      "1.6": false
+    },
+    "1": {
+      "0.15": true,
+      "0.35": true,
+      "0.6": true,
+      "1.0": true,
+      "1.6": false
+    },
+    "2": {
+      "0.15": true,
+      "0.35": false,
+      "0.6": false,
+      "1.0": false,
+      "1.6": false
+    },
+    "3": {
+      "0.15": true,
+      "0.35": true,
+      "0.6": true,
+      "1.0": true,
+      "1.6": true
+    }
+  },
+  "n_episodes": 20,
+  "timing": {
+    "episode_wall_s_median": 47.8,
+    "total_wall_min": 26.4,
+    "policy_call_ms_median_of_episode_medians": 525.0,
+    "env_step_ms_median_of_episode_medians": 550.4,
+    "note": "step time = one full loop iteration: policy call + sim step + recording"
+  },
+  "config": {
+    "run_id": "slice1-lighting",
+    "suite": "libero_spatial",
+    "task_id": 0,
+    "factor": "lighting",
+    "levels": [
+      0.15,
+      0.35,
+      0.6,
+      1.0,
+      1.6
+    ],
+    "init_states": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "repeats": 1,
+    "seed_base": 1000,
+    "policy_path": "/Users/matias/vla-atlas-data/models/smolvla_libero",
+    "device": "mps",
+    "n_action_steps": null,
+    "observation_size": 360,
+    "max_steps": null
+  },
+  "policy": {
+    "type": "smolvla",
+    "n_action_steps": 1,
+    "chunk_size": 50,
+    "num_steps": 10
+  },
+  "machine": {
+    "model": "Mac16,12",
+    "chip": "Apple M4",
+    "memory_gb": "16",
+    "os": "macOS 27.2.1",
+    "python": "3.12.16"
+  },
+  "versions": {
+    "lerobot": "0.7.0",
+    "torch": "2.15.0",
+    "transformers": "5.22.2",
+    "mujoco": "3.8.1",
+    "robosuite": "1.4.0",
+    "hf-libero": "0.1.5",
+    "numpy": "2.2.6"
+  },
+  "git": {
+    "commit": "1bc6783fde1f5b8d3330046d8175f64f0c80ba5a",
+    "dirty": false
+  },
+  "started": "2026-12-02T07:31:21-0500"
+}

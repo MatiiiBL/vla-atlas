@@ -62,7 +62,7 @@ and PNGs, not in git).
 | --- | --- | --- |
 | **SmolVLA-LIBERO** (`HuggingFaceVLA/smolvla_libero`) | **verified** | stock `lerobot-eval` on MPS completes LIBERO episodes; see calibration below |
 | SmolVLA base (`lerobot/smolvla_base`) | not tried | not fine-tuned on any simulator: zero-shot in LIBERO it would be the near-0% case above |
-| pi0 / pi0.5 LIBERO fine-tunes (lerobot) | not tried | about 3B parameters; might fit in 16 GB in bf16, but several times slower than SmolVLA. A candidate for a second model later |
+| pi0 / pi0.5 LIBERO fine-tunes (lerobot) | not tried | about 3B parameters. SmolVLA plus LIBERO used 3.7 GB of physical memory (4.3 GB peak), so a 3B model in bf16 (about 7 GB) plausibly fits, but it would be several times slower. A candidate for a second model later |
 | OpenVLA / OpenVLA-OFT (7B) | out of reach (arithmetic, not tried) | 7.5B parameters are about 15 GB in bf16, which with macOS and the simulator does not fit in 16 GB of unified memory; the 4-bit route (bitsandbytes) is CUDA-only |
 | Octo | not tried | JAX, and no LIBERO fine-tune I could find. Its published sim numbers are on SimplerEnv, the ManiSkill route |
 
@@ -195,8 +195,8 @@ subset).
 
 | | what | done when |
 | --- | --- | --- |
-| M0 | environment, calibration, vertical slice (lighting × 6 initial states, viewer) | **this commit range** |
-| M1 | calibration at scale: 50 episodes on the stock task; MPS repeatability; pick tasks with a stock rate between about 40% and 90% | baseline with an interval |
+| M0 | environment, calibration, vertical slice (lighting: 5 levels × 4 initial states, a repeatability check, the viewer) | **done 2026-12-02** (README has the numbers) |
+| M1 | calibration at scale: 50 episodes on the stock task, several seeds per initial state; pick tasks with a stock rate between about 40% and 90%; decimate the exported scene for the web | baseline with an interval |
 | M2 | runtime factors: colour, texture, wording, camera; 20 initial states per level | 4 factor sweeps + charts |
 | M3 | generated scenes: distractors, layout, size, with sampled and saved initial states | 3 more sweeps |
 | M4 | viewer: atlas overview across factors, episode filters, embed test in a Next.js page (local only) | Matías's review |
@@ -208,8 +208,14 @@ subset).
   in it needs Linux. A lerobot or robosuite update could break it, so the
   versions stay pinned.
 - **MPS repeatability.** The paired design assumes the same seed gives the
-  same rollout. To measure: the same episode twice, comparing the action
-  sequences.
+  same rollout. Measured in the slice: 4 of 4 repeated episodes gave identical
+  actions and outcomes (`results/slice1-repeat/repeatability.json`). That holds
+  for this torch/MPS version on this machine and should be re-checked after
+  any upgrade.
+- **One noise draw per cell.** The policy samples its actions. Initial state 1
+  succeeded at stock lighting in the sweep and failed in the calibration,
+  which seeded differently. One episode per (initial state, level) cell
+  measures one draw, so sweeps from M1 on use several seeds per cell.
 - **Small samples.** At this speed, levels get 10–20 episodes, so intervals
   stay wide. The viewer and README show the intervals and the counts next to
   every rate.
@@ -220,6 +226,10 @@ subset).
 - **Thermal.** The M4 Air is fanless; long runs slow down. That changes
   timings, not outcomes (the loop is synchronous), so speed numbers are quoted
   only from short runs.
+- **Mirrored images.** LIBERO turns robosuite's upside-down render by 180°,
+  which mirrors the policy's images left-right (checked against the raw
+  render). It matches the training data, but any factor that names a side
+  ("the bowl on the left") must account for it.
 
 ## Out of reach on 16 GB (honestly)
 

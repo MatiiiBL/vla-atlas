@@ -1,0 +1,80 @@
+{
+  "runs": [
+    "slice1-lighting",
+    "slice1-repeat"
+  ],
+  "pairs": 4,
+  "same_outcome": 4,
+  "identical_action_sequences": 4,
+  "rows": [
+    {
+      "init_state": 0,
+      "level": 1.0,
+      "seed": 1000,
+      "success": [
+        true,
+        true
+      ],
+      "steps": [
+        101,
+        101
+      ],
+      "identical_actions": true,
+      "first_differing_step": null,
+      "max_abs_diff_first_step": 0.0,
+      "max_abs_diff_overall": 0.0
+    },
+    {
+      "init_state": 1,
+      "level": 1.0,
+      "seed": 1001,
+      "success": [
+        true,
+        true
+      ],
+      "steps": [
+        92,
+        92
+      ],
+      "identical_actions": true,
+      "first_differing_step": null,
+      "max_abs_diff_first_step": 0.0,
+      "max_abs_diff_overall": 0.0
+    },
+    {
+      "init_state": 2,
+      "level": 1.0,
+      "seed": 1002,
+      "success": [
+        false,
+        false
+      ],
+      "steps": [
+        280,
+        280
+      ],
+      "identical_actions": true,
+      "first_differing_step": null,
+      "max_abs_diff_first_step": 0.0,
+      "max_abs_diff_overall": 0.0
+    },
+    {
+      "init_state": 3,
+      "level": 1.0,
+      "seed": 1003,
+      "success": [
+        true,
+        true
+      ],
+      "steps": [
+        72,
+        72
+      ],
+      "identical_actions": true,
+      "first_differing_step": null,
+      "max_abs_diff_first_step": 0.0,
+      "max_abs_diff_overall": 0.0
+    }
+  ],
+  "note": "actions compared at the 4-decimal resolution they are stored at"
+}

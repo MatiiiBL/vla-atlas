@@ -9,8 +9,9 @@ it still succeeds. Every episode is recorded so the atlas can be explored down
 to single episodes in a browser.
 
 **Status: a first vertical slice.** One scene, one task, one factor
-(lighting), SLICE_COUNT episodes. Everything else is planned in
-[PLAN.md](PLAN.md), which also gives the evidence for each choice below.
+(lighting), 20 episodes, plus a 10-episode calibration and a 4-episode
+repeatability check. Everything else is planned in [PLAN.md](PLAN.md), which
+also gives the evidence for each choice below.
 
 ## What exists
 
@@ -38,14 +39,96 @@ to single episodes in a browser.
 - Other factors (object colour, size, distractors, clutter, wording, camera),
   generated scene layouts, a second scene family, the phone-scanned room: see
   PLAN.md.
-- Enough episodes to say much. SLICE_CAVEAT
+- Enough episodes to say much. Four episodes per level cannot separate a
+  lighting effect from chance (see below); the next milestone is 20 or more
+  initial states per level, with several seeds each.
 - A web-ready scene: the exported scene is 23 MB (8.4 MB gzipped) and needs
   decimation before it goes on a site.
 - Anything about real robots. These are simulated episodes.
 
 ## Results
 
-RESULTS_SECTION
+All numbers below come from an Apple M4 MacBook Air (Mac16,12, 16 GB, macOS
+27.2.1) on 2026-12-02, each episode run once. The policy is
+`HuggingFaceVLA/smolvla_libero` with its own settings (it replans at every
+step: `n_action_steps=1`, 10 flow-matching steps), on LIBERO-Spatial task 0:
+*"pick up the black bowl between the plate and the ramekin and place it on the
+plate"*. An episode succeeds when LIBERO's own goal check passes within the
+suite's 280-step limit (14 s of simulated time at 20 Hz).
+
+### Calibration: the stock evaluator
+
+lerobot's `lerobot-eval`, unchanged, on stored initial states 0–9 (commit
+`4c7667e`): **6 of 10 succeeded (60%; 95% Wilson interval 31–83%)**. This
+number checks that the setup works on this Mac. It is not a benchmark of the
+model: it covers one task, and no published per-task rate for this
+checkpoint exists to compare it with.
+
+### The slice: lighting
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="results/slice1-lighting/rate-dark.png">
+  <img alt="Success rate by lighting scale, 4 episodes per level: 0.15x 4/4, 0.35x 3/4, 0.6x 3/4, 1x (stock) 3/4, 1.6x 1/4, with 95% Wilson intervals that overlap at every level." src="results/slice1-lighting/rate.png" width="640">
+</picture>
+
+![The first frame the policy saw at each lighting level, initial state 0](results/slice1-lighting/levels.jpg)
+
+`results/slice1-lighting/` (commit `1bc6783`), 5 levels × stored initial
+states 0–3, one episode each, the same seed for a given initial state at every
+level:
+
+| lighting scale | 0.15× | 0.35× | 0.6× | 1× (stock) | 1.6× |
+| --- | :-: | :-: | :-: | :-: | :-: |
+| initial state 0 | ✓ | ✓ | ✓ | ✓ | ✗ |
+| initial state 1 | ✓ | ✓ | ✓ | ✓ | ✗ |
+| initial state 2 | ✓ | ✗ | ✗ | ✗ | ✗ |
+| initial state 3 | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **succeeded** | **4/4** | **3/4** | **3/4** | **3/4** | **1/4** |
+| 95% Wilson interval | 51–100% | 30–95% | 30–95% | 30–95% | 5–70% |
+
+What this does and does not show:
+
+- **No lighting effect is established.** Every interval overlaps every other.
+  With four episodes per level, a 3/4 against a 1/4 is well within chance.
+- Two patterns are worth a larger run. Brighter light (1.6×) failed on two
+  starts (0 and 1) that succeeded at every dimmer level. The darkest level
+  (0.15×) succeeded on start 2, which failed at every other level, including
+  stock.
+- **Each cell is one sample of a stochastic policy.** SmolVLA samples its
+  actions from noise. Initial state 1 succeeded at stock lighting here and
+  failed in the calibration above: same start, different noise (lerobot-eval
+  seeds once per run, the sweep seeds each episode). So the matrix mixes the
+  factor's effect with sampling luck, and the next sweeps need several seeds
+  per cell.
+- **All six failures look alike.** Every failed episode ran the full 280
+  steps, with the gripper command flipping between open and closed 85–104
+  times. The 14 successes flipped it 1–14 times. The policy gets stuck
+  re-grasping instead of finishing. That comes from six failures on one task;
+  the viewer's gripper trace shows it episode by episode.
+
+**Repeatability** (`results/slice1-repeat/`, commit `a991457`): the stock level
+was run again on initial states 0–3 with the same seeds. All 4 episodes
+reproduced exactly: the same action at every step (at the 4-decimal precision
+actions are stored at), the same outcome, the same step count
+(`repeatability.json`). So with one seed per episode, MPS replays an episode
+deterministically, and within a row of the table above the policy's noise
+draws are the same at every level. A change of outcome along a row is caused
+by the lighting change, *for that noise draw*. Whether it holds for other draws
+is what more seeds will show.
+
+Speed, from the sweep (the machine was otherwise mostly idle): a policy call
+took a median 525 ms (per-episode medians 478–577 ms), and a full loop step
+(policy, simulation, recording) took 550 ms. Successful episodes took 41–60 s
+of wall time and failures 146–163 s. The 20 episodes took 26.4 minutes. The
+process used 3.7 GB of physical memory (4.3 GB peak).
+
+### One detail worth knowing
+
+LIBERO turns robosuite's upside-down render by 180° before the policy sees it,
+which leaves every policy image mirrored left-right relative to the scene. I
+checked this against the raw render. The policy is consistent with its
+training data, which was stored the same way. The viewer mirrors its 3D
+"policy camera" view to match and labels both.
 
 ## Run it
 
@@ -73,8 +156,11 @@ python scripts/lerobot_eval_local.py --policy.path=$HOME/vla-atlas-data/models/s
   --eval.batch_size=1 --eval.n_episodes=10 --seed=1000 --output_dir=$HOME/vla-atlas-data/runs/calib
 
 # The slice
-SLICE_COMMAND
-python scripts/summarize.py SLICE_RUN_ID --viewer
+python scripts/run_sweep.py --run-id slice1-lighting --factor lighting \
+  --levels 0.15 0.35 0.6 1.0 1.6 --init-states 0 1 2 3
+python scripts/run_sweep.py --run-id slice1-repeat --factor lighting --levels 1.0 --init-states 0 1 2 3
+python scripts/summarize.py slice1-lighting slice1-repeat --viewer   # results/ + viewer/public/data/
+python scripts/plot_atlas.py slice1-lighting && python scripts/levels_strip.py slice1-lighting
 
 cd viewer && npm ci && npx vite build && npx vite preview   # or serve viewer/dist/ with any static server
 ```
@@ -86,7 +172,7 @@ result names a commit.
 
 ```
 atlas/        paths (data outside git), factors, the lerobot integration, the sweep, the scene exporter
-scripts/      smoke tests, the stock-eval wrapper, run_sweep.py, summarize.py
+scripts/      smoke tests, the stock-eval wrapper, run_sweep.py, summarize.py, the figures
 results/      the numbers: one folder per run (summary.json, episodes.jsonl)
 viewer/       the static three.js viewer (data is exported into viewer/public/data/, not committed)
 PLAN.md       choices with evidence, milestones, risks, what is out of reach
