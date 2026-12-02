@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>vla-atlas: where a small VLA fails</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <main class="viz-root">
+      <header>
+        <h1>vla-atlas</h1>
+        <p class="lede">
+          A small vision-language-action model, run in simulation on one scene while a single
+          factor changes. Each dot is a measured success rate; each square is one recorded episode
+          you can replay.
+        </p>
+        <p class="provenance" id="provenance">Loading…</p>
+      </header>
+
+      <section class="atlas" aria-labelledby="atlas-title">
+        <div class="atlas-head">
+          <h2 id="atlas-title">Success rate</h2>
+          <label class="run-pick">Sweep <select id="run-select"></select></label>
+        </div>
+        <p class="factor-desc" id="factor-desc"></p>
+        <div class="atlas-body">
+          <figure class="chart-wrap">
+            <svg id="rate-chart" role="img" aria-labelledby="rate-chart-title"></svg>
+            <figcaption id="rate-chart-title" class="caption"></figcaption>
+            <div class="tooltip" id="chart-tip" hidden></div>
+          </figure>
+          <figure class="matrix-wrap">
+            <table id="matrix" class="matrix"></table>
+            <figcaption class="caption">
+              Every episode: rows are LIBERO's stored initial states, columns are factor levels. A row
+              starts from the same object layout and policy seed at every level, so reading across a
+              row isolates the factor.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="replay" aria-labelledby="replay-title">
+        <h2 id="replay-title">Replay <span id="episode-name" class="episode-name"></span></h2>
+        <div class="replay-body">
+          <div class="stage">
+            <canvas id="three-canvas" aria-label="3D replay of the episode"></canvas>
+            <div class="stage-buttons">
+              <button id="view-orbit" class="seg on" type="button">Orbit</button>
+              <button id="view-policy" class="seg" type="button">Policy camera</button>
+            </div>
+            <p class="stage-note">
+              3D replay from recorded body poses. Lighting here is an approximation of the
+              simulator's; the camera image on the right is the exact frame the policy saw.
+            </p>
+          </div>
+          <aside class="side">
+            <video id="policy-video" muted playsinline preload="auto"></video>
+            <p class="video-label">What the policy saw (agentview camera, 360×360)</p>
+            <blockquote id="instruction" class="instruction"></blockquote>
+            <p id="outcome" class="outcome"></p>
+            <svg id="action-chart" role="img" aria-label="Commanded end-effector translation over time"></svg>
+            <svg id="gripper-chart" role="img" aria-label="Gripper command over time"></svg>
+          </aside>
+        </div>
+        <div class="timeline">
+          <button id="play" type="button" aria-label="Play">▶</button>
+          <input id="scrub" type="range" min="0" max="0" value="0" step="1" aria-label="Step" />
+          <span id="step-label" class="step-label">step 0</span>
+        </div>
+      </section>
+
+      <footer>
+        <p id="footer-notes"></p>
+      </footer>
+    </main>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

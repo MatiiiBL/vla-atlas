@@ -1,0 +1,244 @@
+// Builds a three.js scene from atlas/export_scene.py's output and poses it per step.
+// MuJoCo is z-up with (w, x, y, z) quaternions; three.js takes (x, y, z, w).
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const Z_TO_Y = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
+
+function mjQuat(q) {
+  return new THREE.Quaternion(q[1], q[2], q[3], q[0]);
+}
+
+function primitive(g) {
+  const s = g.size;
+  switch (g.type) {
+    case "plane": {
+      const w = s[0] > 0 ? 2 * s[0] : 20;
+      const h = s[1] > 0 ? 2 * s[1] : 20;
+      return new THREE.PlaneGeometry(w, h);
+    }
+    case "box":
+      return new THREE.BoxGeometry(2 * s[0], 2 * s[1], 2 * s[2]);
+    case "sphere":
+      return new THREE.SphereGeometry(s[0], 24, 16);
+    case "ellipsoid": {
+      const geo = new THREE.SphereGeometry(1, 24, 16);
+      geo.scale(s[0], s[1], s[2]);
+      return geo;
+    }
+    case "cylinder": {
+      const geo = new THREE.CylinderGeometry(s[0], s[0], 2 * s[1], 32);
+      geo.applyQuaternion(Z_TO_Y);
+      return geo;
+    }
+    case "capsule": {
+      const geo = new THREE.CapsuleGeometry(s[0], 2 * s[1], 8, 24);
+      geo.applyQuaternion(Z_TO_Y);
+      return geo;
+    }
+    default:
+      return null;
+  }
+}
+
+function meshGeometry(layout, buffer) {
+  const geo = new THREE.BufferGeometry();
+  const view = (spec) => new Float32Array(buffer, spec.offset, spec.length);
+  geo.setAttribute("position", new THREE.BufferAttribute(view(layout.position), 3));
+  if (layout.normal) geo.setAttribute("normal", new THREE.BufferAttribute(view(layout.normal), 3));
+  else geo.computeVertexNormals();
+  if (layout.uv) geo.setAttribute("uv", new THREE.BufferAttribute(view(layout.uv), 2));
+  if (layout.index) geo.setIndex(new THREE.BufferAttribute(new Uint32Array(buffer, layout.index.offset, layout.index.length), 1));
+  return geo;
+}
+
+export class Replay {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0xd9d9d6);
+    this.camera = new THREE.PerspectiveCamera(45, 4 / 3, 0.01, 50);
+    this.camera.up.set(0, 0, 1);
+    this.controls = new OrbitControls(this.camera, canvas);
+    this.controls.enableDamping = true;
+    this.bodies = [];
+    this.lights = [];
+    this.mode = "orbit";
+    this.poses = null;
+    this.nbody = 0;
+    this.root = new THREE.Group();
+    this.scene.add(this.root);
+    const loop = () => {
+      this.resize();
+      if (this.mode === "orbit") this.controls.update();
+      this.renderer.render(this.scene, this.mode === "policy" ? this.policyCam : this.camera);
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }
+
+  resize() {
+    const { clientWidth: w, clientHeight: h } = this.canvas;
+    if (!w || !h) return;
+    const c = this.renderer.domElement;
+    if (c.width !== Math.floor(w * this.renderer.getPixelRatio()) || c.height !== Math.floor(h * this.renderer.getPixelRatio())) {
+      this.renderer.setSize(w, h, false);
+      this.camera.aspect = w / h;
+      this.camera.updateProjectionMatrix();
+      if (this.policyCam) {
+        this.policyCam.aspect = w / h;
+        this.policyCam.updateProjectionMatrix();
+      }
+    }
+  }
+
+  async load(baseUrl) {
+    const [scene, buffer] = await Promise.all([
+      fetch(`${baseUrl}/scene.json`).then((r) => r.json()),
+      fetch(`${baseUrl}/meshes.bin`).then((r) => r.arrayBuffer()),
+    ]);
+    this.root.clear();
+    this.sceneData = scene;
+    const loader = new THREE.TextureLoader();
+    const textures = {};
+    for (const [id, t] of Object.entries(scene.textures)) {
+      const tex = loader.load(`${baseUrl}/${t.file}`);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.flipY = false;
+      textures[id] = tex;
+    }
+    const geoCache = {};
+    this.bodies = scene.bodies.map(() => {
+      const g = new THREE.Group();
+      g.matrixAutoUpdate = true;
+      this.root.add(g);
+      return g;
+    });
+    for (const g of scene.geoms) {
+      let geo;
+      if (g.type === "mesh") {
+        geoCache[g.mesh] ??= meshGeometry(scene.meshes[g.mesh], buffer);
+        geo = geoCache[g.mesh];
+      } else {
+        geo = primitive(g);
+      }
+      if (!geo) continue;
+      const mat = scene.materials[g.material];
+      const rgba = mat ? mat.rgba : g.rgba;
+      const params = {
+        color: new THREE.Color().setRGB(rgba[0], rgba[1], rgba[2], THREE.SRGBColorSpace),
+        roughness: mat ? Math.max(0.25, 1 - mat.shininess) : 0.8,
+        metalness: 0.0,
+        transparent: rgba[3] < 1,
+        opacity: rgba[3],
+        side: g.type === "plane" ? THREE.DoubleSide : THREE.FrontSide,
+      };
+      if (mat && mat.texture !== null && textures[mat.texture]) {
+        const usesUv = g.type === "mesh" ? !!scene.meshes[g.mesh].uv : true;
+        if (usesUv) {
+          let tex = textures[mat.texture];
+          if (g.type !== "mesh") {
+            tex = tex.clone();
+            tex.needsUpdate = true;
+            const rep = mat.texrepeat;
+            const sx = mat.texuniform ? rep[0] * 2 * g.size[0] : rep[0];
+            const sy = mat.texuniform ? rep[1] * 2 * g.size[1] : rep[1];
+            tex.repeat.set(Math.max(1, sx), Math.max(1, sy));
+          }
+          params.map = tex;
+        } else {
+          const m = scene.textures[mat.texture].mean_rgb;
+          params.color.multiply(new THREE.Color().setRGB(m[0], m[1], m[2], THREE.SRGBColorSpace));
+        }
+      }
+      if (!params.map && mat && mat.mean_rgb && (mat.texture === null || g.type === "mesh")) {
+        if (mat.texture === null) {
+          const m = mat.mean_rgb;
+          params.color.multiply(new THREE.Color().setRGB(m[0], m[1], m[2], THREE.SRGBColorSpace));
+        }
+      }
+      const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial(params));
+      mesh.position.set(...g.pos);
+      mesh.quaternion.copy(mjQuat(g.quat));
+      this.bodies[g.body].add(mesh);
+    }
+    this.nbody = scene.bodies.length;
+    this.setupLights(scene, 1.0);
+    this.setupCameras(scene);
+  }
+
+  setupLights(scene, scale) {
+    for (const l of this.lights) this.root.remove(l);
+    this.lights = [];
+    const amb = new THREE.AmbientLight(0xffffff, 0.9 * scale);
+    const head = new THREE.DirectionalLight(0xffffff, 0.8 * scale);
+    head.position.set(1.5, 0, 3);
+    this.lights.push(amb, head);
+    for (const l of scene.lights) {
+      const d = l.diffuse;
+      const light = new THREE.PointLight(new THREE.Color(d[0], d[1], d[2]), 2.2 * scale, 0, 0);
+      light.position.set(...l.pos);
+      this.lights.push(light);
+    }
+    for (const l of this.lights) this.root.add(l);
+  }
+
+  setLightScale(scale) {
+    if (this.sceneData) this.setupLights(this.sceneData, scale);
+  }
+
+  setupCameras(scene) {
+    const cam = scene.cameras.find((c) => c.name === "agentview") ?? scene.cameras[0];
+    this.policyCamSpec = cam;
+    this.policyCam = new THREE.PerspectiveCamera(cam ? cam.fovy : 45, this.camera.aspect, 0.01, 50);
+  }
+
+  setEpisode(poses, nbody) {
+    this.poses = poses;
+    this.nbody = nbody;
+    this.setStep(0);
+    // Frame the orbit camera on where things move: the robot and objects at step 0.
+    const box = new THREE.Box3();
+    for (let b = 1; b < nbody; b++) {
+      const o = b * 7;
+      const p = new THREE.Vector3(poses[o], poses[o + 1], poses[o + 2]);
+      if (p.length() < 5) box.expandByPoint(p);
+    }
+    const c = box.getCenter(new THREE.Vector3());
+    this.controls.target.copy(c);
+    if (!this.framed) {
+      this.camera.position.set(c.x + 1.25, c.y + 0.9, c.z + 0.85);
+      this.framed = true;
+    }
+  }
+
+  setStep(t) {
+    if (!this.poses) return;
+    const stride = this.nbody * 7;
+    const base = t * stride;
+    const P = this.poses;
+    for (let b = 0; b < this.nbody; b++) {
+      const o = base + b * 7;
+      const body = this.bodies[b];
+      body.position.set(P[o], P[o + 1], P[o + 2]);
+      body.quaternion.set(P[o + 4], P[o + 5], P[o + 6], P[o + 3]);
+    }
+    const cam = this.policyCamSpec;
+    if (cam && this.policyCam) {
+      const o = base + cam.body * 7;
+      const bq = new THREE.Quaternion(P[o + 4], P[o + 5], P[o + 6], P[o + 3]);
+      const pos = new THREE.Vector3(...cam.pos).applyQuaternion(bq).add(new THREE.Vector3(P[o], P[o + 1], P[o + 2]));
+      this.policyCam.position.copy(pos);
+      this.policyCam.quaternion.copy(bq.multiply(mjQuat(cam.quat)));
+    }
+  }
+
+  setMode(mode) {
+    this.mode = mode;
+    this.controls.enabled = mode === "orbit";
+  }
+}
