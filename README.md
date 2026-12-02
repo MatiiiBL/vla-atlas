@@ -229,12 +229,32 @@ process (3.7 GB physical, 4.3 GB peak in the slice) on the otherwise idle Mac,
 from 23:00. Run these from the repository root:
 
 ```sh
-scripts/overnight.sh start 23:00   # (done) detached; waits until 23:00, then runs under caffeinate -i
+scripts/overnight.sh start 23:00   # (done 2026-12-02) detached; waits until 23:00, then runs under caffeinate -i
 scripts/overnight.sh status        # alive?, episodes recorded out of 160, the last log lines
 tail -f ~/vla-atlas-data/runs/lighting2-5x4x8/sweep.log   # one line per episode, with ETA and peak memory
 scripts/overnight.sh resume        # after a stop, crash or reboot: continue now, skipping recorded episodes
 scripts/overnight.sh stop          # stop it; recorded episodes are kept
 ```
+
+Closing the terminal does not stop it. `caffeinate -i` only prevents idle
+sleep, so closing the lid or choosing Sleep pauses the wait or the run. If the
+Mac is asleep at 23:00, the run starts when it wakes. Tracebacks and progress
+bars go to `sweep.err` in the same folder. An interrupted episode is re-run
+from its start. At 23:00 the sweep refuses to start if the code that decides
+outcomes has uncommitted changes (see "Run it"). In that case, commit or
+revert, then `scripts/overnight.sh resume`.
+
+**Dry run** (2026-12-02, 10:51–10:57, commit `6defdf8`): the same wrapper ran
+2 episodes (lighting 1×, initial state 0, seeds 1000 and 2000), scheduled a
+minute ahead. It waited until the minute and detached (parent PID 1, its own
+process group, no terminal), holding an idle-sleep assertion (`pmset -g
+assertions`). It reproduced the slice's seed-1000 episode exactly (success in
+101 steps). `stop` during the second episode left no process behind. `resume`
+skipped the recorded episode and ran the other (a failure: 280 steps, 168 s,
+3.4 GB peak). A second `resume` while it ran was refused. It then wrote the
+summary with the cell interval, the figures and the viewer data (to a scratch
+folder). Its scene packed to the same file as the slice's. Its episodes are
+in `~/vla-atlas-data/runs/dryrun-lighting2/`.
 
 When all 160 are recorded, the wrapper writes `results/lighting2-5x4x8/`. That
 holds `summary.json` with per-level and per-cell 95% Wilson intervals, the
