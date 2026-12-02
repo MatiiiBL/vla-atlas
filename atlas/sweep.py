@@ -260,7 +260,15 @@ def run_episode(cfg, level, init_state, repeat, policy, pre, post, env_pre, env_
     return {k: v for k, v in meta.items() if k != "actions"}
 
 
-def run_sweep(cfg: SweepConfig, run_dir: Path, repo: Path, resume: bool = False) -> list[dict]:
+class DeadlineReached(Exception):
+    """run_sweep stopped before an episode that might not have finished by its deadline."""
+
+
+def run_sweep(cfg: SweepConfig, run_dir: Path, repo: Path, resume: bool = False,
+              deadline: float | None = None, reserve_s: float = 240.0) -> list[dict]:
+    """deadline: a Unix time. No episode starts unless it would still have reserve_s seconds (a failed
+    episode takes up to ~170 s here) before it; then this raises DeadlineReached, with every episode run so
+    far recorded, and --resume continues the run later. Not part of the config, so it may change on resume."""
     run_dir.mkdir(parents=True, exist_ok=True)
     log_path = run_dir / "episodes.jsonl"
     done = {}
@@ -307,6 +315,12 @@ def run_sweep(cfg: SweepConfig, run_dir: Path, repo: Path, resume: bool = False)
     t_session = time.perf_counter()
     with open(log_path, "a") as log:
         for level, init_state, r in todo:
+            if deadline is not None and time.time() + reserve_s > deadline:
+                msg = (f"{time.strftime('%H:%M:%S')} {cfg.run_id}: stopping before the deadline "
+                       f"{time.strftime('%H:%M', time.localtime(deadline))} (reserve {reserve_s:.0f} s), "
+                       f"{len(results)}/{total} episodes recorded; continue with --resume")
+                print(msg, flush=True)
+                raise DeadlineReached(msg)
             export = not (run_dir / "scene" / "scene.json").exists()
             res = run_episode(cfg, level, init_state, r, policy, pre, post, env_pre, env_post, run_dir,
                               export_scene_once=export)

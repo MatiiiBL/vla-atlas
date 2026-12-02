@@ -60,6 +60,10 @@ BACKGROUND = Factor(
 # Which room each non-stock background level uses (~/vla-atlas-data/rooms/<name>/, placement in its room.json).
 ROOMS = {1.0: "living_room_1scanaday"}
 
+# Levels above WORDED are the wording arm: the same colour (level - WORDED), and the instruction names it
+# ("pick up the red bowl ..." instead of "the black bowl"), so colour and wording can be told apart.
+WORDED = 10.0
+
 # Object colour: the target bowl's material loses its texture and takes one flat colour. Physics untouched.
 # Level 0 is the stock bowl (textured; it renders dark metallic grey).
 COLOURS = {
@@ -73,11 +77,13 @@ COLOUR = Factor(
     description=(
         "The colour of the target bowl only (the 'black bowl' the instruction names). Its texture is removed and "
         "its material set to one flat colour; the other black bowl, the instruction and the physics are stock. "
-        "So at every level but stock, the instruction's 'black bowl' no longer describes the target."
+        "So at levels 1-4 the instruction's 'black bowl' no longer describes the target. Levels 11-14 ('..., said') "
+        "use the same colours and change the instruction's 'black bowl' to the new colour's name."
     ),
-    levels=(0.0, 1.0, 2.0, 3.0, 4.0),
+    levels=(0.0, 1.0, 2.0, 3.0, 4.0, 11.0, 12.0, 13.0, 14.0),
     stock=0.0,
-    level_labels={0.0: "black"} | {k: v[0] for k, v in COLOURS.items()},
+    level_labels={0.0: "black"} | {k: v[0] for k, v in COLOURS.items()}
+    | {k + WORDED: f"{v[0]}, said" for k, v in COLOURS.items()},
     axis_label="colour of the target bowl",
 )
 # The LIBERO object whose material is recoloured: the target of LIBERO-Spatial task 0 (its BDDL goal).
@@ -112,10 +118,21 @@ def apply_lighting(robosuite_env: Any, scale: float) -> dict[str, Any]:
     }
 
 
+def instruction(factor: str | None, level: float | None, stock: str) -> str:
+    """The instruction an episode is given: stock, except in the colour factor's wording arm."""
+    if factor != "colour" or level is None or level < WORDED:
+        return stock
+    if stock.count("black bowl") != 1:
+        raise ValueError(f"cannot name the colour in {stock!r}: expected 'black bowl' exactly once")
+    return stock.replace("black bowl", f"{COLOURS[level - WORDED][0]} bowl")
+
+
 def apply_colour(robosuite_env: Any, level: float, target: str = COLOUR_TARGET) -> dict[str, Any]:
     """Give the target object's materials one flat colour. Call after each (hard) reset."""
     import mujoco
 
+    if level >= WORDED:  # the wording arm: same colour; the instruction is changed in atlas/integration.py
+        level -= WORDED
     m = _model(robosuite_env)
     mats = sorted({int(m.geom_matid[g]) for g in range(m.ngeom) if m.geom_matid[g] >= 0 and
                    (mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, int(m.geom_bodyid[g])) or "").startswith(target + "_")})

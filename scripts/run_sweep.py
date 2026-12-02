@@ -12,7 +12,10 @@ import argparse
 from pathlib import Path
 
 import atlas.paths as P
-from atlas.sweep import SweepConfig, git_state, run_sweep
+import sys
+import time
+
+from atlas.sweep import DeadlineReached, SweepConfig, git_state, run_sweep
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -31,6 +34,9 @@ ap.add_argument("--n-action-steps", type=int, default=None)
 ap.add_argument("--max-steps", type=int, default=None)
 ap.add_argument("--allow-dirty", action="store_true", help="run from a tree with uncommitted changes")
 ap.add_argument("--resume", action="store_true", help="continue a run with the same settings")
+ap.add_argument("--stop-by", help="HH:MM today (or YYYY-MM-DD HH:MM): start no episode that might end after it; "
+                "exit code 3 if it stopped there")
+ap.add_argument("--reserve-s", type=float, default=240.0, help="time an episode is given before --stop-by")
 a = ap.parse_args()
 
 if git_state(REPO)["dirty_code"] and not a.allow_dirty:
@@ -43,5 +49,12 @@ cfg = SweepConfig(
     device=a.device, n_action_steps=a.n_action_steps, max_steps=a.max_steps,
 )
 run_dir = P.DATA / "runs" / a.run_id
-run_sweep(cfg, run_dir, REPO, resume=a.resume)
+deadline = None
+if a.stop_by:
+    when = a.stop_by if " " in a.stop_by else time.strftime("%Y-%m-%d ") + a.stop_by
+    deadline = time.mktime(time.strptime(when, "%Y-%m-%d %H:%M"))
+try:
+    run_sweep(cfg, run_dir, REPO, resume=a.resume, deadline=deadline, reserve_s=a.reserve_s)
+except DeadlineReached:
+    sys.exit(3)
 print("done:", run_dir)

@@ -44,8 +44,9 @@ class SceneLiberoEnv(LiberoEnv):
         self.factor = factor
         self.level = level
         self.stock_instruction = self.task_description
-        if instruction is not None:
-            self.task_description = instruction
+        if instruction is None:
+            instruction = factors.instruction(factor, level, self.task_description)
+        self.task_description = instruction
         self.factor_info: dict[str, Any] = {}
         # Set to a directory to export the scene (atlas/export_scene.py) at the next reset, from the
         # stock model, before the factor changes it: the viewer applies each episode's level itself.
