@@ -49,7 +49,8 @@ also gives the evidence for each choice below.
 ## Results
 
 All numbers below come from an Apple M4 MacBook Air (Mac16,12, 16 GB, macOS
-27.2.1) on 2026-12-02, each episode run once. The policy is
+27.2.1) on 2026-12-02. Each sweep episode was run once; four were run a second
+time to check repeatability. The policy is
 `HuggingFaceVLA/smolvla_libero` with its own settings (it replans at every
 step: `n_action_steps=1`, 10 flow-matching steps), on LIBERO-Spatial task 0:
 *"pick up the black bowl between the plate and the ramekin and place it on the
@@ -164,6 +165,10 @@ python scripts/plot_atlas.py slice1-lighting && python scripts/levels_strip.py s
 
 cd viewer && npm ci && npx vite build && npx vite preview   # or serve viewer/dist/ with any static server
 ```
+
+The viewer opens on the first successful episode; `?run=slice1-lighting&episode=lighting-1.6_init00_r0&view=policy`
+links straight to one episode and camera. `viewer/dist/` is plain static files with relative URLs. I checked it
+served from a subfolder inside an iframe, as a Next.js `public/` folder would serve it.
 
 `run_sweep.py` refuses to run from a tree with uncommitted changes, so every
 result names a commit.
