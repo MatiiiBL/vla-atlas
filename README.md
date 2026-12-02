@@ -277,6 +277,46 @@ python scripts/run_sweep.py --run-id colour1-5x4 --factor colour --levels 0 1 2 
 python scripts/summarize.py colour1-5x4 && python scripts/plot_atlas.py colour1-5x4 && python scripts/levels_strip.py colour1-5x4
 ```
 
+### Next: the full colour experiment, chained after the lighting sweep (prepared, not started)
+
+The slice above cannot separate colour from wording. The next run adds a
+**wording arm**: colour levels 11–14 use the same red, green, blue and yellow,
+and the instruction names the colour ("pick up the *red* bowl between the
+plate and the ramekin…"). It runs 9 levels (stock; four colours with the stock
+instruction; four with the named colour) × stored initial states 0–19 × 3
+seeds = **540 episodes**. The order is seed, then initial state, then level, so
+every complete seed round (180 episodes) is a fully paired block.
+
+It is chained after the overnight lighting sweep. It waits until
+`scripts/overnight.sh run` and every policy process have exited, then starts.
+It does not touch the overnight wrapper, which keeps waiting for 23:00
+unchanged.
+
+```sh
+scripts/after_overnight.sh check    # the plan, and what it would wait for; runs nothing
+scripts/after_overnight.sh start    # detached; waits for the lighting sweep to end, then runs under caffeinate -i
+scripts/after_overnight.sh status   # episodes recorded out of 540, last log lines
+scripts/after_overnight.sh stop     # stop; recorded episodes are kept
+scripts/after_overnight.sh resume   # continue, skipping recorded episodes
+```
+
+**Estimate.** From the slices (about 50 s for a success and 157 s for a
+failure), with stock succeeding about 65% of the time and the colours about
+40%, 540 episodes take about **17 hours** (7.5 h if all succeed, 24 h if all
+fail), about 5.7 h per seed round. If the lighting sweep ends around 02:30,
+the first seed round ends around 08:15 Thursday and the whole run around
+19:30 Thursday. The Mac is busy all that time. `stop` after any round still
+leaves a complete paired result. When all 540 are recorded, the wrapper
+writes `results/colour2-9x20x3/` (summary, rate chart, cell grid, level
+strip). Nothing is committed automatically.
+
+**Dry run** (2026-12-02, commit `6744888`): `dryrun-colour2`, red-named and
+blue-named bowls on initial state 4, seed 1004. The instruction was rewritten
+as intended, and both episodes succeeded (67 and 69 steps, 36–38 s each).
+`run_sweep.py --stop-by HH:MM` (optional, not used by the chain) refused to
+start an episode inside its 240 s reserve and exited with code 3. Resuming
+without it then ran both episodes.
+
 ### Next: lighting with 8 seeds per cell (scheduled overnight, not run yet)
 
 The slice above has one noise draw per cell. The next sweep repeats it with 8
