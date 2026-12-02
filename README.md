@@ -21,9 +21,10 @@ also gives the evidence for each choice below.
   pinned in `pyproject.toml`).
 - **Policy:** SmolVLA fine-tuned on LIBERO (`HuggingFaceVLA/smolvla_libero`,
   about 450M parameters) in PyTorch on Apple's MPS.
-- **Two factors:** lighting, where every light in the scene is scaled by one
-  number after reset and the physics is untouched; and background, where
-  LIBERO's floor and walls are replaced by a phone-scanned room (`atlas/factors.py`,
+- **Three factors:** lighting, where every light in the scene is scaled by one
+  number after reset and the physics is untouched; object colour, where the
+  target bowl is recoloured after reset; and background, where LIBERO's floor
+  and walls are replaced by a phone-scanned room (`atlas/factors.py`,
   `atlas/room.py`).
 - **A sweep runner** (`scripts/run_sweep.py`): every level of the factor on
   the same stored initial states with the same seeds (a paired design), using
@@ -50,7 +51,7 @@ also gives the evidence for each choice below.
 
 ## What does not exist yet
 
-- Other factors (object colour, size, distractors, clutter, wording, camera),
+- Other factors (object size, distractors, clutter, wording, camera),
   generated scene layouts, a second scene family: see PLAN.md. The scanned
   room exists only as a route test with a public scan (below); Matías's own
   scan, RoomPlan's boxes and scanned objects are next (docs/scanning.md).
@@ -212,6 +213,69 @@ showed that a twin replays identically.
   change in its image. With 4 episodes the two rates' intervals overlap, so
   this is a direction, not a measurement. LIBERO-Plus reports that background
   changes alone hurt these models.
+
+### The second factor: the target bowl's colour
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="results/colour1-5x4/rate-dark.png">
+  <img alt="Success rate by colour of the target bowl, 4 episodes per level: black (stock) 3/4, red 1/4, green 1/4, blue 2/4, yellow 2/4, with 95% Wilson intervals that overlap at every level." src="results/colour1-5x4/rate.png" width="640">
+</picture>
+
+![The first frame the policy saw at each colour, initial state 0](results/colour1-5x4/levels.jpg)
+
+The factor (`colour` in `atlas/factors.py`) recolours only the target, the
+bowl the instruction names (`akita_black_bowl_1`, the object in the task's
+BDDL goal). After each reset its material loses its texture and takes one flat
+colour. Nothing else changes: the other black bowl, the instruction and the
+physics stay stock. So at every level except stock, the instruction's "black
+bowl" no longer describes the target, and the other bowl is still black. That
+is part of what this factor tests, not a separate effect it can isolate.
+
+`results/colour1-5x4/` (commit `206ce98`), 5 levels × stored initial states
+0–3, one episode each, the same seeds as the lighting slice (1000 + initial
+state):
+
+| target bowl | black (stock) | red | green | blue | yellow |
+| --- | :-: | :-: | :-: | :-: | :-: |
+| initial state 0 | ✓ | ✗ | ✗ | ✓ | ✓ |
+| initial state 1 | ✓ | ✗ | ✗ | ✗ | ✗ |
+| initial state 2 | ✗ | ✗ | ✗ | ✗ | ✗ |
+| initial state 3 | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **succeeded** | **3/4** | **1/4** | **1/4** | **2/4** | **2/4** |
+| 95% Wilson interval | 30–95% | 5–70% | 5–70% | 15–85% | 15–85% |
+
+- **No colour effect is established.** Every interval overlaps the others.
+  The direction is consistent, though: no colour succeeded on a start where
+  stock failed, and stock's successes on starts 0 and 1 were lost at 2–4 of
+  the 4 colours. Start 3 succeeds at every level and start 2 at none.
+- **The stock column reproduces the lighting slice's stock column exactly**
+  (the same outcomes, in 101, 92 and 72 steps), another check that a seed
+  replays deterministically.
+- Every failure ran the full 280 steps, like the lighting failures.
+- Timing: the 20 episodes took 36.4 minutes (12:39–13:15, with only the
+  quick checks below running beside it), median policy call 530 ms.
+  Successes took 41–69 s, failures 143–168 s.
+  A 2-episode dry run first (`dryrun-colour`: red and blue, initial state 0)
+  took 4 minutes including model load.
+
+Checks: `python scripts/check_factor.py /tmp/colour-check --factor colour`
+renders the first frame at every level (above). The lighting levels render
+the same pixels as before the change, so the overnight lighting sweep's code
+path is unchanged. The viewer recolours the bowl in its 3D replay from each
+episode's recorded material and colour (`setMaterialColour` in
+`viewer/src/scene.js`). It builds, but I have not yet checked it in a browser
+with this run's data.
+
+Not done: distractor objects. They change the scene's physics, so they need
+generated BDDL files and newly sampled initial states (PLAN.md), which is not
+a short job.
+
+To run it again:
+
+```sh
+python scripts/run_sweep.py --run-id colour1-5x4 --factor colour --levels 0 1 2 3 4 --init-states 0 1 2 3
+python scripts/summarize.py colour1-5x4 && python scripts/plot_atlas.py colour1-5x4 && python scripts/levels_strip.py colour1-5x4
+```
 
 ### Next: lighting with 8 seeds per cell (scheduled overnight, not run yet)
 

@@ -1,0 +1,432 @@
+{
+  "run_id": "colour1-5x4",
+  "what": "smolvla (smolvla_libero) on libero_spatial task 0, factor 'colour', 4 stored initial states x 5 levels x 1 repeat(s), simulated",
+  "instruction": "pick up the black bowl between the plate and the ramekin and place it on the plate",
+  "factor": "colour",
+  "factor_description": "The colour of the target bowl only (the 'black bowl' the instruction names). Its texture is removed and its material set to one flat colour; the other black bowl, the instruction and the physics are stock. So at every level but stock, the instruction's 'black bowl' no longer describes the target.",
+  "axis_label": "colour of the target bowl",
+  "levels": [
+    {
+      "level": 0.0,
+      "label": "black",
+      "stock": true,
+      "n": 4,
+      "successes": 3,
+      "rate": 0.75,
+      "ci95": [
+        0.3006,
+        0.9544
+      ],
+      "median_steps_success": 92.0
+    },
+    {
+      "level": 1.0,
+      "label": "red",
+      "stock": false,
+      "n": 4,
+      "successes": 1,
+      "rate": 0.25,
+      "ci95": [
+        0.0456,
+        0.6994
+      ],
+      "median_steps_success": 75.0
+    },
+    {
+      "level": 2.0,
+      "label": "green",
+      "stock": false,
+      "n": 4,
+      "successes": 1,
+      "rate": 0.25,
+      "ci95": [
+        0.0456,
+        0.6994
+      ],
+      "median_steps_success": 76.0
+    },
+    {
+      "level": 3.0,
+      "label": "blue",
+      "stock": false,
+      "n": 4,
+      "successes": 2,
+      "rate": 0.5,
+      "ci95": [
+        0.15,
+        0.85
+      ],
+      "median_steps_success": 98.0
+    },
+    {
+      "level": 4.0,
+      "label": "yellow",
+      "stock": false,
+      "n": 4,
+      "successes": 2,
+      "rate": 0.5,
+      "ci95": [
+        0.15,
+        0.85
+      ],
+      "median_steps_success": 79.5
+    }
+  ],
+  "paired": {
+    "0": {
+      "0.0": [
+        true
+      ],
+      "1.0": [
+        false
+      ],
+      "2.0": [
+        false
+      ],
+      "3.0": [
+        true
+      ],
+      "4.0": [
+        true
+      ]
+    },
+    "1": {
+      "0.0": [
+        true
+      ],
+      "1.0": [
+        false
+      ],
+      "2.0": [
+        false
+      ],
+      "3.0": [
+        false
+      ],
+      "4.0": [
+        false
+      ]
+    },
+    "2": {
+      "0.0": [
+        false
+      ],
+      "1.0": [
+        false
+      ],
+      "2.0": [
+        false
+      ],
+      "3.0": [
+        false
+      ],
+      "4.0": [
+        false
+      ]
+    },
+    "3": {
+      "0.0": [
+        true
+      ],
+      "1.0": [
+        true
+      ],
+      "2.0": [
+        true
+      ],
+      "3.0": [
+        true
+      ],
+      "4.0": [
+        true
+      ]
+    }
+  },
+  "cells": [
+    {
+      "init_state": 0,
+      "level": 0.0,
+      "n": 1,
+      "successes": 1,
+      "rate": 1.0,
+      "ci95": [
+        0.2065,
+        1.0
+      ]
+    },
+    {
+      "init_state": 0,
+      "level": 1.0,
+      "n": 1,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.7935
+      ]
+    },
+    {
+      "init_state": 0,
+      "level": 2.0,
+      "n": 1,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.7935
+      ]
+    },
+    {
+      "init_state": 0,
+      "level": 3.0,
+      "n": 1,
+      "successes": 1,
+      "rate": 1.0,
+      "ci95": [
+        0.2065,
+        1.0
+      ]
+    },
+    {
+      "init_state": 0,
+      "level": 4.0,
+      "n": 1,
+      "successes": 1,
+      "rate": 1.0,
+      "ci95": [
+        0.2065,
+        1.0
+      ]
+    },
+    {
+      "init_state": 1,
+      "level": 0.0,
+      "n": 1,
+      "successes": 1,
+      "rate": 1.0,
+      "ci95": [
+        0.2065,
+        1.0
+      ]
+    },
+    {
+      "init_state": 1,
+      "level": 1.0,
+      "n": 1,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.7935
+      ]
+    },
+    {
+      "init_state": 1,
+      "level": 2.0,
+      "n": 1,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.7935
+      ]
+    },
+    {
+      "init_state": 1,
+      "level": 3.0,
+      "n": 1,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.7935
+      ]
+    },
+    {
+      "init_state": 1,
+      "level": 4.0,
+      "n": 1,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.7935
+      ]
+    },
+    {
+      "init_state": 2,
+      "level": 0.0,
+      "n": 1,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.7935
+      ]
+    },
+    {
+      "init_state": 2,
+      "level": 1.0,
+      "n": 1,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.7935
+      ]
+    },
+    {
+      "init_state": 2,
+      "level": 2.0,
+      "n": 1,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.7935
+      ]
+    },
+    {
+      "init_state": 2,
+      "level": 3.0,
+      "n": 1,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.7935
+      ]
+    },
+    {
+      "init_state": 2,
+      "level": 4.0,
+      "n": 1,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.7935
+      ]
+    },
+    {
+      "init_state": 3,
+      "level": 0.0,
+      "n": 1,
+      "successes": 1,
+      "rate": 1.0,
+      "ci95": [
+        0.2065,
+        1.0
+      ]
+    },
+    {
+      "init_state": 3,
+      "level": 1.0,
+      "n": 1,
+      "successes": 1,
+      "rate": 1.0,
+      "ci95": [
+        0.2065,
+        1.0
+      ]
+    },
+    {
+      "init_state": 3,
+      "level": 2.0,
+      "n": 1,
+      "successes": 1,
+      "rate": 1.0,
+      "ci95": [
+        0.2065,
+        1.0
+      ]
+    },
+    {
+      "init_state": 3,
+      "level": 3.0,
+      "n": 1,
+      "successes": 1,
+      "rate": 1.0,
+      "ci95": [
+        0.2065,
+        1.0
+      ]
+    },
+    {
+      "init_state": 3,
+      "level": 4.0,
+      "n": 1,
+      "successes": 1,
+      "rate": 1.0,
+      "ci95": [
+        0.2065,
+        1.0
+      ]
+    }
+  ],
+  "interval_note": "95% Wilson score intervals. A level's interval pools its initial states and seeds as if independent; episodes from the same initial state are correlated, so it is too narrow when initial states differ a lot. Each cell's interval covers its seeds only.",
+  "n_episodes": 20,
+  "timing": {
+    "episode_wall_s_median": 143.4,
+    "total_wall_min": 36.4,
+    "policy_call_ms_median_of_episode_medians": 530.1,
+    "env_step_ms_median_of_episode_medians": 554.8,
+    "note": "step time = one full loop iteration: policy call + sim step + recording"
+  },
+  "config": {
+    "run_id": "colour1-5x4",
+    "suite": "libero_spatial",
+    "task_id": 0,
+    "factor": "colour",
+    "levels": [
+      0.0,
+      1.0,
+      2.0,
+      3.0,
+      4.0
+    ],
+    "init_states": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "repeats": 1,
+    "seed_base": 1000,
+    "repeat_seed_stride": 1000,
+    "policy_path": "/Users/matias/vla-atlas-data/models/smolvla_libero",
+    "device": "mps",
+    "n_action_steps": null,
+    "observation_size": 360,
+    "max_steps": null
+  },
+  "policy": {
+    "type": "smolvla",
+    "n_action_steps": 1,
+    "chunk_size": 50,
+    "num_steps": 10
+  },
+  "machine": {
+    "model": "Mac16,12",
+    "chip": "Apple M4",
+    "memory_gb": "16",
+    "os": "macOS 27.2.1",
+    "python": "3.12.16"
+  },
+  "versions": {
+    "lerobot": "0.7.0",
+    "torch": "2.15.0",
+    "transformers": "5.22.2",
+    "mujoco": "3.8.1",
+    "robosuite": "1.4.0",
+    "hf-libero": "0.1.5",
+    "numpy": "2.2.6"
+  },
+  "git": {
+    "commit": "206ce98952e9651c154a07767c92ac2bd756ac8f",
+    "dirty": false,
+    "dirty_code": false,
+    "changed": []
+  },
+  "started": "2026-12-02T12:38:40-0500"
+}

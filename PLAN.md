@@ -135,7 +135,7 @@ Factors, one at a time, the others stock:
 | factor | how | physics changes? | needs |
 | --- | --- | --- | --- |
 | lighting | scale every light after reset | no | **done (slice)** |
-| object colour | recolour the target bowl, or the distractors, through `geom_rgba` / material | no | runtime only |
+| object colour | recolour the target bowl, or the distractors, through `geom_rgba` / material | no | **done (slice, target bowl)** |
 | table / background texture | swap material textures | no | runtime only |
 | instruction wording | paraphrases from a fixed, hand-written list; the scene is stock | no | runtime only |
 | camera pose | perturb `cam_pos` / `cam_quat` of the agentview camera | no | runtime only |
