@@ -21,8 +21,10 @@ also gives the evidence for each choice below.
   pinned in `pyproject.toml`).
 - **Policy:** SmolVLA fine-tuned on LIBERO (`HuggingFaceVLA/smolvla_libero`,
   about 450M parameters) in PyTorch on Apple's MPS.
-- **One factor:** lighting. Every light in the scene is scaled by one number
-  after reset (`atlas/factors.py`). The physics is untouched.
+- **Two factors:** lighting, where every light in the scene is scaled by one
+  number after reset and the physics is untouched; and background, where
+  LIBERO's floor and walls are replaced by a phone-scanned room (`atlas/factors.py`,
+  `atlas/room.py`).
 - **A sweep runner** (`scripts/run_sweep.py`): every level of the factor on
   the same stored initial states with the same seeds (a paired design), using
   lerobot's own rollout loop. Per episode it records the actions, the outcome,
@@ -49,8 +51,9 @@ also gives the evidence for each choice below.
 ## What does not exist yet
 
 - Other factors (object colour, size, distractors, clutter, wording, camera),
-  generated scene layouts, a second scene family, the phone-scanned room: see
-  PLAN.md.
+  generated scene layouts, a second scene family: see PLAN.md. The scanned
+  room exists only as a route test with a public scan (below); Matías's own
+  scan, RoomPlan's boxes and scanned objects are next (docs/scanning.md).
 - Enough episodes to say much. Four episodes per level cannot separate a
   lighting effect from chance (see below); the next milestone is 20 or more
   initial states per level, with several seeds each.
@@ -133,6 +136,112 @@ took a median 525 ms (per-episode medians 478–577 ms), and a full loop step
 of wall time and failures 146–163 s. The 20 episodes took 26.4 minutes. The
 process used 3.7 GB of physical memory (4.3 GB peak).
 
+### Part C route test: a phone-scanned room behind the table
+
+Before Matías's own scan exists, I tested the route with a public iPhone LiDAR
+scan of a living room: "Day 6: Living room - 1scanaday" by Emm (edemaistre),
+[Sketchfab](https://sketchfab.com/3d-models/day-6-living-room-1scanaday-0502edd28d574a0a856ac4c582a93029),
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It was captured with
+an iPhone 12 Pro and 3D Scanner App, and is 88,613 triangles with one 1024²
+texture. It is converted for this project, kept out of git, and the download
+is pinned in `scripts/room_test.py`. The capture guide for the real scan is
+[docs/scanning.md](docs/scanning.md).
+
+![The policy's first frame on the stock scene (top) and inside the scanned room (bottom), initial states 0-3](results/room1-livingroom/frames.jpg)
+
+`results/room1-livingroom/` (commit `6a02c61`): the same task, initial states
+0–3 and seeds 1000–1003 as the stock episodes of the lighting slice (lighting
+1×), so each room episode has a stock twin. The repeatability check above
+showed that a twin replays identically.
+
+| initial state | 0 | 1 | 2 | 3 | succeeded |
+| --- | :-: | :-: | :-: | :-: | :-: |
+| stock scene | ✓ (101 steps) | ✓ (92) | ✗ | ✓ (72) | 3/4 (30–95%) |
+| scanned room | ✗ | ✗ | ✗ | ✓ (70) | 1/4 (5–70%) |
+
+**What works:**
+
+- **Loading.** The GLB becomes a visual-only MuJoCo mesh around LIBERO's
+  table, robot, objects, lights and cameras. LIBERO's stored initial states
+  still apply, because the room adds no joints. Episodes ran at about the
+  slice's speed: a median policy call of 534 ms (the slice: 525 ms) and a
+  median loop step of 571 ms (550 ms). Failures took 147–177 s.
+- **Gravity and yaw come from the scan.** The floor is found from
+  upward-facing surface, and the walls are turned to the axes (here by 2.75°).
+  The ceiling comes out at 2.47 m above the floor, which is plausible. I have
+  no tape measurement for a public scan; the real scan gets one
+  (docs/scanning.md).
+- **Collision from the height map.** Objects dropped onto the scanned sofa,
+  coffee table and armchair (`room_test.py drop`) came to rest within 1 cm of
+  the scanned surface when collision is a 5 cm MuJoCo height field: 0.408 m on
+  a 0.409 m seat, 0.469 on 0.470, 0.508 on 0.504. Rays cast on the height field
+  match the height map with a median error of 1 mm (90th percentile 16 mm,
+  at edges).
+- **The viewer** replays a room episode like any other. The packed scene with
+  the room is 1.45 MB (1.27 MB gzipped).
+
+**What breaks or needs care:**
+
+- **Holes.** The scan has holes (an unscanned wall, window panes). Through
+  them the policy camera sees MuJoCo's sky. Of the four orientations I
+  rendered (the camera facing each wall), one showed mostly sky behind the
+  robot and one showed patches of it. The room's placement is therefore
+  decided by where the scan is complete. In this run the camera faces the sofa
+  (`room_test.py place --yaw -90`).
+- **No free floor.** A furnished room had no free floor for LIBERO's 1.65 ×
+  1.2 m table-plus-robot footprint, so the table stands over the scanned
+  coffee table. The coffee table is hidden under the table top in the policy's
+  view, but in the orbit view the two pass through each other.
+- **Box proxies are wrong for soft furniture.** One box per piece of
+  furniture is right for the coffee table (0.478 m against 0.470 m) and 38–43 cm
+  too high on the sofa and armchair, because the box takes the backrest's
+  height. The height field fixes this, at a cost: with it, a ball dropped on
+  the scanned floor was still rolling at 0.27 m/s after 2.5 s, because the
+  scanned floor is not flat. Objects dropped on the floor's box simply stay
+  put.
+- **One pitfall, caught by that drop test:** MuJoCo reads a height field's
+  `elevation` rows like image rows (+y first), so the first version was
+  mirrored, and an object "on the coffee table" fell to the floor.
+- **Lighting.** The scan's light is baked into its texture (its glTF
+  material is unlit), so the room is mostly emissive in MuJoCo (emission 0.7,
+  set by eye, not calibrated) and LIBERO's lights add to it.
+- **The policy.** It lost 2 of its 3 stock successes. Both lost episodes
+  failed like the slice's lighting failures: they ran the full 280 steps, with
+  the gripper flipping open and closed 64 and 87 times. The slice's failures
+  flipped it 85–104 times and its successes 1–14 times. The bright red cushions behind the robot are the most obvious
+  change in its image. With 4 episodes the two rates' intervals overlap, so
+  this is a direction, not a measurement. LIBERO-Plus reports that background
+  changes alone hurt these models.
+
+### Next: lighting with 8 seeds per cell (scheduled overnight, not run yet)
+
+The slice above has one noise draw per cell. The next sweep repeats it with 8
+seeds per cell: 5 lighting levels × 4 layouts (stored initial states 0–3) ×
+8 seeds = 160 episodes. Every layout sees the same 8 seeds at every level
+(seed 1000 + initial state + 1000 × repeat). It runs seed by seed, so a stopped
+run still holds complete paired blocks. Repeat 0 uses the slice's seeds, which
+also re-checks the slice's 20 episodes.
+
+From the slice's measured episode times (47 s for a success, 155 s for a
+failure, with about 0.2 s overhead), 160 episodes take about 3.5 h if 70%
+succeed, between 2.1 h (all succeed) and 6.9 h (all fail). It runs as one
+process (3.7 GB physical, 4.3 GB peak in the slice) on the otherwise idle Mac,
+from 23:00. Run these from the repository root:
+
+```sh
+scripts/overnight.sh start 23:00   # (done) detached; waits until 23:00, then runs under caffeinate -i
+scripts/overnight.sh status        # alive?, episodes recorded out of 160, the last log lines
+tail -f ~/vla-atlas-data/runs/lighting2-5x4x8/sweep.log   # one line per episode, with ETA and peak memory
+scripts/overnight.sh resume        # after a stop, crash or reboot: continue now, skipping recorded episodes
+scripts/overnight.sh stop          # stop it; recorded episodes are kept
+```
+
+When all 160 are recorded, the wrapper writes `results/lighting2-5x4x8/`. That
+holds `summary.json` with per-level and per-cell 95% Wilson intervals, the
+rate chart, the cell grid (`cells.png`) and the level strip. It also exports
+the viewer data and rebuilds `viewer/dist/`. Nothing is committed
+automatically, and the numbers in this README are not updated by it.
+
 ### One detail worth knowing
 
 LIBERO turns robosuite's upside-down render by 180° before the policy sees it,
@@ -170,8 +279,17 @@ python scripts/lerobot_eval_local.py --policy.path=$HOME/vla-atlas-data/models/s
 python scripts/run_sweep.py --run-id slice1-lighting --factor lighting \
   --levels 0.15 0.35 0.6 1.0 1.6 --init-states 0 1 2 3
 python scripts/run_sweep.py --run-id slice1-repeat --factor lighting --levels 1.0 --init-states 0 1 2 3
+# Part C route test: a public phone scan as the background (docs/scanning.md)
+python scripts/room_test.py convert && python scripts/room_test.py drop --collision heightfield
+python scripts/room_test.py place --yaw -90 --table-at 0.23 -0.19
+python scripts/run_sweep.py --run-id room1-livingroom --factor background --levels 1 --init-states 0 1 2 3
+python scripts/room_test.py report
+
+# The 160-episode lighting sweep, detached (see "Next" above)
+scripts/overnight.sh start 23:00
+
 (cd viewer && npm ci)   # the scene packer (Node) needs viewer/node_modules
-python scripts/summarize.py slice1-lighting slice1-repeat --viewer   # results/ + viewer/public/data/
+python scripts/summarize.py slice1-lighting slice1-repeat room1-livingroom --viewer   # results/ + viewer/public/data/
 python scripts/plot_atlas.py slice1-lighting && python scripts/levels_strip.py slice1-lighting
 
 cd viewer && npx vite build && npx vite preview   # or serve viewer/dist/ with any static server
@@ -182,16 +300,21 @@ links straight to one episode and camera. `viewer/dist/` is plain static files w
 served from a subfolder inside an iframe, as a Next.js `public/` folder would serve it (again after the scene
 packing, from `/deep/sub/new/` in an iframe: deep link, policy view, video and replay all loaded, no errors).
 
-`run_sweep.py` refuses to run from a tree with uncommitted changes, so every
-result names a commit.
+`run_sweep.py` refuses to run with uncommitted changes to the code that
+decides outcomes (`atlas/`, `scripts/`, `pyproject.toml`, `viewer/tools/`),
+so every result names the commit that produced it. `run.json` also lists any
+other uncommitted file.
 
 ## Layout
 
 ```
-atlas/        paths (data outside git), factors, the lerobot integration, the sweep, the scene exporter
-scripts/      smoke tests, the stock-eval wrapper, run_sweep.py, summarize.py, the figures
+atlas/        paths (data outside git), factors, the lerobot integration, the sweep, the scene exporter,
+              the scanned-room converter (room.py)
+scripts/      smoke tests, the stock-eval wrapper, run_sweep.py, overnight.sh, room_test.py, summarize.py, figures
+docs/         scanning.md: what to scan, how to export it, how the pipeline takes it in
 results/      the numbers: one folder per run (summary.json, episodes.jsonl)
-viewer/       the static three.js viewer (data is exported into viewer/public/data/, not committed)
+viewer/       the static three.js viewer (data is exported into viewer/public/data/, not committed);
+              tools/pack-scene.mjs packs scenes for the web
 PLAN.md       choices with evidence, milestones, risks, what is out of reach
 ```
 

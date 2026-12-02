@@ -49,7 +49,8 @@ BACKGROUND = Factor(
     name="background",
     description=(
         "What surrounds the table: LIBERO's own floor and walls (stock), or a phone-scanned room around the "
-        "same table, robot, objects, lights and cameras (visual-only scan, box proxies for collision)."
+        "same table, robot, objects, lights and cameras (the scan is visual only; collision comes from its "
+        "height map)."
     ),
     levels=(0.0, 1.0),
     stock=0.0,

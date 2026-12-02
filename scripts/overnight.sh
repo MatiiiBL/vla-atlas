@@ -35,7 +35,7 @@ mkdir -p "$RUN_DIR"
 
 say() { echo "$(date '+%Y-%m-%d %H:%M:%S') [wrapper] $*" >> "$LOG"; }
 alive() { [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null; }
-done_count() { [ -f "$RUN_DIR/episodes.jsonl" ] && grep -c . "$RUN_DIR/episodes.jsonl" || echo 0; }
+done_count() { if [ -s "$RUN_DIR/episodes.jsonl" ]; then grep -c . "$RUN_DIR/episodes.jsonl"; else echo 0; fi; }
 
 detach() {  # $1 = start time (HH:MM or now)
   if alive; then echo "already running (pid $(cat "$PIDF")); see: $0 status"; exit 1; fi

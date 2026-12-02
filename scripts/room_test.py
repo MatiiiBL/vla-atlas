@@ -4,6 +4,7 @@
   python scripts/room_test.py place --yaw -90 --table-at 0.23 -0.19   # store a placement, render previews
   python scripts/room_test.py drop               # collision check: free objects dropped onto the room
   python scripts/run_sweep.py --run-id room1-livingroom --factor background --levels 1 --init-states 0 1 2 3
+  python scripts/room_test.py report             # pair with the stock episodes (same seeds) -> results/
 
 Outputs go to ~/vla-atlas-data/rooms/<name>/ (not in git); `drop` and `place` also print what they measured.
 """
@@ -139,6 +140,72 @@ def cmd_drop(a):
     (d / f"drop_{a.collision}.json").write_text(json.dumps(rows, indent=1))
 
 
+def cmd_report(a):
+    """Pair each room episode with the stock episode of the same initial state and seed; write
+    results/<run>/comparison.json and frames.jpg (first policy frame, stock above, room below)."""
+    import subprocess
+
+    from PIL import ImageDraw
+
+    repo = Path(__file__).resolve().parents[1]
+    runs = P.DATA / "runs"
+
+    def load(run, level):
+        out = {}
+        for line in (runs / run / "episodes.jsonl").read_text().splitlines():
+            e = json.loads(line)
+            if e["level"] == level:
+                meta = json.loads((runs / run / "episodes" / e["episode_id"] / "meta.json").read_text())
+                out[(e["init_state"], e["seed"])] = meta
+        return out
+
+    room_eps, stock_eps = load(a.run, 1.0), load(a.stock_run, 1.0)  # stock: lighting x1.0
+
+    def flips(meta):
+        g = np.sign(np.array(meta["actions"])[:, 6])
+        return int((g[1:] != g[:-1]).sum())
+
+    rows = []
+    for key in sorted(room_eps):
+        r, s_ = room_eps[key], stock_eps.get(key)
+        rows.append({"init_state": key[0], "seed": key[1],
+                     "stock": None if s_ is None else {"success": s_["success"], "steps": s_["n_steps"],
+                                                        "gripper_flips": flips(s_), "episode": s_["episode_id"]},
+                     "room": {"success": r["success"], "steps": r["n_steps"], "gripper_flips": flips(r),
+                              "episode": r["episode_id"], "wall_s": r["wall_s"]}})
+    out = repo / "results" / a.run
+    out.mkdir(parents=True, exist_ok=True)
+    summary = {"run": a.run, "paired_with": f"{a.stock_run} (lighting 1.0 = stock scene, same seeds)",
+               "room_successes": sum(x["room"]["success"] for x in rows),
+               "stock_successes": sum(bool(x["stock"] and x["stock"]["success"]) for x in rows),
+               "n": len(rows), "rows": rows}
+    (out / "comparison.json").write_text(json.dumps(summary, indent=1) + "\n")
+    print(json.dumps({k: v for k, v in summary.items() if k != "rows"}))
+    for x in rows:
+        print(x["init_state"], x["seed"], "stock", x["stock"], "| room", x["room"])
+
+    size = 180
+
+    def first(run, ep):
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(runs / run / "episodes" / ep / "agentview.mp4"),
+                              "-frames:v", "1", "-vf", f"scale={size}:{size}", "-f", "rawvideo", "-pix_fmt",
+                              "rgb24", "-"], capture_output=True, check=True).stdout
+        return Image.fromarray(np.frombuffer(raw, np.uint8).reshape(size, size, 3))
+
+    pad, lab = 6, 20
+    canvas = Image.new("RGB", (len(rows) * (size + pad) - pad, 2 * (size + lab)), "white")
+    draw = ImageDraw.Draw(canvas)
+    for i, x in enumerate(rows):
+        for j, (run, rec, name) in enumerate(((a.stock_run, x["stock"], "stock"), (a.run, x["room"], "room"))):
+            if rec is None:
+                continue
+            canvas.paste(first(run, rec["episode"]), (i * (size + pad), j * (size + lab)))
+            draw.text((i * (size + pad) + 2, j * (size + lab) + size + 4),
+                      f"init {x['init_state']}, {name}: {'succeeded' if rec['success'] else 'failed'}", fill=(25, 25, 25))
+    canvas.save(out / "frames.jpg", quality=88, optimize=True)
+    print("wrote", out / "comparison.json", out / "frames.jpg")
+
+
 ap = argparse.ArgumentParser()
 sub = ap.add_subparsers(required=True)
 sub.add_parser("convert").set_defaults(fn=cmd_convert)
@@ -151,5 +218,9 @@ pl.set_defaults(fn=cmd_place)
 dr = sub.add_parser("drop")
 dr.add_argument("--collision", choices=["boxes", "heightfield"], default="boxes")
 dr.set_defaults(fn=cmd_drop)
+rp = sub.add_parser("report")
+rp.add_argument("--run", default="room1-livingroom")
+rp.add_argument("--stock-run", default="slice1-lighting")
+rp.set_defaults(fn=cmd_report)
 args = ap.parse_args()
 args.fn(args)

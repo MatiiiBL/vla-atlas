@@ -1,0 +1,149 @@
+{
+  "run_id": "room1-livingroom",
+  "what": "smolvla (smolvla_libero) on libero_spatial task 0, factor 'background', 4 stored initial states x 1 levels x 1 repeat(s), simulated",
+  "instruction": "pick up the black bowl between the plate and the ramekin and place it on the plate",
+  "factor": "background",
+  "factor_description": "What surrounds the table: LIBERO's own floor and walls (stock), or a phone-scanned room around the same table, robot, objects, lights and cameras (the scan is visual only; collision comes from its height map).",
+  "axis_label": "background",
+  "levels": [
+    {
+      "level": 1.0,
+      "label": "scanned room",
+      "stock": false,
+      "n": 4,
+      "successes": 1,
+      "rate": 0.25,
+      "ci95": [
+        0.0456,
+        0.6994
+      ],
+      "median_steps_success": 70.0
+    }
+  ],
+  "paired": {
+    "0": {
+      "1.0": [
+        false
+      ]
+    },
+    "1": {
+      "1.0": [
+        false
+      ]
+    },
+    "2": {
+      "1.0": [
+        false
+      ]
+    },
+    "3": {
+      "1.0": [
+        true
+      ]
+    }
+  },
+  "cells": [
+    {
+      "init_state": 0,
+      "level": 1.0,
+      "n": 1,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.7935
+      ]
+    },
+    {
+      "init_state": 1,
+      "level": 1.0,
+      "n": 1,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.7935
+      ]
+    },
+    {
+      "init_state": 2,
+      "level": 1.0,
+      "n": 1,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.7935
+      ]
+    },
+    {
+      "init_state": 3,
+      "level": 1.0,
+      "n": 1,
+      "successes": 1,
+      "rate": 1.0,
+      "ci95": [
+        0.2065,
+        1.0
+      ]
+    }
+  ],
+  "interval_note": "95% Wilson score intervals. A level's interval pools its initial states and seeds as if independent; episodes from the same initial state are correlated, so it is too narrow when initial states differ a lot. Each cell's interval covers its seeds only.",
+  "n_episodes": 4,
+  "timing": {
+    "episode_wall_s_median": 149.0,
+    "total_wall_min": 8.7,
+    "policy_call_ms_median_of_episode_medians": 534.2,
+    "env_step_ms_median_of_episode_medians": 570.8,
+    "note": "step time = one full loop iteration: policy call + sim step + recording"
+  },
+  "config": {
+    "run_id": "room1-livingroom",
+    "suite": "libero_spatial",
+    "task_id": 0,
+    "factor": "background",
+    "levels": [
+      1.0
+    ],
+    "init_states": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "repeats": 1,
+    "seed_base": 1000,
+    "policy_path": "/Users/matias/vla-atlas-data/models/smolvla_libero",
+    "device": "mps",
+    "n_action_steps": null,
+    "observation_size": 360,
+    "max_steps": null
+  },
+  "policy": {
+    "type": "smolvla",
+    "n_action_steps": 1,
+    "chunk_size": 50,
+    "num_steps": 10
+  },
+  "machine": {
+    "model": "Mac16,12",
+    "chip": "Apple M4",
+    "memory_gb": "16",
+    "os": "macOS 27.2.1",
+    "python": "3.12.16"
+  },
+  "versions": {
+    "lerobot": "0.7.0",
+    "torch": "2.15.0",
+    "transformers": "5.22.2",
+    "mujoco": "3.8.1",
+    "robosuite": "1.4.0",
+    "hf-libero": "0.1.5",
+    "numpy": "2.2.6"
+  },
+  "git": {
+    "commit": "6a02c61e82f18258ab03089627ac02df613e0c0e",
+    "dirty": false
+  },
+  "started": "2026-12-02T10:39:25-0500"
+}

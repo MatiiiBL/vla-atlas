@@ -1,0 +1,77 @@
+{
+ "run": "room1-livingroom",
+ "paired_with": "slice1-lighting (lighting 1.0 = stock scene, same seeds)",
+ "room_successes": 1,
+ "stock_successes": 3,
+ "n": 4,
+ "rows": [
+  {
+   "init_state": 0,
+   "seed": 1000,
+   "stock": {
+    "success": true,
+    "steps": 101,
+    "gripper_flips": 14,
+    "episode": "lighting-1_init00_r0"
+   },
+   "room": {
+    "success": false,
+    "steps": 280,
+    "gripper_flips": 64,
+    "episode": "background-1_init00_r0",
+    "wall_s": 147.35
+   }
+  },
+  {
+   "init_state": 1,
+   "seed": 1001,
+   "stock": {
+    "success": true,
+    "steps": 92,
+    "gripper_flips": 9,
+    "episode": "lighting-1_init01_r0"
+   },
+   "room": {
+    "success": false,
+    "steps": 280,
+    "gripper_flips": 87,
+    "episode": "background-1_init01_r0",
+    "wall_s": 150.73
+   }
+  },
+  {
+   "init_state": 2,
+   "seed": 1002,
+   "stock": {
+    "success": false,
+    "steps": 280,
+    "gripper_flips": 93,
+    "episode": "lighting-1_init02_r0"
+   },
+   "room": {
+    "success": false,
+    "steps": 280,
+    "gripper_flips": 91,
+    "episode": "background-1_init02_r0",
+    "wall_s": 176.83
+   }
+  },
+  {
+   "init_state": 3,
+   "seed": 1003,
+   "stock": {
+    "success": true,
+    "steps": 72,
+    "gripper_flips": 1,
+    "episode": "lighting-1_init03_r0"
+   },
+   "room": {
+    "success": true,
+    "steps": 70,
+    "gripper_flips": 1,
+    "episode": "background-1_init03_r0",
+    "wall_s": 46.3
+   }
+  }
+ ]
+}

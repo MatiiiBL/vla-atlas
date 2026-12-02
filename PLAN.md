@@ -174,7 +174,21 @@ is too much to put in git or in a site repo, so the atlas data for the site
 will need hosting (decision for Matías: a release asset, a bucket, or a
 subset).
 
-### C. A phone-scanned room (plan only)
+### C. A phone-scanned room (route tested 2026-12-02 with a public scan; see docs/scanning.md)
+
+What the test settled (details and numbers in the README, part C):
+
+- A phone LiDAR scan (GLB) goes into LIBERO as a visual-only mesh, with no
+  change to LIBERO's stored initial states (`atlas/room.py`). Gravity
+  alignment, scale and wall yaw come from the scan itself.
+- Collision from the scan's 5 cm height map as a MuJoCo `hfield` matches the
+  scanned surfaces to within about 1 cm where objects land (sofa seat, coffee
+  table, armchair). One box per piece of furniture is right for tables and
+  38–43 cm too high for seats. RoomPlan's boxes would replace the boxes, not
+  the height field.
+- Holes in the scan show the sky and decide where the robot can face.
+
+The original plan, kept for reference:
 
 - **Capture:** an iPhone with LiDAR and Apple RoomPlan (or Polycam /
   Scaniverse) gives a textured mesh *and*, with RoomPlan, parametric boxes for
@@ -205,7 +219,7 @@ subset).
 | M2 | runtime factors: colour, texture, wording, camera; 20 initial states per level | 4 factor sweeps + charts |
 | M3 | generated scenes: distractors, layout, size, with sampled and saved initial states | 3 more sweeps |
 | M4 | viewer: atlas overview across factors, episode filters, embed test in a Next.js page (local only) | Matías's review |
-| M5 | scanned room (C) | one scene, one sweep |
+| M5 | scanned room (C) | one scene, one sweep (route tested with a public scan 2026-12-02; Matías's scan pending) |
 
 ## Risks
 
