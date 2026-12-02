@@ -1,0 +1,23 @@
+[project]
+name = "vla-atlas"
+version = "0.0.1"
+description = "Procedural LIBERO scenes, SmolVLA rollouts and a failure atlas"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    # Pinned to what was measured on the M4 (see PLAN.md).
+    "lerobot[smolvla,scipy-dep,dataset]==0.7.0",
+    # lerobot's own `libero` extra is marked linux-only; hf-libero itself is pure Python
+    # and runs on macOS (verified, see PLAN.md), so it is required directly.
+    "hf-libero==0.1.5",
+    "robosuite==1.4.0",
+    "mujoco==3.8.1",
+    "pyyaml",
+    "pillow",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["atlas"]

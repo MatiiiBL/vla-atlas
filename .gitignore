@@ -1,0 +1,13 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+# Large artifacts stay out of git: models, downloads, raw sim output
+models/
+data/
+runs/
+*.safetensors
+*.pt
+*.mp4
+.DS_Store
+node_modules/
