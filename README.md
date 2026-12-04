@@ -402,6 +402,24 @@ episodes exactly.
   starts are hard ones: stock succeeded 44% here against 70% over the colour
   run's 20 starts, and starts 1 and 2 succeeded 1 time in 8.
 
+### Next: lighting on 20 layouts (scheduled 2026-12-04 22:00, not run yet)
+
+The lighting gradient rests on 4 layouts. This run replicates it on the
+colour run's 20 starting layouts: 0.15×, 1× and 1.6× × initial states 0–19
+× 3 seeds = 180 episodes, about 7 h, seeds 1000 + state + 1000 × repeat at
+every level. Those are the colour run's seeds, so the 1× episodes should
+repeat the colour run's stock episodes exactly, a free check. It stops
+cleanly by 07:30 if it is not done. It was armed with:
+
+```sh
+RUN_ID=lighting3-3x20x3 LEVELS="0.15 1.0 1.6" INITS="$(seq -s ' ' 0 19)" REPEATS=3 \
+  STOP_BY="2026-12-05 07:30" VIEWER_RUNS="slice1-lighting slice1-repeat room1-livingroom lighting2-5x4x8 lighting3-3x20x3" \
+  scripts/overnight.sh start 22:00
+```
+
+Use `status`, `stop` and `resume` with the same variables (`resume`
+continues from the recorded episodes).
+
 ### Running the long sweeps
 
 Both wrappers run detached under `caffeinate -i`, can be stopped and resumed
