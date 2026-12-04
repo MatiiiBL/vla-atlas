@@ -1,0 +1,138 @@
+{
+  "run_id": "lighting2-5x4x8",
+  "factor": "lighting",
+  "episodes": 160,
+  "levels": [
+    {
+      "level": 0.15,
+      "label": "0.15x",
+      "n": 32,
+      "successes": 23,
+      "rate": 0.71875,
+      "ci95": [
+        0.5462549057408342,
+        0.8443541950225723
+      ]
+    },
+    {
+      "level": 0.35,
+      "label": "0.35x",
+      "n": 32,
+      "successes": 18,
+      "rate": 0.5625,
+      "ci95": [
+        0.3932559113685198,
+        0.7183466888495963
+      ]
+    },
+    {
+      "level": 0.6,
+      "label": "0.6x",
+      "n": 32,
+      "successes": 16,
+      "rate": 0.5,
+      "ci95": [
+        0.33630882869327483,
+        0.6636911713067252
+      ]
+    },
+    {
+      "level": 1.0,
+      "label": "1x",
+      "n": 32,
+      "successes": 14,
+      "rate": 0.4375,
+      "ci95": [
+        0.2816533111504036,
+        0.6067440886314801
+      ]
+    },
+    {
+      "level": 1.6,
+      "label": "1.6x",
+      "n": 32,
+      "successes": 9,
+      "rate": 0.28125,
+      "ci95": [
+        0.15564580497742764,
+        0.45374509425916565
+      ]
+    }
+  ],
+  "stock_rate_by_init": {
+    "0": 0.75,
+    "1": 0.125,
+    "2": 0.125,
+    "3": 0.75
+  },
+  "vs_stock": [
+    {
+      "a": "1x",
+      "b": "0.15x",
+      "pairs": 32,
+      "rate_a": 0.4375,
+      "rate_b": 0.71875,
+      "diff": 0.28125,
+      "diff_ci95_cluster_bootstrap": [
+        0.0625,
+        0.53125
+      ],
+      "lost": 2,
+      "gained": 11,
+      "p_mcnemar_exact": 0.0224609375,
+      "p_perm_states": 0.25,
+      "p_holm": 1.0
+    },
+    {
+      "a": "1x",
+      "b": "0.35x",
+      "pairs": 32,
+      "rate_a": 0.4375,
+      "rate_b": 0.5625,
+      "diff": 0.125,
+      "diff_ci95_cluster_bootstrap": [
+        -0.03125,
+        0.25
+      ],
+      "lost": 1,
+      "gained": 5,
+      "p_mcnemar_exact": 0.21875,
+      "p_perm_states": 0.375,
+      "p_holm": 1.0
+    },
+    {
+      "a": "1x",
+      "b": "0.6x",
+      "pairs": 32,
+      "rate_a": 0.4375,
+      "rate_b": 0.5,
+      "diff": 0.0625,
+      "diff_ci95_cluster_bootstrap": [
+        -0.0625,
+        0.1875
+      ],
+      "lost": 1,
+      "gained": 3,
+      "p_mcnemar_exact": 0.625,
+      "p_perm_states": 0.75,
+      "p_holm": 1.0
+    },
+    {
+      "a": "1x",
+      "b": "1.6x",
+      "pairs": 32,
+      "rate_a": 0.4375,
+      "rate_b": 0.28125,
+      "diff": -0.15625,
+      "diff_ci95_cluster_bootstrap": [
+        -0.3125,
+        -0.03125
+      ],
+      "lost": 7,
+      "gained": 2,
+      "p_mcnemar_exact": 0.1796875,
+      "p_perm_states": 0.25,
+      "p_holm": 1.0
+    }
+  ]
+}

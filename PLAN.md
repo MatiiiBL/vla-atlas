@@ -134,8 +134,8 @@ Factors, one at a time, the others stock:
 
 | factor | how | physics changes? | needs |
 | --- | --- | --- | --- |
-| lighting | scale every light after reset | no | **done (slice)** |
-| object colour | recolour the target bowl, or the distractors, through `geom_rgba` / material | no | **done (slice, target bowl)** |
+| lighting | scale every light after reset | no | **done**: 160 episodes (4 starts × 8 seeds), success falls monotonically from 72% (0.15×) to 28% (1.6×); needs 20 starts |
+| object colour | recolour the target bowl, or the distractors, through `geom_rgba` / material | no | **done (target bowl)**: 540 episodes (20 starts × 3 seeds, with and without the colour named); no effect except a possible green drop (−22 pts, Holm p 0.13) |
 | table / background texture | swap material textures | no | runtime only |
 | instruction wording | paraphrases from a fixed, hand-written list; the scene is stock | no | runtime only |
 | camera pose | perturb `cam_pos` / `cam_quat` of the agentview camera | no | runtime only |
@@ -216,7 +216,7 @@ The original plan, kept for reference:
 | --- | --- | --- |
 | M0 | environment, calibration, vertical slice (lighting: 5 levels × 4 initial states, a repeatability check, the viewer) | **done 2026-12-02** (README has the numbers) |
 | M1 | calibration at scale: 50 episodes on the stock task, several seeds per initial state; pick tasks with a stock rate between about 40% and 90%; decimate the exported scene for the web (**done 2026-12-02**) | baseline with an interval |
-| M2 | runtime factors: colour, texture, wording, camera; 20 initial states per level | 4 factor sweeps + charts |
+| M2 | runtime factors: colour, texture, wording, camera; 20 initial states per level | colour **done 2026-12-03** (+ a wording arm); lighting at 20 starts, texture, wording, camera next |
 | M3 | generated scenes: distractors, layout, size, with sampled and saved initial states | 3 more sweeps |
 | M4 | viewer: atlas overview across factors, episode filters, embed test in a Next.js page (local only) | Matías's review |
 | M5 | scanned room (C) | one scene, one sweep (route tested with a public scan 2026-12-02; Matías's scan pending) |
@@ -235,6 +235,10 @@ The original plan, kept for reference:
   succeeded at stock lighting in the sweep and failed in the calibration,
   which seeded differently. One episode per (initial state, level) cell
   measures one draw, so sweeps from M1 on use several seeds per cell.
+- **Layouts dominate.** In the colour run, 2 of 20 stored starts never
+  succeeded at stock and 9 always did. A factor measured on 4 starts can
+  only be reported per layout; comparisons use a permutation test over
+  starts (`scripts/analyse.py`), and need about 20 starts to reach p < 0.05.
 - **Small samples.** At this speed, levels get 10–20 episodes, so intervals
   stay wide. The viewer and README show the intervals and the counts next to
   every rate.

@@ -8,8 +8,10 @@ scene at a time (lighting, colour, clutter, wording...), and measures how often
 it still succeeds. Every episode is recorded so the atlas can be explored down
 to single episodes in a browser.
 
-**Status: a first vertical slice.** One scene, one task, one factor
-(lighting), 20 episodes, plus a 10-episode calibration and a 4-episode
+**Status: two factors measured.** One scene, one task: lighting (160
+episodes, 4 initial states × 8 seeds) and the target bowl's colour with and
+without the colour named in the instruction (540 episodes, 20 initial states
+× 3 seeds), plus the first slices, a 10-episode calibration and a
 repeatability check. Everything else is planned in [PLAN.md](PLAN.md), which
 also gives the evidence for each choice below.
 
@@ -55,9 +57,9 @@ also gives the evidence for each choice below.
   generated scene layouts, a second scene family: see PLAN.md. The scanned
   room exists only as a route test with a public scan (below); Matías's own
   scan, RoomPlan's boxes and scanned objects are next (docs/scanning.md).
-- Enough episodes to say much. Four episodes per level cannot separate a
-  lighting effect from chance (see below); the next milestone is 20 or more
-  initial states per level, with several seeds each.
+- Enough layouts for lighting. Its gradient rests on 4 initial states; the
+  colour run shows that 20 states are needed to say anything at the level
+  of a layout.
 - Anything about real robots. These are simulated episodes.
 
 ## Results
@@ -277,94 +279,119 @@ python scripts/run_sweep.py --run-id colour1-5x4 --factor colour --levels 0 1 2 
 python scripts/summarize.py colour1-5x4 && python scripts/plot_atlas.py colour1-5x4 && python scripts/levels_strip.py colour1-5x4
 ```
 
-### Next: the full colour experiment, chained after the lighting sweep (prepared, not started)
+### How the larger runs are analysed
 
-The slice above cannot separate colour from wording. The next run adds a
-**wording arm**: colour levels 11–14 use the same red, green, blue and yellow,
-and the instruction names the colour ("pick up the *red* bowl between the
-plate and the ramekin…"). It runs 9 levels (stock; four colours with the stock
-instruction; four with the named colour) × stored initial states 0–19 × 3
-seeds = **540 episodes**. The order is seed, then initial state, then level, so
-every complete seed round (180 episodes) is a fully paired block.
+`scripts/analyse.py RUN_ID` writes `results/RUN_ID/analysis.json`. Every level
+of a sweep runs the same (initial state, seed) pairs, so it compares two levels
+pair by pair. It reports:
 
-It is chained after the overnight lighting sweep. It waits until
-`scripts/overnight.sh run` and every policy process have exited, then starts.
-It does not touch the overnight wrapper, which keeps waiting for 23:00
-unchanged.
+- **The difference in success rate**, with a 95% interval from a bootstrap
+  that resamples initial states (seeds of one start are not independent:
+  some starts almost always succeed and some never do).
+- **A sign-flip permutation test over initial states.** This is the primary
+  p, Holm-adjusted across the comparisons in a table. It respects that
+  clustering.
+- **The exact McNemar test.** It treats every pair as independent, so it
+  overstates the evidence here. It is listed for reference only.
+
+### The colour experiment: 9 levels × 20 initial states × 3 seeds
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="results/colour2-9x20x3/rate-dark.png">
+  <img alt="Success rate by colour of the target bowl, 60 episodes per level: black (stock) 42/60, red 39, green 29, blue 39, yellow 40; with the colour named in the instruction: red 38, green 33, blue 42, yellow 46." src="results/colour2-9x20x3/rate.png" width="640">
+</picture>
+
+`results/colour2-9x20x3/` (commit `ee40259`, 540 episodes, one session from
+2026-12-02 20:59 to 2026-12-03 09:55, 12.9 h; my estimate was 17 h). It was
+started by `scripts/after_overnight.sh`, which had been waiting since 20:13.
+It began when the lighting wrapper exited at 20:59. That sweep had started at
+20:14 rather than 23:00 and was ended by a SIGTERM (exit 143) after 29
+episodes. The log does not say what sent it. The levels are the stock bowl, four flat colours
+with the stock instruction ("the black bowl"), and the same four colours with
+the instruction naming them ("the red bowl", "said" below). Stored initial
+states 0–19 are used, with seeds 1000 + state + 1000 × repeat at every level.
+
+| target bowl | succeeded | rate (95% Wilson) | vs stock, paired (95% CI) | permutation p (Holm) |
+| --- | --: | --: | --: | --: |
+| black (stock) | 42/60 | 70% (57–80%) | | |
+| red | 39/60 | 65% (52–76%) | −5 pts (−17 to +8) | 0.62 (1) |
+| green | 29/60 | 48% (36–61%) | **−22 pts (−35 to −8)** | 0.017 (0.13) |
+| blue | 39/60 | 65% (52–76%) | −5 pts (−17 to +7) | 0.59 (1) |
+| yellow | 40/60 | 67% (54–77%) | −3 pts (−13 to +7) | 0.77 (1) |
+| red, said | 38/60 | 63% (51–74%) | −7 pts (−20 to +5) | 0.47 (1) |
+| green, said | 33/60 | 55% (42–67%) | −15 pts (−27 to −3) | 0.047 (0.33) |
+| blue, said | 42/60 | 70% (57–80%) | 0 pts (−12 to +12) | 1 (1) |
+| yellow, said | 46/60 | 77% (65–86%) | +7 pts (−3 to +17) | 0.36 (1) |
+
+What this shows:
+
+- **Recolouring the target bowl mostly does not matter.** Red, blue and
+  yellow stay within 7 points of stock in both arms, and their intervals
+  are centred near zero. Pooled over the four colours, the stock instruction
+  loses 9 points (70% to 61%; −18 to +0.4; p = 0.10).
+- **Green is the one candidate effect.** It lost 16 pairs that stock won and
+  gained 3, for −22 points with an interval that excludes zero. Naming it
+  ("green, said") left it at −15. After correcting for eight comparisons it
+  is not significant (Holm p = 0.13), so it is a lead to test, not a
+  finding. Why green would differ is open: the scene has no other green
+  object.
+- **Naming the colour did not measurably help.** Said against unsaid, pooled
+  over the four colours: 61% to 66%, +5 points (−2 to +12), p = 0.23.
+  Per colour it ranges from −2 (red) to +10 (yellow) points, none
+  significant. This model seems to locate "the bowl between the plate and
+  the ramekin" without relying on the word "black". It could be relying on
+  "bowl" and the spatial phrase. This run cannot tell which.
+- **The start matters far more than the colour.** At stock, initial states
+  2 and 13 never succeeded (0 of 3 seeds) and 9 of the 20 always did. Every
+  failure ran to the 280-step limit, as before.
+- The stock level on initial states 0–3, seed round 0, repeats the slice's
+  stock episodes exactly.
+
+### Lighting: 5 levels × 4 initial states × 8 seeds
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="results/lighting2-5x4x8/rate-dark.png">
+  <img alt="Success rate by lighting scale, 32 episodes per level: 0.15x 23/32, 0.35x 18/32, 0.6x 16/32, 1x (stock) 14/32, 1.6x 9/32; the rate falls steadily as the light gets brighter." src="results/lighting2-5x4x8/rate.png" width="640">
+</picture>
+
+`results/lighting2-5x4x8/` (commit `ee40259`, 160 episodes, three sessions
+2026-12-02 20:14–20:59 (29 episodes), 2026-12-03 09:55–11:21 (stopped with
+`overnight.sh stop`), 21:01–23:59; 304 min of running time;
+cell grid in `cells.png`). Seed round 0 reproduced all 20 of the slice's
+episodes exactly.
+
+| lighting scale | 0.15× | 0.35× | 0.6× | 1× (stock) | 1.6× |
+| --- | :-: | :-: | :-: | :-: | :-: |
+| succeeded | 23/32 | 18/32 | 16/32 | 14/32 | 9/32 |
+| rate (95% Wilson) | 72% (55–84%) | 56% (39–72%) | 50% (34–66%) | 44% (28–61%) | 28% (16–45%) |
+| vs stock, paired (95% CI) | +28 pts (+6 to +53) | +12 (−3 to +25) | +6 (−6 to +19) | | −16 (−31 to −3) |
+
+- **The rate falls steadily as the light gets brighter**, from 72% at
+  0.15× to 28% at 1.6×, monotone across all five levels. Pairs moved in the
+  same direction. Against stock, 0.15× won 11 pairs and lost 2, and 1.6× lost
+  7 and won 2.
+- **It rests on four layouts.** With 4 initial states, the permutation test
+  cannot go below p = 0.125, and every comparison is above it (0.25 for both
+  ends). The seeds' consistency within those layouts is real. Whether the
+  gradient holds on other layouts is what 20 initial states would show,
+  as the colour run did.
+- That dimmer is better is unexpected, and I have no explanation for it. These four
+  starts are hard ones: stock succeeded 44% here against 70% over the colour
+  run's 20 starts, and starts 1 and 2 succeeded 1 time in 8.
+
+### Running the long sweeps
+
+Both wrappers run detached under `caffeinate -i`, can be stopped and resumed
+without losing recorded episodes, and write their results into the working
+tree without committing them:
 
 ```sh
-scripts/after_overnight.sh check    # the plan, and what it would wait for; runs nothing
-scripts/after_overnight.sh start    # detached; waits for the lighting sweep to end, then runs under caffeinate -i
-scripts/after_overnight.sh status   # episodes recorded out of 540, last log lines
-scripts/after_overnight.sh stop     # stop; recorded episodes are kept
-scripts/after_overnight.sh resume   # continue, skipping recorded episodes
+scripts/overnight.sh start 23:00     # the lighting sweep (status | stop | resume)
+scripts/after_overnight.sh start     # the colour experiment; waits until no other policy process runs (check | status | stop | resume)
+python scripts/run_sweep.py ... --stop-by 07:45   # optional: start no episode that might end after 07:45 (exit 3), resume later
 ```
 
-**Estimate.** From the slices (about 50 s for a success and 157 s for a
-failure), with stock succeeding about 65% of the time and the colours about
-40%, 540 episodes take about **17 hours** (7.5 h if all succeed, 24 h if all
-fail), about 5.7 h per seed round. If the lighting sweep ends around 02:30,
-the first seed round ends around 08:15 Thursday and the whole run around
-19:30 Thursday. The Mac is busy all that time. `stop` after any round still
-leaves a complete paired result. When all 540 are recorded, the wrapper
-writes `results/colour2-9x20x3/` (summary, rate chart, cell grid, level
-strip). Nothing is committed automatically.
-
-**Dry run** (2026-12-02, commit `6744888`): `dryrun-colour2`, red-named and
-blue-named bowls on initial state 4, seed 1004. The instruction was rewritten
-as intended, and both episodes succeeded (67 and 69 steps, 36–38 s each).
-`run_sweep.py --stop-by HH:MM` (optional, not used by the chain) refused to
-start an episode inside its 240 s reserve and exited with code 3. Resuming
-without it then ran both episodes.
-
-### Next: lighting with 8 seeds per cell (scheduled overnight, not run yet)
-
-The slice above has one noise draw per cell. The next sweep repeats it with 8
-seeds per cell: 5 lighting levels × 4 layouts (stored initial states 0–3) ×
-8 seeds = 160 episodes. Every layout sees the same 8 seeds at every level
-(seed 1000 + initial state + 1000 × repeat). It runs seed by seed, so a stopped
-run still holds complete paired blocks. Repeat 0 uses the slice's seeds, which
-also re-checks the slice's 20 episodes.
-
-From the slice's measured episode times (47 s for a success, 155 s for a
-failure, with about 0.2 s overhead), 160 episodes take about 3.5 h if 70%
-succeed, between 2.1 h (all succeed) and 6.9 h (all fail). It runs as one
-process (3.7 GB physical, 4.3 GB peak in the slice) on the otherwise idle Mac,
-from 23:00. Run these from the repository root:
-
-```sh
-scripts/overnight.sh start 23:00   # (done 2026-12-02) detached; waits until 23:00, then runs under caffeinate -i
-scripts/overnight.sh status        # alive?, episodes recorded out of 160, the last log lines
-tail -f ~/vla-atlas-data/runs/lighting2-5x4x8/sweep.log   # one line per episode, with ETA and peak memory
-scripts/overnight.sh resume        # after a stop, crash or reboot: continue now, skipping recorded episodes
-scripts/overnight.sh stop          # stop it; recorded episodes are kept
-```
-
-Closing the terminal does not stop it. `caffeinate -i` only prevents idle
-sleep, so closing the lid or choosing Sleep pauses the wait or the run. If the
-Mac is asleep at 23:00, the run starts when it wakes. Tracebacks and progress
-bars go to `sweep.err` in the same folder. An interrupted episode is re-run
-from its start. At 23:00 the sweep refuses to start if the code that decides
-outcomes has uncommitted changes (see "Run it"). In that case, commit or
-revert, then `scripts/overnight.sh resume`.
-
-**Dry run** (2026-12-02, 10:51–10:57, commit `6defdf8`): the same wrapper ran
-2 episodes (lighting 1×, initial state 0, seeds 1000 and 2000), scheduled a
-minute ahead. It waited until the minute and detached (parent PID 1, its own
-process group, no terminal), holding an idle-sleep assertion (`pmset -g
-assertions`). It reproduced the slice's seed-1000 episode exactly (success in
-101 steps). `stop` during the second episode left no process behind. `resume`
-skipped the recorded episode and ran the other (a failure: 280 steps, 168 s,
-3.4 GB peak). A second `resume` while it ran was refused. It then wrote the
-summary with the cell interval, the figures and the viewer data (to a scratch
-folder). Its scene packed to the same file as the slice's. Its episodes are
-in `~/vla-atlas-data/runs/dryrun-lighting2/`.
-
-When all 160 are recorded, the wrapper writes `results/lighting2-5x4x8/`. That
-holds `summary.json` with per-level and per-cell 95% Wilson intervals, the
-rate chart, the cell grid (`cells.png`) and the level strip. It also exports
-the viewer data and rebuilds `viewer/dist/`. Nothing is committed
-automatically, and the numbers in this README are not updated by it.
+`caffeinate -i` only prevents idle sleep. Closing the lid pauses a run.
 
 ### One detail worth knowing
 

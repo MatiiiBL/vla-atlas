@@ -41,7 +41,7 @@ def plot(summary: dict, theme: str, path: Path) -> None:
         ax.annotate(f"{lv['successes']}/{lv['n']}", (x, lv["rate"]), xytext=(9, -3), textcoords="offset points",
                     color=t["text"], fontsize=8.5)
     ax.set_xticks(list(xs))
-    ax.set_xticklabels([lv["label"] + ("\n(stock)" if lv["stock"] else "") for lv in levels],
+    ax.set_xticklabels([lv["label"].replace(", ", ",\n") + ("\n(stock)" if lv["stock"] else "") for lv in levels],
                        color=t["muted"], fontsize=8.5)
     ax.set_yticks([0, 0.25, 0.5, 0.75, 1.0])
     ax.set_yticklabels(["0%", "25%", "50%", "75%", "100%"], color=t["muted"], fontsize=8.5)
@@ -55,8 +55,8 @@ def plot(summary: dict, theme: str, path: Path) -> None:
     cfg = summary["config"]
     per = (f"{n} episodes per level ({len(cfg['init_states'])} initial states x {cfg['repeats']} seeds)"
            if cfg.get("repeats", 1) > 1 else f"{n} episodes per level")
-    ax.set_title(f"SmolVLA-LIBERO success rate by {summary['factor']}, {per} (95% Wilson intervals)",
-                 color=t["text"], fontsize=9.5 if cfg.get("repeats", 1) == 1 else 8.5, loc="left")
+    ax.set_title(f"SmolVLA-LIBERO success rate by {summary['factor']}\n{per}, 95% Wilson intervals",
+                 color=t["text"], fontsize=9, loc="left")
     fig.tight_layout()
     fig.savefig(path, facecolor=t["surface"])
     plt.close(fig)

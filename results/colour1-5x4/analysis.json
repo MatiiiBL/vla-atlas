@@ -1,0 +1,176 @@
+{
+  "run_id": "colour1-5x4",
+  "factor": "colour",
+  "episodes": 20,
+  "levels": [
+    {
+      "level": 0.0,
+      "label": "black",
+      "n": 4,
+      "successes": 3,
+      "rate": 0.75,
+      "ci95": [
+        0.30064184258240184,
+        0.9544127391902995
+      ]
+    },
+    {
+      "level": 1.0,
+      "label": "red",
+      "n": 4,
+      "successes": 1,
+      "rate": 0.25,
+      "ci95": [
+        0.04558726080970055,
+        0.6993581574175981
+      ]
+    },
+    {
+      "level": 2.0,
+      "label": "green",
+      "n": 4,
+      "successes": 1,
+      "rate": 0.25,
+      "ci95": [
+        0.04558726080970055,
+        0.6993581574175981
+      ]
+    },
+    {
+      "level": 3.0,
+      "label": "blue",
+      "n": 4,
+      "successes": 2,
+      "rate": 0.5,
+      "ci95": [
+        0.15003898915214947,
+        0.8499610108478506
+      ]
+    },
+    {
+      "level": 4.0,
+      "label": "yellow",
+      "n": 4,
+      "successes": 2,
+      "rate": 0.5,
+      "ci95": [
+        0.15003898915214947,
+        0.8499610108478506
+      ]
+    }
+  ],
+  "stock_rate_by_init": {
+    "0": 1.0,
+    "1": 1.0,
+    "2": 0.0,
+    "3": 1.0
+  },
+  "vs_stock": [
+    {
+      "a": "black",
+      "b": "red",
+      "pairs": 4,
+      "rate_a": 0.75,
+      "rate_b": 0.25,
+      "diff": -0.5,
+      "diff_ci95_cluster_bootstrap": [
+        -1.0,
+        0.0
+      ],
+      "lost": 2,
+      "gained": 0,
+      "p_mcnemar_exact": 0.5,
+      "p_holm": 1.0
+    },
+    {
+      "a": "black",
+      "b": "green",
+      "pairs": 4,
+      "rate_a": 0.75,
+      "rate_b": 0.25,
+      "diff": -0.5,
+      "diff_ci95_cluster_bootstrap": [
+        -1.0,
+        0.0
+      ],
+      "lost": 2,
+      "gained": 0,
+      "p_mcnemar_exact": 0.5,
+      "p_holm": 1.0
+    },
+    {
+      "a": "black",
+      "b": "blue",
+      "pairs": 4,
+      "rate_a": 0.75,
+      "rate_b": 0.5,
+      "diff": -0.25,
+      "diff_ci95_cluster_bootstrap": [
+        -0.75,
+        0.0
+      ],
+      "lost": 1,
+      "gained": 0,
+      "p_mcnemar_exact": 1.0,
+      "p_holm": 1.0
+    },
+    {
+      "a": "black",
+      "b": "yellow",
+      "pairs": 4,
+      "rate_a": 0.75,
+      "rate_b": 0.5,
+      "diff": -0.25,
+      "diff_ci95_cluster_bootstrap": [
+        -0.75,
+        0.0
+      ],
+      "lost": 1,
+      "gained": 0,
+      "p_mcnemar_exact": 1.0,
+      "p_holm": 1.0
+    }
+  ],
+  "said_vs_unsaid": [],
+  "pooled": {
+    "stock_vs_unsaid": {
+      "pairs": 16,
+      "rate_a": 0.75,
+      "rate_b": 0.375,
+      "diff": -0.375,
+      "diff_ci95_cluster_bootstrap": [
+        -0.75,
+        0.0
+      ],
+      "lost": 6,
+      "gained": 0,
+      "p_mcnemar_exact": 0.03125
+    },
+    "stock_vs_said": {
+      "pairs": 0,
+      "rate_a": NaN,
+      "rate_b": NaN,
+      "diff": NaN,
+      "diff_ci95_cluster_bootstrap": [
+        NaN,
+        NaN
+      ],
+      "lost": 0,
+      "gained": 0,
+      "p_mcnemar_exact": 1.0
+    },
+    "unsaid_vs_said": {
+      "pairs": 0,
+      "rate_a": NaN,
+      "rate_b": NaN,
+      "diff": NaN,
+      "diff_ci95_cluster_bootstrap": [
+        NaN,
+        NaN
+      ],
+      "lost": 0,
+      "gained": 0,
+      "p_mcnemar_exact": 1.0
+    }
+  }
+}
