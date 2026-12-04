@@ -1,0 +1,3136 @@
+{
+  "run_id": "colour2-9x20x3",
+  "what": "smolvla (smolvla_libero) on libero_spatial task 0, factor 'colour', 20 stored initial states x 9 levels x 3 repeat(s), simulated",
+  "instruction": "pick up the black bowl between the plate and the ramekin and place it on the plate",
+  "factor": "colour",
+  "factor_description": "The colour of the target bowl only (the 'black bowl' the instruction names). Its texture is removed and its material set to one flat colour; the other black bowl, the instruction and the physics are stock. So at levels 1-4 the instruction's 'black bowl' no longer describes the target. Levels 11-14 ('..., said') use the same colours and change the instruction's 'black bowl' to the new colour's name.",
+  "axis_label": "colour of the target bowl",
+  "levels": [
+    {
+      "level": 0.0,
+      "label": "black",
+      "stock": true,
+      "n": 60,
+      "successes": 42,
+      "rate": 0.7,
+      "ci95": [
+        0.5749,
+        0.801
+      ],
+      "median_steps_success": 71.5
+    },
+    {
+      "level": 1.0,
+      "label": "red",
+      "stock": false,
+      "n": 60,
+      "successes": 39,
+      "rate": 0.65,
+      "ci95": [
+        0.5236,
+        0.7583
+      ],
+      "median_steps_success": 75.0
+    },
+    {
+      "level": 2.0,
+      "label": "green",
+      "stock": false,
+      "n": 60,
+      "successes": 29,
+      "rate": 0.4833,
+      "ci95": [
+        0.3618,
+        0.6069
+      ],
+      "median_steps_success": 76.0
+    },
+    {
+      "level": 3.0,
+      "label": "blue",
+      "stock": false,
+      "n": 60,
+      "successes": 39,
+      "rate": 0.65,
+      "ci95": [
+        0.5236,
+        0.7583
+      ],
+      "median_steps_success": 76.0
+    },
+    {
+      "level": 4.0,
+      "label": "yellow",
+      "stock": false,
+      "n": 60,
+      "successes": 40,
+      "rate": 0.6667,
+      "ci95": [
+        0.5406,
+        0.7727
+      ],
+      "median_steps_success": 76.0
+    },
+    {
+      "level": 11.0,
+      "label": "red, said",
+      "stock": false,
+      "n": 60,
+      "successes": 38,
+      "rate": 0.6333,
+      "ci95": [
+        0.5068,
+        0.7438
+      ],
+      "median_steps_success": 77.5
+    },
+    {
+      "level": 12.0,
+      "label": "green, said",
+      "stock": false,
+      "n": 60,
+      "successes": 33,
+      "rate": 0.55,
+      "ci95": [
+        0.4249,
+        0.6691
+      ],
+      "median_steps_success": 82.0
+    },
+    {
+      "level": 13.0,
+      "label": "blue, said",
+      "stock": false,
+      "n": 60,
+      "successes": 42,
+      "rate": 0.7,
+      "ci95": [
+        0.5749,
+        0.801
+      ],
+      "median_steps_success": 75.0
+    },
+    {
+      "level": 14.0,
+      "label": "yellow, said",
+      "stock": false,
+      "n": 60,
+      "successes": 46,
+      "rate": 0.7667,
+      "ci95": [
+        0.6456,
+        0.8556
+      ],
+      "median_steps_success": 75.0
+    }
+  ],
+  "paired": {
+    "0": {
+      "0.0": [
+        true,
+        false,
+        true
+      ],
+      "1.0": [
+        false,
+        true,
+        true
+      ],
+      "2.0": [
+        false,
+        false,
+        false
+      ],
+      "3.0": [
+        true,
+        false,
+        true
+      ],
+      "4.0": [
+        true,
+        false,
+        true
+      ],
+      "11.0": [
+        true,
+        true,
+        true
+      ],
+      "12.0": [
+        false,
+        false,
+        true
+      ],
+      "13.0": [
+        true,
+        true,
+        true
+      ],
+      "14.0": [
+        true,
+        true,
+        true
+      ]
+    },
+    "1": {
+      "0.0": [
+        true,
+        false,
+        false
+      ],
+      "1.0": [
+        false,
+        false,
+        false
+      ],
+      "2.0": [
+        false,
+        false,
+        false
+      ],
+      "3.0": [
+        false,
+        false,
+        false
+      ],
+      "4.0": [
+        false,
+        false,
+        false
+      ],
+      "11.0": [
+        true,
+        false,
+        false
+      ],
+      "12.0": [
+        false,
+        false,
+        false
+      ],
+      "13.0": [
+        false,
+        false,
+        false
+      ],
+      "14.0": [
+        false,
+        false,
+        false
+      ]
+    },
+    "2": {
+      "0.0": [
+        false,
+        false,
+        false
+      ],
+      "1.0": [
+        false,
+        false,
+        false
+      ],
+      "2.0": [
+        false,
+        false,
+        false
+      ],
+      "3.0": [
+        false,
+        false,
+        false
+      ],
+      "4.0": [
+        false,
+        false,
+        false
+      ],
+      "11.0": [
+        true,
+        false,
+        false
+      ],
+      "12.0": [
+        false,
+        false,
+        false
+      ],
+      "13.0": [
+        false,
+        false,
+        false
+      ],
+      "14.0": [
+        true,
+        false,
+        false
+      ]
+    },
+    "3": {
+      "0.0": [
+        true,
+        true,
+        true
+      ],
+      "1.0": [
+        true,
+        true,
+        true
+      ],
+      "2.0": [
+        true,
+        true,
+        true
+      ],
+      "3.0": [
+        true,
+        true,
+        true
+      ],
+      "4.0": [
+        true,
+        true,
+        true
+      ],
+      "11.0": [
+        true,
+        true,
+        true
+      ],
+      "12.0": [
+        true,
+        false,
+        true
+      ],
+      "13.0": [
+        false,
+        true,
+        true
+      ],
+      "14.0": [
+        true,
+        true,
+        true
+      ]
+    },
+    "4": {
+      "0.0": [
+        true,
+        true,
+        false
+      ],
+      "1.0": [
+        true,
+        true,
+        true
+      ],
+      "2.0": [
+        true,
+        true,
+        true
+      ],
+      "3.0": [
+        true,
+        true,
+        true
+      ],
+      "4.0": [
+        true,
+        true,
+        true
+      ],
+      "11.0": [
+        true,
+        false,
+        true
+      ],
+      "12.0": [
+        true,
+        true,
+        true
+      ],
+      "13.0": [
+        true,
+        true,
+        true
+      ],
+      "14.0": [
+        true,
+        true,
+        true
+      ]
+    },
+    "5": {
+      "0.0": [
+        true,
+        false,
+        true
+      ],
+      "1.0": [
+        false,
+        false,
+        false
+      ],
+      "2.0": [
+        false,
+        false,
+        false
+      ],
+      "3.0": [
+        true,
+        false,
+        false
+      ],
+      "4.0": [
+        true,
+        false,
+        false
+      ],
+      "11.0": [
+        true,
+        false,
+        false
+      ],
+      "12.0": [
+        false,
+        false,
+        false
+      ],
+      "13.0": [
+        true,
+        false,
+        true
+      ],
+      "14.0": [
+        true,
+        false,
+        true
+      ]
+    },
+    "6": {
+      "0.0": [
+        true,
+        false,
+        true
+      ],
+      "1.0": [
+        true,
+        false,
+        false
+      ],
+      "2.0": [
+        false,
+        true,
+        false
+      ],
+      "3.0": [
+        true,
+        true,
+        true
+      ],
+      "4.0": [
+        true,
+        true,
+        true
+      ],
+      "11.0": [
+        false,
+        false,
+        false
+      ],
+      "12.0": [
+        false,
+        true,
+        false
+      ],
+      "13.0": [
+        true,
+        true,
+        true
+      ],
+      "14.0": [
+        false,
+        true,
+        true
+      ]
+    },
+    "7": {
+      "0.0": [
+        true,
+        true,
+        true
+      ],
+      "1.0": [
+        true,
+        true,
+        true
+      ],
+      "2.0": [
+        false,
+        false,
+        true
+      ],
+      "3.0": [
+        true,
+        true,
+        true
+      ],
+      "4.0": [
+        true,
+        true,
+        true
+      ],
+      "11.0": [
+        true,
+        true,
+        true
+      ],
+      "12.0": [
+        false,
+        true,
+        true
+      ],
+      "13.0": [
+        true,
+        false,
+        true
+      ],
+      "14.0": [
+        true,
+        true,
+        true
+      ]
+    },
+    "8": {
+      "0.0": [
+        false,
+        false,
+        true
+      ],
+      "1.0": [
+        true,
+        true,
+        true
+      ],
+      "2.0": [
+        false,
+        false,
+        true
+      ],
+      "3.0": [
+        false,
+        true,
+        true
+      ],
+      "4.0": [
+        false,
+        true,
+        true
+      ],
+      "11.0": [
+        false,
+        true,
+        false
+      ],
+      "12.0": [
+        false,
+        false,
+        true
+      ],
+      "13.0": [
+        false,
+        true,
+        true
+      ],
+      "14.0": [
+        true,
+        true,
+        true
+      ]
+    },
+    "9": {
+      "0.0": [
+        true,
+        true,
+        true
+      ],
+      "1.0": [
+        true,
+        true,
+        true
+      ],
+      "2.0": [
+        false,
+        true,
+        true
+      ],
+      "3.0": [
+        true,
+        true,
+        true
+      ],
+      "4.0": [
+        true,
+        true,
+        true
+      ],
+      "11.0": [
+        false,
+        true,
+        true
+      ],
+      "12.0": [
+        true,
+        true,
+        true
+      ],
+      "13.0": [
+        true,
+        false,
+        true
+      ],
+      "14.0": [
+        true,
+        true,
+        false
+      ]
+    },
+    "10": {
+      "0.0": [
+        true,
+        true,
+        true
+      ],
+      "1.0": [
+        true,
+        true,
+        false
+      ],
+      "2.0": [
+        true,
+        false,
+        false
+      ],
+      "3.0": [
+        true,
+        false,
+        true
+      ],
+      "4.0": [
+        true,
+        true,
+        true
+      ],
+      "11.0": [
+        true,
+        true,
+        false
+      ],
+      "12.0": [
+        true,
+        true,
+        false
+      ],
+      "13.0": [
+        true,
+        true,
+        true
+      ],
+      "14.0": [
+        true,
+        true,
+        true
+      ]
+    },
+    "11": {
+      "0.0": [
+        true,
+        true,
+        false
+      ],
+      "1.0": [
+        true,
+        true,
+        false
+      ],
+      "2.0": [
+        true,
+        true,
+        true
+      ],
+      "3.0": [
+        true,
+        true,
+        true
+      ],
+      "4.0": [
+        true,
+        true,
+        false
+      ],
+      "11.0": [
+        false,
+        true,
+        false
+      ],
+      "12.0": [
+        true,
+        true,
+        true
+      ],
+      "13.0": [
+        true,
+        true,
+        true
+      ],
+      "14.0": [
+        true,
+        true,
+        false
+      ]
+    },
+    "12": {
+      "0.0": [
+        true,
+        true,
+        true
+      ],
+      "1.0": [
+        true,
+        true,
+        true
+      ],
+      "2.0": [
+        true,
+        false,
+        true
+      ],
+      "3.0": [
+        true,
+        false,
+        true
+      ],
+      "4.0": [
+        true,
+        true,
+        true
+      ],
+      "11.0": [
+        true,
+        true,
+        true
+      ],
+      "12.0": [
+        false,
+        true,
+        true
+      ],
+      "13.0": [
+        true,
+        false,
+        true
+      ],
+      "14.0": [
+        true,
+        true,
+        true
+      ]
+    },
+    "13": {
+      "0.0": [
+        false,
+        false,
+        false
+      ],
+      "1.0": [
+        false,
+        false,
+        false
+      ],
+      "2.0": [
+        false,
+        false,
+        false
+      ],
+      "3.0": [
+        false,
+        false,
+        false
+      ],
+      "4.0": [
+        false,
+        false,
+        false
+      ],
+      "11.0": [
+        true,
+        false,
+        false
+      ],
+      "12.0": [
+        false,
+        false,
+        false
+      ],
+      "13.0": [
+        false,
+        false,
+        false
+      ],
+      "14.0": [
+        false,
+        false,
+        false
+      ]
+    },
+    "14": {
+      "0.0": [
+        true,
+        true,
+        false
+      ],
+      "1.0": [
+        true,
+        true,
+        true
+      ],
+      "2.0": [
+        true,
+        true,
+        false
+      ],
+      "3.0": [
+        true,
+        true,
+        false
+      ],
+      "4.0": [
+        false,
+        false,
+        false
+      ],
+      "11.0": [
+        true,
+        true,
+        true
+      ],
+      "12.0": [
+        true,
+        true,
+        false
+      ],
+      "13.0": [
+        true,
+        true,
+        true
+      ],
+      "14.0": [
+        true,
+        true,
+        true
+      ]
+    },
+    "15": {
+      "0.0": [
+        true,
+        true,
+        true
+      ],
+      "1.0": [
+        true,
+        true,
+        true
+      ],
+      "2.0": [
+        true,
+        true,
+        true
+      ],
+      "3.0": [
+        true,
+        true,
+        true
+      ],
+      "4.0": [
+        true,
+        true,
+        true
+      ],
+      "11.0": [
+        true,
+        true,
+        true
+      ],
+      "12.0": [
+        true,
+        true,
+        true
+      ],
+      "13.0": [
+        true,
+        true,
+        true
+      ],
+      "14.0": [
+        true,
+        true,
+        true
+      ]
+    },
+    "16": {
+      "0.0": [
+        true,
+        true,
+        true
+      ],
+      "1.0": [
+        true,
+        false,
+        true
+      ],
+      "2.0": [
+        true,
+        false,
+        false
+      ],
+      "3.0": [
+        true,
+        false,
+        true
+      ],
+      "4.0": [
+        true,
+        true,
+        true
+      ],
+      "11.0": [
+        true,
+        true,
+        true
+      ],
+      "12.0": [
+        true,
+        false,
+        false
+      ],
+      "13.0": [
+        true,
+        true,
+        true
+      ],
+      "14.0": [
+        true,
+        true,
+        true
+      ]
+    },
+    "17": {
+      "0.0": [
+        true,
+        true,
+        true
+      ],
+      "1.0": [
+        true,
+        false,
+        true
+      ],
+      "2.0": [
+        true,
+        true,
+        true
+      ],
+      "3.0": [
+        true,
+        true,
+        true
+      ],
+      "4.0": [
+        true,
+        true,
+        false
+      ],
+      "11.0": [
+        true,
+        false,
+        false
+      ],
+      "12.0": [
+        true,
+        true,
+        true
+      ],
+      "13.0": [
+        true,
+        true,
+        false
+      ],
+      "14.0": [
+        true,
+        true,
+        true
+      ]
+    },
+    "18": {
+      "0.0": [
+        false,
+        false,
+        true
+      ],
+      "1.0": [
+        false,
+        false,
+        true
+      ],
+      "2.0": [
+        false,
+        false,
+        true
+      ],
+      "3.0": [
+        false,
+        false,
+        true
+      ],
+      "4.0": [
+        false,
+        false,
+        true
+      ],
+      "11.0": [
+        false,
+        false,
+        true
+      ],
+      "12.0": [
+        false,
+        false,
+        true
+      ],
+      "13.0": [
+        false,
+        false,
+        true
+      ],
+      "14.0": [
+        false,
+        false,
+        true
+      ]
+    },
+    "19": {
+      "0.0": [
+        true,
+        true,
+        true
+      ],
+      "1.0": [
+        true,
+        true,
+        true
+      ],
+      "2.0": [
+        false,
+        true,
+        true
+      ],
+      "3.0": [
+        false,
+        false,
+        true
+      ],
+      "4.0": [
+        true,
+        true,
+        true
+      ],
+      "11.0": [
+        true,
+        true,
+        true
+      ],
+      "12.0": [
+        true,
+        true,
+        true
+      ],
+      "13.0": [
+        true,
+        true,
+        true
+      ],
+      "14.0": [
+        true,
+        true,
+        true
+      ]
+    }
+  },
+  "cells": [
+    {
+      "init_state": 0,
+      "level": 0.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 0,
+      "level": 1.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 0,
+      "level": 2.0,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 0,
+      "level": 3.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 0,
+      "level": 4.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 0,
+      "level": 11.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 0,
+      "level": 12.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 0,
+      "level": 13.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 0,
+      "level": 14.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 1,
+      "level": 0.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 1,
+      "level": 1.0,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 1,
+      "level": 2.0,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 1,
+      "level": 3.0,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 1,
+      "level": 4.0,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 1,
+      "level": 11.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 1,
+      "level": 12.0,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 1,
+      "level": 13.0,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 1,
+      "level": 14.0,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 2,
+      "level": 0.0,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 2,
+      "level": 1.0,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 2,
+      "level": 2.0,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 2,
+      "level": 3.0,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 2,
+      "level": 4.0,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 2,
+      "level": 11.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 2,
+      "level": 12.0,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 2,
+      "level": 13.0,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 2,
+      "level": 14.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 3,
+      "level": 0.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 3,
+      "level": 1.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 3,
+      "level": 2.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 3,
+      "level": 3.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 3,
+      "level": 4.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 3,
+      "level": 11.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 3,
+      "level": 12.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 3,
+      "level": 13.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 3,
+      "level": 14.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 4,
+      "level": 0.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 4,
+      "level": 1.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 4,
+      "level": 2.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 4,
+      "level": 3.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 4,
+      "level": 4.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 4,
+      "level": 11.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 4,
+      "level": 12.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 4,
+      "level": 13.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 4,
+      "level": 14.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 5,
+      "level": 0.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 5,
+      "level": 1.0,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 5,
+      "level": 2.0,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 5,
+      "level": 3.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 5,
+      "level": 4.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 5,
+      "level": 11.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 5,
+      "level": 12.0,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 5,
+      "level": 13.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 5,
+      "level": 14.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 6,
+      "level": 0.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 6,
+      "level": 1.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 6,
+      "level": 2.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 6,
+      "level": 3.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 6,
+      "level": 4.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 6,
+      "level": 11.0,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 6,
+      "level": 12.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 6,
+      "level": 13.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 6,
+      "level": 14.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 7,
+      "level": 0.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 7,
+      "level": 1.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 7,
+      "level": 2.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 7,
+      "level": 3.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 7,
+      "level": 4.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 7,
+      "level": 11.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 7,
+      "level": 12.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 7,
+      "level": 13.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 7,
+      "level": 14.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 8,
+      "level": 0.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 8,
+      "level": 1.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 8,
+      "level": 2.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 8,
+      "level": 3.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 8,
+      "level": 4.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 8,
+      "level": 11.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 8,
+      "level": 12.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 8,
+      "level": 13.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 8,
+      "level": 14.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 9,
+      "level": 0.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 9,
+      "level": 1.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 9,
+      "level": 2.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 9,
+      "level": 3.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 9,
+      "level": 4.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 9,
+      "level": 11.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 9,
+      "level": 12.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 9,
+      "level": 13.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 9,
+      "level": 14.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 10,
+      "level": 0.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 10,
+      "level": 1.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 10,
+      "level": 2.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 10,
+      "level": 3.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 10,
+      "level": 4.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 10,
+      "level": 11.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 10,
+      "level": 12.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 10,
+      "level": 13.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 10,
+      "level": 14.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 11,
+      "level": 0.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 11,
+      "level": 1.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 11,
+      "level": 2.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 11,
+      "level": 3.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 11,
+      "level": 4.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 11,
+      "level": 11.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 11,
+      "level": 12.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 11,
+      "level": 13.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 11,
+      "level": 14.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 12,
+      "level": 0.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 12,
+      "level": 1.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 12,
+      "level": 2.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 12,
+      "level": 3.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 12,
+      "level": 4.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 12,
+      "level": 11.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 12,
+      "level": 12.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 12,
+      "level": 13.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 12,
+      "level": 14.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 13,
+      "level": 0.0,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 13,
+      "level": 1.0,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 13,
+      "level": 2.0,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 13,
+      "level": 3.0,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 13,
+      "level": 4.0,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 13,
+      "level": 11.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 13,
+      "level": 12.0,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 13,
+      "level": 13.0,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 13,
+      "level": 14.0,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 14,
+      "level": 0.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 14,
+      "level": 1.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 14,
+      "level": 2.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 14,
+      "level": 3.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 14,
+      "level": 4.0,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 14,
+      "level": 11.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 14,
+      "level": 12.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 14,
+      "level": 13.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 14,
+      "level": 14.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 15,
+      "level": 0.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 15,
+      "level": 1.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 15,
+      "level": 2.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 15,
+      "level": 3.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 15,
+      "level": 4.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 15,
+      "level": 11.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 15,
+      "level": 12.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 15,
+      "level": 13.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 15,
+      "level": 14.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 16,
+      "level": 0.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 16,
+      "level": 1.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 16,
+      "level": 2.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 16,
+      "level": 3.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 16,
+      "level": 4.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 16,
+      "level": 11.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 16,
+      "level": 12.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 16,
+      "level": 13.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 16,
+      "level": 14.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 17,
+      "level": 0.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 17,
+      "level": 1.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 17,
+      "level": 2.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 17,
+      "level": 3.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 17,
+      "level": 4.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 17,
+      "level": 11.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 17,
+      "level": 12.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 17,
+      "level": 13.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 17,
+      "level": 14.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 18,
+      "level": 0.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 18,
+      "level": 1.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 18,
+      "level": 2.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 18,
+      "level": 3.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 18,
+      "level": 4.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 18,
+      "level": 11.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 18,
+      "level": 12.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 18,
+      "level": 13.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 18,
+      "level": 14.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 19,
+      "level": 0.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 19,
+      "level": 1.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 19,
+      "level": 2.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 19,
+      "level": 3.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 19,
+      "level": 4.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 19,
+      "level": 11.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 19,
+      "level": 12.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 19,
+      "level": 13.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 19,
+      "level": 14.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    }
+  ],
+  "interval_note": "95% Wilson score intervals. A level's interval pools its initial states and seeds as if independent; episodes from the same initial state are correlated, so it is too narrow when initial states differ a lot. Each cell's interval covers its seeds only.",
+  "n_episodes": 540,
+  "timing": {
+    "episode_wall_s_median": 47.1,
+    "total_wall_min": 772.7,
+    "policy_call_ms_median_of_episode_medians": 521.4,
+    "env_step_ms_median_of_episode_medians": 546.3,
+    "note": "step time = one full loop iteration: policy call + sim step + recording"
+  },
+  "config": {
+    "run_id": "colour2-9x20x3",
+    "suite": "libero_spatial",
+    "task_id": 0,
+    "factor": "colour",
+    "levels": [
+      0.0,
+      1.0,
+      2.0,
+      3.0,
+      4.0,
+      11.0,
+      12.0,
+      13.0,
+      14.0
+    ],
+    "init_states": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ],
+    "repeats": 3,
+    "seed_base": 1000,
+    "repeat_seed_stride": 1000,
+    "policy_path": "/Users/matias/vla-atlas-data/models/smolvla_libero",
+    "device": "mps",
+    "n_action_steps": null,
+    "observation_size": 360,
+    "max_steps": null
+  },
+  "policy": {
+    "type": "smolvla",
+    "n_action_steps": 1,
+    "chunk_size": 50,
+    "num_steps": 10
+  },
+  "machine": {
+    "model": "Mac16,12",
+    "chip": "Apple M4",
+    "memory_gb": "16",
+    "os": "macOS 27.2.1",
+    "python": "3.12.16"
+  },
+  "versions": {
+    "lerobot": "0.7.0",
+    "torch": "2.15.0",
+    "transformers": "5.22.2",
+    "mujoco": "3.8.1",
+    "robosuite": "1.4.0",
+    "hf-libero": "0.1.5",
+    "numpy": "2.2.6"
+  },
+  "git": {
+    "commit": "ee40259ac551b4918a3df10d30a015036925657a",
+    "dirty": false,
+    "dirty_code": false,
+    "changed": []
+  },
+  "started": "2026-12-02T20:59:28-0500"
+}

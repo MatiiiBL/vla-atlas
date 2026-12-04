@@ -1,0 +1,148 @@
+"""Paired analysis of a sweep: per-level rates, every level against stock, and (colour) said vs unsaid.
+
+  python scripts/analyse.py RUN_ID [RUN_ID ...] [--results-dir results]
+
+Reads results/RUN_ID/episodes.jsonl, writes results/RUN_ID/analysis.json and prints Markdown tables.
+
+Every level runs the same (initial state, seed) pairs, so two levels are compared pair by pair:
+- exact McNemar test: of the pairs where the outcomes differ, how many went each way
+  (two-sided binomial test, p = 0.5), Holm-adjusted across the comparisons in one table;
+- the difference in success rate with a 95% interval from a cluster bootstrap over initial states
+  (seeds of one initial state are not independent: some starts almost always fail or succeed);
+- the primary p: a sign-flip permutation test over initial states (each state's summed difference keeps
+  or flips its sign; exact for up to 20 states), Holm-adjusted. It respects that clustering, which the
+  McNemar test (pairs as independent) does not; the pooled colour comparisons reuse each stock pair once
+  per colour, so only the permutation p is meaningful for them.
+"""
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+from scipy.stats import binomtest
+
+from atlas.factors import FACTORS, WORDED, COLOURS
+
+REPO = Path(__file__).resolve().parents[1]
+Z = 1.959963984540054
+BOOT = 10000
+
+
+def wilson(k: int, n: int) -> list[float]:
+    if n == 0:
+        return [0.0, 1.0]
+    p = k / n
+    d = 1 + Z * Z / n
+    c = (p + Z * Z / (2 * n)) / d
+    h = Z * np.sqrt(p * (1 - p) / n + Z * Z / (4 * n * n)) / d
+    return [max(0.0, c - h), min(1.0, c + h)]
+
+
+def holm(ps: list[float]) -> list[float]:
+    order = np.argsort(ps)
+    adj, run = [0.0] * len(ps), 0.0
+    for rank, i in enumerate(order):
+        run = max(run, min(1.0, (len(ps) - rank) * ps[i]))
+        adj[i] = run
+    return adj
+
+
+def compare(a: dict, b: dict, rng) -> dict:
+    """a, b: {(init_state, repeat): success}. Effect = rate(b) - rate(a), over the pairs both have."""
+    keys = sorted(set(a) & set(b))
+    if not keys:
+        return {"pairs": 0}
+    x = np.array([a[k] for k in keys], bool)
+    y = np.array([b[k] for k in keys], bool)
+    lost, gained = int((x & ~y).sum()), int((~x & y).sum())
+    p = binomtest(min(lost, gained), lost + gained, 0.5).pvalue if lost + gained else 1.0
+    inits = sorted({k[0] for k in keys})
+    by_init = {i: np.array([k[0] == i for k in keys]) for i in inits}
+    diffs = (y.astype(float) - x.astype(float))
+    sums = np.array([diffs[by_init[i]].sum() for i in inits])
+    counts = np.array([by_init[i].sum() for i in inits])
+    if len(inits) <= 20:
+        signs = 1 - 2 * ((np.arange(2 ** len(inits))[:, None] >> np.arange(len(inits))) & 1)
+    else:
+        signs = rng.choice([-1, 1], size=(200000, len(inits)))
+    p_perm = float(np.mean(np.abs(signs @ sums.astype(np.int64)) >= abs(int(sums.sum()))))
+    draws = rng.integers(0, len(inits), size=(BOOT, len(inits)))
+    boot = sums[draws].sum(1) / counts[draws].sum(1)
+    return {"pairs": len(keys), "rate_a": float(x.mean()), "rate_b": float(y.mean()),
+            "diff": float(diffs.mean()), "diff_ci95_cluster_bootstrap": np.percentile(boot, [2.5, 97.5]).tolist(),
+            "lost": lost, "gained": gained, "p_mcnemar_exact": float(p), "p_perm_states": p_perm}
+
+
+def analyse(run_id: str, results: Path) -> dict:
+    rng = np.random.default_rng(0)
+    eps = [json.loads(l) for l in (results / run_id / "episodes.jsonl").read_text().splitlines() if l.strip()]
+    factor = FACTORS[eps[0]["factor"]]
+    out: dict = {"run_id": run_id, "factor": factor.name, "episodes": len(eps)}
+    by = {}
+    for e in eps:
+        by.setdefault(e["level"], {})[(e["init_state"], e.get("repeat", 0))] = bool(e["success"])
+    levels = sorted(by)
+    out["levels"] = [{"level": lv, "label": factor.label(lv), "n": len(by[lv]), "successes": sum(by[lv].values()),
+                      "rate": sum(by[lv].values()) / len(by[lv]), "ci95": wilson(sum(by[lv].values()), len(by[lv]))}
+                     for lv in levels]
+    # how much of the variance is the start: per initial state success rate at stock
+    st = by[factor.stock]
+    inits = sorted({k[0] for k in st})
+    out["stock_rate_by_init"] = {i: float(np.mean([v for k, v in st.items() if k[0] == i])) for i in inits}
+    tables = {"vs_stock": [(factor.stock, lv) for lv in levels if lv != factor.stock]}
+    if factor.name == "colour":
+        tables["said_vs_unsaid"] = [(c, c + WORDED) for c in sorted(COLOURS) if c in by and c + WORDED in by]
+    for name, pairs in tables.items():
+        rows = [{"a": factor.label(a), "b": factor.label(b)} | compare(by[a], by[b], rng) for a, b in pairs]
+        for r, p in zip(rows, holm([r["p_perm_states"] for r in rows])):
+            r["p_holm"] = p
+        out[name] = rows
+    if factor.name == "colour":
+        def pool(lvs):  # every colour's pairs, keyed by colour too
+            return {(i, (r, lv % WORDED)): v for lv in lvs for (i, r), v in by[lv].items()}
+        unsaid = [c for c in sorted(COLOURS) if c in by]
+        said = [c + WORDED for c in unsaid if c + WORDED in by]
+        stock4 = {(i, (r, c)): by[factor.stock][(i, r)] for c in unsaid for (i, r) in by[factor.stock]}
+        out["pooled"] = {
+            "stock_vs_unsaid": compare(stock4, pool(unsaid), rng),
+            "stock_vs_said": compare(stock4, pool(said), rng),
+            "unsaid_vs_said": compare(pool(unsaid), pool(said), rng),
+        }
+    (results / run_id / "analysis.json").write_text(json.dumps(out, indent=2) + "\n")
+    return out
+
+
+def pct(x):
+    return f"{100 * x:.0f}%"
+
+
+def show(out: dict) -> None:
+    print(f"\n## {out['run_id']} ({out['episodes']} episodes)\n")
+    print("| level | succeeded | rate | 95% Wilson |\n| --- | --: | --: | --: |")
+    for L in out["levels"]:
+        print(f"| {L['label']} | {L['successes']}/{L['n']} | {pct(L['rate'])} | {pct(L['ci95'][0])}–{pct(L['ci95'][1])} |")
+    for name in ("vs_stock", "said_vs_unsaid"):
+        if name not in out:
+            continue
+        print(f"\n{name}:\n\n| comparison | pairs | difference (95% cluster CI) | lost / gained | McNemar p | state-permutation p | Holm p |"
+              "\n| --- | --: | --: | --: | --: | --: | --: |")
+        for r in out[name]:
+            lo, hi = r["diff_ci95_cluster_bootstrap"]
+            print(f"| {r['a']} → {r['b']} | {r['pairs']} | {100 * r['diff']:+.0f} pts ({100 * lo:+.0f} to {100 * hi:+.0f}) "
+                  f"| {r['lost']} / {r['gained']} | {r['p_mcnemar_exact']:.3g} | {r['p_perm_states']:.3g} | {r['p_holm']:.3g} |")
+    for k, r in out.get("pooled", {}).items():
+        if not r["pairs"]:
+            continue
+        lo, hi = r["diff_ci95_cluster_bootstrap"]
+        print(f"pooled {k}: {pct(r['rate_a'])} → {pct(r['rate_b'])}, {100 * r['diff']:+.1f} pts ({100 * lo:+.1f} to {100 * hi:+.1f}), "
+              f"lost {r['lost']} gained {r['gained']}, state-permutation p {r['p_perm_states']:.3g}")
+    print("stock rate by initial state:", {k: round(v, 2) for k, v in out["stock_rate_by_init"].items()})
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("run_ids", nargs="+")
+    ap.add_argument("--results-dir", type=Path, default=REPO / "results")
+    a = ap.parse_args()
+    for rid in a.run_ids:
+        show(analyse(rid, a.results_dir))
