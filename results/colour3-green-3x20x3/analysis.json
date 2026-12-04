@@ -1,0 +1,161 @@
+{
+  "run_id": "colour3-green-3x20x3",
+  "factor": "colour",
+  "episodes": 180,
+  "levels": [
+    {
+      "level": 0.0,
+      "label": "black",
+      "n": 60,
+      "successes": 36,
+      "rate": 0.6,
+      "ci95": [
+        0.4736605349204075,
+        0.7143050946511744
+      ]
+    },
+    {
+      "level": 2.0,
+      "label": "green",
+      "n": 60,
+      "successes": 34,
+      "rate": 0.5666666666666667,
+      "ci95": [
+        0.44103438776125564,
+        0.6842760319531324
+      ]
+    },
+    {
+      "level": 12.0,
+      "label": "green, said",
+      "n": 60,
+      "successes": 33,
+      "rate": 0.55,
+      "ci95": [
+        0.4249193588533434,
+        0.6690634559324476
+      ]
+    }
+  ],
+  "stock_rate_by_init": {
+    "0": 1.0,
+    "1": 0.0,
+    "2": 0.0,
+    "3": 0.3333333333333333,
+    "4": 1.0,
+    "5": 0.0,
+    "6": 0.6666666666666666,
+    "7": 1.0,
+    "8": 0.6666666666666666,
+    "9": 0.3333333333333333,
+    "10": 0.6666666666666666,
+    "11": 0.6666666666666666,
+    "12": 1.0,
+    "13": 0.0,
+    "14": 0.6666666666666666,
+    "15": 0.6666666666666666,
+    "16": 1.0,
+    "17": 1.0,
+    "18": 0.3333333333333333,
+    "19": 1.0
+  },
+  "vs_stock": [
+    {
+      "a": "black",
+      "b": "green",
+      "pairs": 60,
+      "rate_a": 0.6,
+      "rate_b": 0.5666666666666667,
+      "diff": -0.03333333333333333,
+      "diff_ci95_cluster_bootstrap": [
+        -0.11666666666666667,
+        0.05
+      ],
+      "lost": 5,
+      "gained": 3,
+      "p_mcnemar_exact": 0.7265625,
+      "p_perm_states": 0.6875,
+      "p_holm": 1.0
+    },
+    {
+      "a": "black",
+      "b": "green, said",
+      "pairs": 60,
+      "rate_a": 0.6,
+      "rate_b": 0.55,
+      "diff": -0.05,
+      "diff_ci95_cluster_bootstrap": [
+        -0.16666666666666666,
+        0.05
+      ],
+      "lost": 6,
+      "gained": 3,
+      "p_mcnemar_exact": 0.5078125,
+      "p_perm_states": 0.5625,
+      "p_holm": 1.0
+    }
+  ],
+  "said_vs_unsaid": [
+    {
+      "a": "green",
+      "b": "green, said",
+      "pairs": 60,
+      "rate_a": 0.5666666666666667,
+      "rate_b": 0.55,
+      "diff": -0.016666666666666666,
+      "diff_ci95_cluster_bootstrap": [
+        -0.1,
+        0.06666666666666667
+      ],
+      "lost": 4,
+      "gained": 3,
+      "p_mcnemar_exact": 1.0,
+      "p_perm_states": 1.0,
+      "p_holm": 1.0
+    }
+  ],
+  "pooled": {
+    "stock_vs_unsaid": {
+      "pairs": 60,
+      "rate_a": 0.6,
+      "rate_b": 0.5666666666666667,
+      "diff": -0.03333333333333333,
+      "diff_ci95_cluster_bootstrap": [
+        -0.11666666666666667,
+        0.05
+      ],
+      "lost": 5,
+      "gained": 3,
+      "p_mcnemar_exact": 0.7265625,
+      "p_perm_states": 0.6875
+    },
+    "stock_vs_said": {
+      "pairs": 60,
+      "rate_a": 0.6,
+      "rate_b": 0.55,
+      "diff": -0.05,
+      "diff_ci95_cluster_bootstrap": [
+        -0.16666666666666666,
+        0.05
+      ],
+      "lost": 6,
+      "gained": 3,
+      "p_mcnemar_exact": 0.5078125,
+      "p_perm_states": 0.5625
+    },
+    "unsaid_vs_said": {
+      "pairs": 60,
+      "rate_a": 0.5666666666666667,
+      "rate_b": 0.55,
+      "diff": -0.016666666666666666,
+      "diff_ci95_cluster_bootstrap": [
+        -0.1,
+        0.06666666666666667
+      ],
+      "lost": 4,
+      "gained": 3,
+      "p_mcnemar_exact": 1.0,
+      "p_perm_states": 1.0
+    }
+  }
+}

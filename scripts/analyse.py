@@ -80,7 +80,7 @@ def analyse(run_id: str, results: Path) -> dict:
     out: dict = {"run_id": run_id, "factor": factor.name, "episodes": len(eps)}
     by = {}
     for e in eps:
-        by.setdefault(e["level"], {})[(e["init_state"], e.get("repeat", 0))] = bool(e["success"])
+        by.setdefault(e["level"], {})[(e["init_state"], e["seed"])] = bool(e["success"])
     levels = sorted(by)
     out["levels"] = [{"level": lv, "label": factor.label(lv), "n": len(by[lv]), "successes": sum(by[lv].values()),
                       "rate": sum(by[lv].values()) / len(by[lv]), "ci95": wilson(sum(by[lv].values()), len(by[lv]))}

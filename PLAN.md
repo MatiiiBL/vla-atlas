@@ -135,7 +135,7 @@ Factors, one at a time, the others stock:
 | factor | how | physics changes? | needs |
 | --- | --- | --- | --- |
 | lighting | scale every light after reset | no | **done**: 160 episodes (4 starts × 8 seeds), success falls monotonically from 72% (0.15×) to 28% (1.6×); needs 20 starts |
-| object colour | recolour the target bowl, or the distractors, through `geom_rgba` / material | no | **done (target bowl)**: 540 episodes (20 starts × 3 seeds, with and without the colour named); no effect except a possible green drop (−22 pts, Holm p 0.13) |
+| object colour | recolour the target bowl, or the distractors, through `geom_rgba` / material | no | **done (target bowl)**: 540 episodes (20 starts × 3 seeds, with and without the colour named); no clear effect; a green drop (−22 pts) shrank to −3 on 180 fresh-seed episodes |
 | table / background texture | swap material textures | no | runtime only |
 | instruction wording | paraphrases from a fixed, hand-written list; the scene is stock | no | runtime only |
 | camera pose | perturb `cam_pos` / `cam_quat` of the agentview camera | no | runtime only |

@@ -332,9 +332,8 @@ What this shows:
 - **Green is the one candidate effect.** It lost 16 pairs that stock won and
   gained 3, for −22 points with an interval that excludes zero. Naming it
   ("green, said") left it at −15. After correcting for eight comparisons it
-  is not significant (Holm p = 0.13), so it is a lead to test, not a
-  finding. Why green would differ is open: the scene has no other green
-  object.
+  is not significant (Holm p = 0.13), so it was a lead to test, not a
+  finding. On fresh seeds it did not replicate (next section).
 - **Naming the colour did not measurably help.** Said against unsaid, pooled
   over the four colours: 61% to 66%, +5 points (−2 to +12), p = 0.23.
   Per colour it ranges from −2 (red) to +10 (yellow) points, none
@@ -346,6 +345,30 @@ What this shows:
   failure ran to the 280-step limit, as before.
 - The stock level on initial states 0–3, seed round 0, repeats the slice's
   stock episodes exactly.
+
+### Follow-up: green on 3 fresh seeds (did not replicate)
+
+`results/colour3-green-3x20x3/` (commit `970fd4b`, 180 episodes, 2026-12-04
+00:00–04:34). It ran stock, green and green-said on the same 20 initial
+states, with 3 new seeds (4000 + state + 1000 × repeat) that the colour
+experiment had not used. It was set to stop at 07:45 and did not need to.
+
+| target bowl | succeeded | vs stock, paired (95% CI) | permutation p |
+| --- | --: | --: | --: |
+| black (stock) | 36/60 (60%) | | |
+| green | 34/60 (57%) | −3 pts (−12 to +5) | 0.69 |
+| green, said | 33/60 (55%) | −5 pts (−17 to +5) | 0.56 |
+
+- **On fresh seeds the green drop mostly disappears:** −3 points against
+  −22 in the run that suggested it. Most of that −22 was the luck of those
+  seeds, which is the usual fate of the largest of eight comparisons.
+- Pooling both runs (`results/colour-green-6seeds/`, 120 pairs per level):
+  green −12 points (−21 to −4, p = 0.016) and green-said −10 (−18 to −2,
+  p = 0.039). That pool includes the episodes that raised the question, so
+  it overstates the effect. The fair reading is that a green effect of
+  more than about 12 points is unlikely, and a small one is not ruled out.
+- Naming the colour made no difference here either (green-said against
+  green: −2 points fresh, +2 pooled).
 
 ### Lighting: 5 levels × 4 initial states × 8 seeds
 
