@@ -238,7 +238,7 @@ The original plan, kept for reference:
 - **Layouts dominate.** In the colour run, 2 of 20 stored starts never
   succeeded at stock and 9 always did. A factor measured on 4 starts can
   only be reported per layout; comparisons use a permutation test over
-  starts (`scripts/analyse.py`), and need about 20 starts to reach p < 0.05.
+  starts (`scripts/analyse.py`), whose smallest possible p is 2/2^n for n starts (0.125 for 4; at least 6 are needed before p < 0.05 is possible), and about 20 for useful power.
 - **Small samples.** At this speed, levels get 10–20 episodes, so intervals
   stay wide. The viewer and README show the intervals and the counts next to
   every rate.
