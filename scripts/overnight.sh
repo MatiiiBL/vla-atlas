@@ -12,7 +12,8 @@
 # sleeps it; `resume` continues). The sweep itself also runs under `caffeinate -i`. When all episodes are
 # recorded it writes the summary with per-cell 95% intervals, the figures and the viewer data into the
 # working tree (nothing is committed). Settings can be overridden through the environment (the dry run
-# does): RUN_ID LEVELS INITS REPEATS VIEWER_RUNS RESULTS_DIR VIEWER_DIR.
+# does): RUN_ID LEVELS INITS REPEATS VIEWER_RUNS RESULTS_DIR VIEWER_DIR, and STOP_BY ("YYYY-MM-DD HH:MM":
+# start no episode that might end after it; the run stops cleanly and `resume` continues it).
 set -uo pipefail
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 DATA=${VLA_ATLAS_DATA:-$HOME/vla-atlas-data}
@@ -20,6 +21,7 @@ RUN_ID=${RUN_ID:-lighting2-5x4x8}
 LEVELS=${LEVELS:-0.15 0.35 0.6 1.0 1.6}
 INITS=${INITS:-0 1 2 3}
 REPEATS=${REPEATS:-8}
+STOP_BY=${STOP_BY:-}
 VIEWER_RUNS=${VIEWER_RUNS:-slice1-lighting slice1-repeat room1-livingroom $RUN_ID}
 RESULTS_DIR=${RESULTS_DIR:-$REPO/results}
 VIEWER_DIR=${VIEWER_DIR:-$REPO/viewer/public/data}
@@ -60,9 +62,9 @@ run() {  # foreground body, already under caffeinate -i
   while pgrep -f "scripts/run_sweep.py|lerobot_eval|lerobot-eval" > /dev/null; do
     say "another policy process is running (pgrep): waiting 5 min"; sleep 300
   done
-  say "starting $RUN_ID ($TOTAL episodes; $(done_count) already recorded) under caffeinate -i"
+  say "starting $RUN_ID ($TOTAL episodes; $(done_count) already recorded)${STOP_BY:+, stop by $STOP_BY} under caffeinate -i"
   caffeinate -i "$PY" "$REPO/scripts/run_sweep.py" --run-id "$RUN_ID" --factor lighting \
-    --levels "${LV[@]}" --init-states "${IN[@]}" --repeats "$REPEATS" --resume >> "$LOG" 2>> "$ERR"
+    --levels "${LV[@]}" --init-states "${IN[@]}" --repeats "$REPEATS" --resume ${STOP_BY:+--stop-by "$STOP_BY"} >> "$LOG" 2>> "$ERR"
   local rc=$?
   say "run_sweep.py exited with $rc; $(done_count)/$TOTAL episodes recorded"
   if [ "$rc" -ne 0 ] || [ "$(done_count)" -lt "$TOTAL" ]; then
