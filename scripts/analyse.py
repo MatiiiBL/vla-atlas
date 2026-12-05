@@ -90,6 +90,8 @@ def analyse(run_id: str, results: Path) -> dict:
     inits = sorted({k[0] for k in st})
     out["stock_rate_by_init"] = {i: float(np.mean([v for k, v in st.items() if k[0] == i])) for i in inits}
     tables = {"vs_stock": [(factor.stock, lv) for lv in levels if lv != factor.stock]}
+    if factor.name == "lighting" and len(levels) > 2:
+        tables["lowest_vs_highest"] = [(levels[0], levels[-1])]
     if factor.name == "colour":
         tables["said_vs_unsaid"] = [(c, c + WORDED) for c in sorted(COLOURS) if c in by and c + WORDED in by]
     for name, pairs in tables.items():
@@ -121,7 +123,7 @@ def show(out: dict) -> None:
     print("| level | succeeded | rate | 95% Wilson |\n| --- | --: | --: | --: |")
     for L in out["levels"]:
         print(f"| {L['label']} | {L['successes']}/{L['n']} | {pct(L['rate'])} | {pct(L['ci95'][0])}–{pct(L['ci95'][1])} |")
-    for name in ("vs_stock", "said_vs_unsaid"):
+    for name in ("vs_stock", "lowest_vs_highest", "said_vs_unsaid"):
         if name not in out:
             continue
         print(f"\n{name}:\n\n| comparison | pairs | difference (95% cluster CI) | lost / gained | McNemar p | state-permutation p | Holm p |"

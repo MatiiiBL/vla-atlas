@@ -134,5 +134,24 @@
       "p_perm_states": 0.25,
       "p_holm": 1.0
     }
+  ],
+  "lowest_vs_highest": [
+    {
+      "a": "0.15x",
+      "b": "1.6x",
+      "pairs": 32,
+      "rate_a": 0.71875,
+      "rate_b": 0.28125,
+      "diff": -0.4375,
+      "diff_ci95_cluster_bootstrap": [
+        -0.6875,
+        -0.15625
+      ],
+      "lost": 15,
+      "gained": 1,
+      "p_mcnemar_exact": 0.000518798828125,
+      "p_perm_states": 0.25,
+      "p_holm": 0.25
+    }
   ]
 }

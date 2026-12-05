@@ -9,7 +9,7 @@ it still succeeds. Every episode is recorded so the atlas can be explored down
 to single episodes in a browser.
 
 **Status: two factors measured.** One scene, one task: lighting (160
-episodes, 4 initial states × 8 seeds) and the target bowl's colour with and
+episodes on 4 initial states × 8 seeds, replicated with 180 on 20 × 3) and the target bowl's colour with and
 without the colour named in the instruction (540 episodes, 20 initial states
 × 3 seeds), plus the first slices, a 10-episode calibration and a
 repeatability check. Everything else is planned in [PLAN.md](PLAN.md), which
@@ -57,9 +57,9 @@ also gives the evidence for each choice below.
   generated scene layouts, a second scene family: see PLAN.md. The scanned
   room exists only as a route test with a public scan (below); Matías's own
   scan, RoomPlan's boxes and scanned objects are next (docs/scanning.md).
-- Enough layouts for lighting. Its gradient rests on 4 initial states; the
-  colour run shows that 20 states are needed to say anything at the level
-  of a layout.
+- A factor that clearly changes this model's success on this task. Neither
+  lighting (on 20 layouts) nor the target bowl's colour shows an effect that
+  survives correction; bright light (−13 points) is the closest.
 - Anything about real robots. These are simulated episodes.
 
 ## Results
@@ -398,27 +398,49 @@ episodes exactly.
   ends). The seeds' consistency within those layouts is real. Whether the
   gradient holds on other layouts is what 20 initial states would show,
   as the colour run did.
-- That dimmer is better is unexpected, and I have no explanation for it. These four
+- On 20 layouts the dim-is-better trend does not hold (next section). That dimmer is better was unexpected, and here it was a property of these four layouts. These four
   starts are hard ones: stock succeeded 44% here against 70% over the colour
   run's 20 starts, and starts 1 and 2 succeeded 1 time in 8.
 
-### Next: lighting on 20 layouts (scheduled 2026-12-04 22:00, not run yet)
+### Lighting on 20 layouts: the dim-is-better trend does not hold
 
-The lighting gradient rests on 4 layouts. This run replicates it on the
-colour run's 20 starting layouts: 0.15×, 1× and 1.6× × initial states 0–19
-× 3 seeds = 180 episodes, about 7 h, seeds 1000 + state + 1000 × repeat at
-every level. Those are the colour run's seeds, so the 1× episodes should
-repeat the colour run's stock episodes exactly, a free check. It stops
-cleanly by 07:30 if it is not done. It was armed with:
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="results/lighting3-3x20x3/rate-dark.png">
+  <img alt="Success rate by lighting scale on 20 layouts, 60 episodes per level: 0.15x 43/60, 1x (stock) 42/60, 1.6x 34/60." src="results/lighting3-3x20x3/rate.png" width="640">
+</picture>
 
-```sh
-RUN_ID=lighting3-3x20x3 LEVELS="0.15 1.0 1.6" INITS="$(seq -s ' ' 0 19)" REPEATS=3 \
-  STOP_BY="2026-12-05 07:30" VIEWER_RUNS="slice1-lighting slice1-repeat room1-livingroom lighting2-5x4x8 lighting3-3x20x3" \
-  scripts/overnight.sh start 22:00
-```
+`results/lighting3-3x20x3/` (commit `57fd185`, 180 episodes, 2026-12-04
+22:00 to 2026-12-05 02:00, 239 min; armed with `scripts/overnight.sh start
+22:00` and a 07:30 stop it did not need). It used 0.15×, 1× and 1.6× on the
+colour run's 20 layouts (initial states 0–19) × 3 seeds, with the same seeds
+at every level.
 
-Use `status`, `stop` and `resume` with the same variables (`resume`
-continues from the recorded episodes).
+| lighting scale | succeeded | rate (95% Wilson) | vs stock, paired (95% CI) | permutation p (Holm) |
+| --- | --: | --: | --: | --: |
+| 0.15× | 43/60 | 72% (59–81%) | +2 pts (−15 to +18) | 1 (1) |
+| 1× (stock) | 42/60 | 70% (57–80%) | | |
+| 1.6× | 34/60 | 57% (44–68%) | −13 pts (−27 to −2) | 0.09 (0.18) |
+
+Dim against bright: −15 points (−37 to +5), permutation p = 0.24 (on the 4
+layouts it was −44 points).
+
+- **Dim light does not help.** On 20 layouts 0.15× is level with stock
+  (+2 points; it won 9 pairs and lost 8). The +28 points measured on 4
+  layouts came from those layouts. On initial states 0–3, this run again
+  has dim well ahead (11/12 against stock's 6/12). On states 4–19 dim is
+  slightly behind (32/48 against 36/48). It was a property of a few
+  layouts, not of the model.
+- **Bright light may hurt a little.** 1.6× lost 13 pairs and gained 5, −13
+  points with an interval just excluding zero. The permutation test gives
+  p = 0.09, which is not significant. This is the direction the 4-layout run
+  showed, smaller.
+- **Reproducibility:** all 60 stock (1×) episodes repeat the colour run's
+  stock episodes exactly (same seeds, same outcome, same step count). The
+  stock scene under the lighting factor at 1× and under the colour factor at
+  its stock level is the same scene.
+- So the lesson of the 4-layout run is about the design, not about light.
+  Four layouts × 8 seeds gave a clean-looking monotone gradient that 20
+  layouts erased. Seeds cannot stand in for layouts.
 
 ### Running the long sweeps
 

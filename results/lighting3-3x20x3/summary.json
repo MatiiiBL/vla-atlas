@@ -1,0 +1,1132 @@
+{
+  "run_id": "lighting3-3x20x3",
+  "what": "smolvla (smolvla_libero) on libero_spatial task 0, factor 'lighting', 20 stored initial states x 3 levels x 3 repeat(s), simulated",
+  "instruction": "pick up the black bowl between the plate and the ramekin and place it on the plate",
+  "factor": "lighting",
+  "factor_description": "Every light in the scene (LIBERO's two point lights and MuJoCo's headlight), diffuse, ambient and specular, multiplied by one scale. 1.0 is the stock scene.",
+  "axis_label": "lighting: scale on every light",
+  "levels": [
+    {
+      "level": 0.15,
+      "label": "0.15x",
+      "stock": false,
+      "n": 60,
+      "successes": 43,
+      "rate": 0.7167,
+      "ci95": [
+        0.5923,
+        0.8149
+      ],
+      "median_steps_success": 74.0
+    },
+    {
+      "level": 1.0,
+      "label": "1x",
+      "stock": true,
+      "n": 60,
+      "successes": 42,
+      "rate": 0.7,
+      "ci95": [
+        0.5749,
+        0.801
+      ],
+      "median_steps_success": 71.5
+    },
+    {
+      "level": 1.6,
+      "label": "1.6x",
+      "stock": false,
+      "n": 60,
+      "successes": 34,
+      "rate": 0.5667,
+      "ci95": [
+        0.441,
+        0.6843
+      ],
+      "median_steps_success": 72.5
+    }
+  ],
+  "paired": {
+    "0": {
+      "0.15": [
+        true,
+        true,
+        true
+      ],
+      "1.0": [
+        true,
+        false,
+        true
+      ],
+      "1.6": [
+        false,
+        true,
+        false
+      ]
+    },
+    "1": {
+      "0.15": [
+        true,
+        true,
+        true
+      ],
+      "1.0": [
+        true,
+        false,
+        false
+      ],
+      "1.6": [
+        false,
+        false,
+        false
+      ]
+    },
+    "2": {
+      "0.15": [
+        true,
+        false,
+        true
+      ],
+      "1.0": [
+        false,
+        false,
+        false
+      ],
+      "1.6": [
+        false,
+        false,
+        false
+      ]
+    },
+    "3": {
+      "0.15": [
+        true,
+        true,
+        true
+      ],
+      "1.0": [
+        true,
+        true,
+        true
+      ],
+      "1.6": [
+        true,
+        true,
+        true
+      ]
+    },
+    "4": {
+      "0.15": [
+        true,
+        true,
+        true
+      ],
+      "1.0": [
+        true,
+        true,
+        false
+      ],
+      "1.6": [
+        true,
+        true,
+        true
+      ]
+    },
+    "5": {
+      "0.15": [
+        false,
+        false,
+        true
+      ],
+      "1.0": [
+        true,
+        false,
+        true
+      ],
+      "1.6": [
+        true,
+        false,
+        false
+      ]
+    },
+    "6": {
+      "0.15": [
+        true,
+        false,
+        true
+      ],
+      "1.0": [
+        true,
+        false,
+        true
+      ],
+      "1.6": [
+        false,
+        true,
+        false
+      ]
+    },
+    "7": {
+      "0.15": [
+        true,
+        true,
+        true
+      ],
+      "1.0": [
+        true,
+        true,
+        true
+      ],
+      "1.6": [
+        true,
+        true,
+        true
+      ]
+    },
+    "8": {
+      "0.15": [
+        false,
+        true,
+        true
+      ],
+      "1.0": [
+        false,
+        false,
+        true
+      ],
+      "1.6": [
+        false,
+        true,
+        true
+      ]
+    },
+    "9": {
+      "0.15": [
+        true,
+        true,
+        true
+      ],
+      "1.0": [
+        true,
+        true,
+        true
+      ],
+      "1.6": [
+        false,
+        true,
+        true
+      ]
+    },
+    "10": {
+      "0.15": [
+        true,
+        true,
+        true
+      ],
+      "1.0": [
+        true,
+        true,
+        true
+      ],
+      "1.6": [
+        false,
+        false,
+        false
+      ]
+    },
+    "11": {
+      "0.15": [
+        false,
+        true,
+        false
+      ],
+      "1.0": [
+        true,
+        true,
+        false
+      ],
+      "1.6": [
+        false,
+        true,
+        true
+      ]
+    },
+    "12": {
+      "0.15": [
+        true,
+        true,
+        true
+      ],
+      "1.0": [
+        true,
+        true,
+        true
+      ],
+      "1.6": [
+        true,
+        false,
+        true
+      ]
+    },
+    "13": {
+      "0.15": [
+        true,
+        false,
+        false
+      ],
+      "1.0": [
+        false,
+        false,
+        false
+      ],
+      "1.6": [
+        false,
+        false,
+        false
+      ]
+    },
+    "14": {
+      "0.15": [
+        true,
+        true,
+        true
+      ],
+      "1.0": [
+        true,
+        true,
+        false
+      ],
+      "1.6": [
+        true,
+        false,
+        false
+      ]
+    },
+    "15": {
+      "0.15": [
+        false,
+        false,
+        true
+      ],
+      "1.0": [
+        true,
+        true,
+        true
+      ],
+      "1.6": [
+        true,
+        true,
+        true
+      ]
+    },
+    "16": {
+      "0.15": [
+        true,
+        true,
+        false
+      ],
+      "1.0": [
+        true,
+        true,
+        true
+      ],
+      "1.6": [
+        true,
+        true,
+        true
+      ]
+    },
+    "17": {
+      "0.15": [
+        true,
+        false,
+        false
+      ],
+      "1.0": [
+        true,
+        true,
+        true
+      ],
+      "1.6": [
+        true,
+        true,
+        true
+      ]
+    },
+    "18": {
+      "0.15": [
+        false,
+        false,
+        true
+      ],
+      "1.0": [
+        false,
+        false,
+        true
+      ],
+      "1.6": [
+        false,
+        false,
+        true
+      ]
+    },
+    "19": {
+      "0.15": [
+        false,
+        true,
+        true
+      ],
+      "1.0": [
+        true,
+        true,
+        true
+      ],
+      "1.6": [
+        true,
+        true,
+        true
+      ]
+    }
+  },
+  "cells": [
+    {
+      "init_state": 0,
+      "level": 0.15,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 0,
+      "level": 1.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 0,
+      "level": 1.6,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 1,
+      "level": 0.15,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 1,
+      "level": 1.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 1,
+      "level": 1.6,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 2,
+      "level": 0.15,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 2,
+      "level": 1.0,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 2,
+      "level": 1.6,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 3,
+      "level": 0.15,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 3,
+      "level": 1.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 3,
+      "level": 1.6,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 4,
+      "level": 0.15,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 4,
+      "level": 1.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 4,
+      "level": 1.6,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 5,
+      "level": 0.15,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 5,
+      "level": 1.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 5,
+      "level": 1.6,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 6,
+      "level": 0.15,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 6,
+      "level": 1.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 6,
+      "level": 1.6,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 7,
+      "level": 0.15,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 7,
+      "level": 1.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 7,
+      "level": 1.6,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 8,
+      "level": 0.15,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 8,
+      "level": 1.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 8,
+      "level": 1.6,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 9,
+      "level": 0.15,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 9,
+      "level": 1.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 9,
+      "level": 1.6,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 10,
+      "level": 0.15,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 10,
+      "level": 1.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 10,
+      "level": 1.6,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 11,
+      "level": 0.15,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 11,
+      "level": 1.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 11,
+      "level": 1.6,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 12,
+      "level": 0.15,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 12,
+      "level": 1.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 12,
+      "level": 1.6,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 13,
+      "level": 0.15,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 13,
+      "level": 1.0,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 13,
+      "level": 1.6,
+      "n": 3,
+      "successes": 0,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    {
+      "init_state": 14,
+      "level": 0.15,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 14,
+      "level": 1.0,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 14,
+      "level": 1.6,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 15,
+      "level": 0.15,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 15,
+      "level": 1.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 15,
+      "level": 1.6,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 16,
+      "level": 0.15,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 16,
+      "level": 1.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 16,
+      "level": 1.6,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 17,
+      "level": 0.15,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 17,
+      "level": 1.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 17,
+      "level": 1.6,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 18,
+      "level": 0.15,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 18,
+      "level": 1.0,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 18,
+      "level": 1.6,
+      "n": 3,
+      "successes": 1,
+      "rate": 0.3333,
+      "ci95": [
+        0.0615,
+        0.7923
+      ]
+    },
+    {
+      "init_state": 19,
+      "level": 0.15,
+      "n": 3,
+      "successes": 2,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    {
+      "init_state": 19,
+      "level": 1.0,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    {
+      "init_state": 19,
+      "level": 1.6,
+      "n": 3,
+      "successes": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    }
+  ],
+  "interval_note": "95% Wilson score intervals. A level's interval pools its initial states and seeds as if independent; episodes from the same initial state are correlated, so it is too narrow when initial states differ a lot. Each cell's interval covers its seeds only.",
+  "n_episodes": 180,
+  "timing": {
+    "episode_wall_s_median": 43.4,
+    "total_wall_min": 239.4,
+    "policy_call_ms_median_of_episode_medians": 511.7,
+    "env_step_ms_median_of_episode_medians": 537.0,
+    "note": "step time = one full loop iteration: policy call + sim step + recording"
+  },
+  "config": {
+    "run_id": "lighting3-3x20x3",
+    "suite": "libero_spatial",
+    "task_id": 0,
+    "factor": "lighting",
+    "levels": [
+      0.15,
+      1.0,
+      1.6
+    ],
+    "init_states": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ],
+    "repeats": 3,
+    "seed_base": 1000,
+    "repeat_seed_stride": 1000,
+    "policy_path": "/Users/matias/vla-atlas-data/models/smolvla_libero",
+    "device": "mps",
+    "n_action_steps": null,
+    "observation_size": 360,
+    "max_steps": null
+  },
+  "policy": {
+    "type": "smolvla",
+    "n_action_steps": 1,
+    "chunk_size": 50,
+    "num_steps": 10
+  },
+  "machine": {
+    "model": "Mac16,12",
+    "chip": "Apple M4",
+    "memory_gb": "16",
+    "os": "macOS 27.2.1",
+    "python": "3.12.16"
+  },
+  "versions": {
+    "lerobot": "0.7.0",
+    "torch": "2.15.0",
+    "transformers": "5.22.2",
+    "mujoco": "3.8.1",
+    "robosuite": "1.4.0",
+    "hf-libero": "0.1.5",
+    "numpy": "2.2.6"
+  },
+  "git": {
+    "commit": "57fd18593654e89c4873c6747c53180dffc44f78",
+    "dirty": false,
+    "dirty_code": false,
+    "changed": []
+  },
+  "started": "2026-12-04T22:00:18-0500"
+}

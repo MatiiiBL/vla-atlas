@@ -134,7 +134,7 @@ Factors, one at a time, the others stock:
 
 | factor | how | physics changes? | needs |
 | --- | --- | --- | --- |
-| lighting | scale every light after reset | no | **done**: 160 episodes (4 starts × 8 seeds), success falls monotonically from 72% (0.15×) to 28% (1.6×); needs 20 starts |
+| lighting | scale every light after reset | no | **done**: on 4 starts × 8 seeds success fell from 72% (0.15×) to 28% (1.6×); on 20 starts × 3 seeds dim = stock (+2 pts), bright −13 pts (p 0.09) |
 | object colour | recolour the target bowl, or the distractors, through `geom_rgba` / material | no | **done (target bowl)**: 540 episodes (20 starts × 3 seeds, with and without the colour named); no clear effect; a green drop (−22 pts) shrank to −3 on 180 fresh-seed episodes |
 | table / background texture | swap material textures | no | runtime only |
 | instruction wording | paraphrases from a fixed, hand-written list; the scene is stock | no | runtime only |
@@ -216,7 +216,7 @@ The original plan, kept for reference:
 | --- | --- | --- |
 | M0 | environment, calibration, vertical slice (lighting: 5 levels × 4 initial states, a repeatability check, the viewer) | **done 2026-12-02** (README has the numbers) |
 | M1 | calibration at scale: 50 episodes on the stock task, several seeds per initial state; pick tasks with a stock rate between about 40% and 90%; decimate the exported scene for the web (**done 2026-12-02**) | baseline with an interval |
-| M2 | runtime factors: colour, texture, wording, camera; 20 initial states per level | colour **done 2026-12-03** (+ a wording arm); lighting at 20 starts, texture, wording, camera next |
+| M2 | runtime factors: colour, texture, wording, camera; 20 initial states per level | colour **done 2026-12-03** (+ a wording arm), lighting at 20 starts **done 2026-12-05**; texture, wording, camera next |
 | M3 | generated scenes: distractors, layout, size, with sampled and saved initial states | 3 more sweeps |
 | M4 | viewer: atlas overview across factors, episode filters, embed test in a Next.js page (local only) | Matías's review |
 | M5 | scanned room (C) | one scene, one sweep (route tested with a public scan 2026-12-02; Matías's scan pending) |
