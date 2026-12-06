@@ -172,6 +172,8 @@ async function openEpisode(run, id) {
     fetch(`${base}/poses.bin`).then((r) => r.arrayBuffer()).then((b) => new Float32Array(b)),
   ]);
   state.meta = meta;
+  const ci = meta.factor === "camera" ? meta.factor_info : null;
+  replay.setCameraPose(ci?.pos ?? null, ci?.quat ?? null); // before setEpisode, which renders step 0
   replay.setEpisode(poses, meta.nbody);
   replay.setLightScale(meta.factor === "lighting" ? meta.level : 1.0);
   if (state.colourMats) replay.setMaterialColour(state.colourMats, null); // undo the previous episode's colour

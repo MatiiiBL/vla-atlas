@@ -240,6 +240,12 @@ export class Replay {
     }
   }
 
+  // The camera factor moves the policy camera (MuJoCo pos and wxyz quat, in its body's frame, which is the
+  // world for agentview). null restores the stock pose from the scene file.
+  setCameraPose(pos, quat) {
+    this.camOverride = pos && quat ? { pos, quat } : null;
+  }
+
   setLightScale(scale) {
     if (this.sceneData) this.setupLights(this.sceneData, scale);
   }
@@ -284,9 +290,11 @@ export class Replay {
     if (cam && this.policyCam) {
       const o = base + cam.body * 7;
       const bq = new THREE.Quaternion(P[o + 4], P[o + 5], P[o + 6], P[o + 3]);
-      const pos = new THREE.Vector3(...cam.pos).applyQuaternion(bq).add(new THREE.Vector3(P[o], P[o + 1], P[o + 2]));
+      const cp = this.camOverride?.pos ?? cam.pos;
+      const cq = this.camOverride?.quat ?? cam.quat;
+      const pos = new THREE.Vector3(...cp).applyQuaternion(bq).add(new THREE.Vector3(P[o], P[o + 1], P[o + 2]));
       this.policyCam.position.copy(pos);
-      this.policyCam.quaternion.copy(bq.multiply(mjQuat(cam.quat)));
+      this.policyCam.quaternion.copy(bq.multiply(mjQuat(cq)));
     }
   }
 
