@@ -89,7 +89,22 @@ COLOUR = Factor(
 # The LIBERO object whose material is recoloured: the target of LIBERO-Spatial task 0 (its BDDL goal).
 COLOUR_TARGET = "akita_black_bowl_1"
 
-FACTORS = {f.name: f for f in (LIGHTING, BACKGROUND, COLOUR)}
+CAMERA = Factor(
+    name="camera",
+    description=(
+        "The policy's third-person camera (agentview) orbited around the vertical axis through the point it "
+        "looks at on the table, by this many degrees, keeping its height, distance and tilt. The wrist camera, "
+        "the scene and the physics are stock. 0 is the stock view."
+    ),
+    levels=(0.0, 5.0, 10.0, 20.0, 30.0),
+    stock=0.0,
+    unit="°",
+    axis_label="camera: orbit of the policy's third-person camera (degrees)",
+)
+CAMERA_NAME = "agentview"
+TABLE_Z = 0.9  # the table top in LIBERO-Spatial (objects rest at z ~ 0.9)
+
+FACTORS = {f.name: f for f in (LIGHTING, BACKGROUND, COLOUR, CAMERA)}
 
 
 def _model(robosuite_env: Any):
@@ -151,9 +166,45 @@ def apply_colour(robosuite_env: Any, level: float, target: str = COLOUR_TARGET) 
     return info
 
 
+def apply_camera(robosuite_env: Any, degrees: float) -> dict[str, Any]:
+    """Orbit the agentview camera about the vertical through its look-at point on the table. After each reset."""
+    import mujoco
+
+    m = _model(robosuite_env)
+    c = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_CAMERA, CAMERA_NAME)
+    if c < 0 or m.cam_bodyid[c] != 0:
+        raise RuntimeError(f"{CAMERA_NAME!r} must exist and be fixed to the world")
+    pos, quat = m.cam_pos[c].copy(), m.cam_quat[c].copy()
+    mat = np.zeros(9)
+    mujoco.mju_quat2Mat(mat, quat)
+    forward = -mat.reshape(3, 3)[:, 2]  # a MuJoCo camera looks along its -z axis
+    t = (TABLE_Z - pos[2]) / forward[2]
+    target = pos + t * forward
+    a = np.deg2rad(degrees)
+    rot = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
+    qz = np.array([np.cos(a / 2), 0, 0, np.sin(a / 2)])
+    new_quat = np.zeros(4)
+    mujoco.mju_mulQuat(new_quat, qz, quat)
+    m.cam_pos[c] = target + rot @ (pos - target)
+    m.cam_quat[c] = new_quat
+    # Rendering reads the camera's world pose from data, which MuJoCo recomputes from the model at every
+    # step; set it now for the first frame (body 0 is the world frame). No physics state changes.
+    d = robosuite_env.sim.data
+    d = getattr(d, "_data", d)
+    d.cam_xpos[c] = m.cam_pos[c]
+    xmat = np.zeros(9)
+    mujoco.mju_quat2Mat(xmat, new_quat)
+    d.cam_xmat[c] = xmat
+    return {"camera": CAMERA_NAME, "degrees": degrees, "target": target.round(4).tolist(),
+            "pos_stock": pos.round(4).tolist(), "quat_stock": quat.round(4).tolist(),
+            "pos": m.cam_pos[c].round(4).tolist(), "quat": m.cam_quat[c].round(4).tolist()}
+
+
 def apply(robosuite_env: Any, factor: str, level: float) -> dict[str, Any]:
     if factor == "lighting":
         return apply_lighting(robosuite_env, level)
+    if factor == "camera":
+        return apply_camera(robosuite_env, level)
     if factor == "colour":
         return apply_colour(robosuite_env, level)
     if factor == "background":  # built into the model at load time (atlas.room.install_room)
