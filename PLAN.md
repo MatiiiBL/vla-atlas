@@ -286,6 +286,10 @@ layouts 30–39, so a night cut short still leaves complete pairs.
   distance, tilt), or on a real robot. The training angles (±35°) cover the test angles, so this measures
   robustness inside the trained range on new layouts, not extrapolation.
 
+**Schedule (armed 2026-12-06 12:02 with `scripts/finetune/overnight.sh start`, approved by Matías):** training
+2026-12-07 22:00 → 2026-12-08 07:30 (4000 steps, lr 3e-5); evaluation 2026-12-08 22:00 → 2026-12-09 07:30. Both
+resume with `resume` if cut short; both wait while any other sweep or training process runs.
+
 **Measured so far (daytime smoke tests, M4 Air 16 GB, niced, other work running, 2026-12-06):**
 rendering 13 ms per frame (both cameras at 256×256 plus JPEG), so about 54 min for all 249k frames and about
 6 GB on disk; training 3.2 s per step at batch 8 in the first smoke run, and 6.9 s per step in a later one right after
