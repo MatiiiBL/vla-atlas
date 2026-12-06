@@ -15,8 +15,8 @@ Output, per task, under OUT/task<id>/ (one pair of files per demo, written atomi
 resumes at the next missing demo):
   demo<j>.bin   JPEG bytes of every frame (quality 95), wrist and agentview slots back to back
   demo<j>.npz   index (S, T, 2) offset/length into the .bin per stream (0 = wrist, 1 + k = agentview slot k),
-                state (T, 8), action (T, 7), angles (K + 1,), replay_success (the last state passes LIBERO's
-                success check), task, language
+                state (T, 8), action (T, 7), angles (K + 1,), success_reached (some replayed state passes
+                LIBERO's success check), replay_success (the last one does), task, language
   task.json     task id, name, instruction, number of demos, settings
 
   python -m atlas.finetune.render DEMOS_DIR OUT_DIR [--tasks 0 1 ...] [--slots 3] [--max-deg 35] [--max-demos N]
@@ -90,6 +90,7 @@ def render_demo(env, states: np.ndarray, angles: np.ndarray) -> tuple[bytes, dic
     blob = bytearray()
     index = np.zeros((1 + len(angles), T, 2), np.int64)
     state8 = np.zeros((T, 8), np.float32)
+    reached = False
 
     def put(stream: int, t: int, img: np.ndarray) -> None:
         b = jpeg(img)
@@ -104,9 +105,10 @@ def render_demo(env, states: np.ndarray, angles: np.ndarray) -> tuple[bytes, dic
             if k == 0:
                 put(0, t, obs["observation.images.image2"])
                 state8[t] = obs["observation.state"]
-    success = bool(env._env.check_success())  # after the last state of the last slot (same state every slot)
+                reached = reached or bool(env._env.check_success())
+    success = bool(env._env.check_success())  # the last state (the check can flicker as contacts settle)
     set_camera(env, 0.0)
-    return bytes(blob), {"index": index, "state": state8, "replay_success": success}
+    return bytes(blob), {"index": index, "state": state8, "replay_success": success, "success_reached": reached}
 
 
 def render_task(demos_npz: Path, out: Path, task: int, slots: int, max_deg: float, seed: int,
@@ -137,12 +139,12 @@ def render_task(demos_npz: Path, out: Path, task: int, slots: int, max_deg: floa
         (out / f"demo{j:03d}.bin").write_bytes(blob)
         tmp = out / f"demo{j:03d}.tmp.npz"
         np.savez(tmp, index=r["index"], state=r["state"], action=d["actions"][lo:hi], angles=angles,
-                 replay_success=r["replay_success"], task=task, language=env.task_description)
+                 replay_success=r["replay_success"], success_reached=r["success_reached"], task=task, language=env.task_description)
         tmp.rename(idx_path)  # the .npz marks the demo complete
         dt = time.perf_counter() - t0
         timings.append(dt / (hi - lo) / (1 + slots))
         print(f"task {task} demo {j}: {hi - lo} steps x {1 + slots} slots, {dt:.1f} s "
-              f"({1000 * timings[-1]:.1f} ms/frame), replay success {r['replay_success']}", flush=True)
+              f"({1000 * timings[-1]:.1f} ms/frame), success reached {r['success_reached']} (last state {r['replay_success']})", flush=True)
     env.close()
     return {"rendered": len(timings), "ms_per_frame_median": 1000 * float(np.median(timings)) if timings else None}
 

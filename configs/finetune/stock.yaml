@@ -3,7 +3,7 @@
 name: stock
 mode: stock
 batch_size: 8
-steps: 6000
+steps: 4000
 lr: 3.0e-5
 min_lr: 3.0e-6
 warmup: 200

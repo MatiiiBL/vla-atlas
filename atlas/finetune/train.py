@@ -129,11 +129,14 @@ class ResumableOrder:
 
 
 def mps_memory() -> dict:
+    import resource
+
     import torch
 
+    rss = {"peak_rss_gb": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2**30, 2)}  # bytes on macOS
     if not torch.backends.mps.is_available():
-        return {}
-    return {"mps_alloc_gb": round(torch.mps.current_allocated_memory() / 2**30, 2),
+        return rss
+    return rss | {"mps_alloc_gb": round(torch.mps.current_allocated_memory() / 2**30, 2),
             "mps_driver_gb": round(torch.mps.driver_allocated_memory() / 2**30, 2)}
 
 
