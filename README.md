@@ -66,6 +66,9 @@ also gives the evidence for each choice below.
 
 ## Results
 
+A one-page summary with charts is in [`docs/findings.html`](docs/findings.html) (rebuilt by
+`scripts/findings_page.py` from each run's `analysis.json`).
+
 All numbers below come from an Apple M4 MacBook Air (Mac16,12, 16 GB, macOS
 27.2.1) on 2026-12-02. Each sweep episode was run once; four were run a second
 time to check repeatability. The policy is
