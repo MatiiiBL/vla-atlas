@@ -210,6 +210,24 @@ The original plan, kept for reference:
   as the other scenes.
 - **Size:** a phone scan is 20–100 MB; decimate to a few MB for the browser.
 
+## Camera confirmation run, analysis fixed in advance (written 2026-12-06, before it ran)
+
+Run `camera2-7x20x2-fresh`: camera orbit −30, −20, −10, 0, +10, +20, +30° (positive is counter-clockwise seen
+from above, the direction of `camera1`), LIBERO initial states 0–19, 2 seeds each from seed base 10000
+(seeds 10000–10019 and 11000–11019, used by no earlier run), 280 episodes. Starts 2026-12-06 22:00, stops by
+2026-12-07 07:30; at ~100 s an episode it needs ~8 h. Episodes run seed by seed, so a run cut short still has
+complete, paired first-seed data at every angle.
+
+- **Primary test:** trend of success over |angle| (scores 0, 1, 2, 3 for 0, 10, 20, 30°, both directions
+  together), sign-flip permutation over the 20 initial states, two-sided, α = 0.05. The camera effect counts
+  as confirmed only if this is significant and falling.
+- **Secondary**, Holm-corrected within each table: every angle against 0°; each direction's own trend; each
+  angle against its mirror (−θ vs +θ), which asks whether the effect depends on direction.
+- Known confound: at −30° the cabinet on the right sits closer to the middle of the image and covers more of
+  the table, though not the bowls or the plate. A direction difference could come from what is in view rather
+  than the angle.
+- Wilson intervals per level and cluster-bootstrap intervals on differences, as in the earlier runs.
+
 ## Milestones
 
 | | what | done when |

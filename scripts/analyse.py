@@ -73,24 +73,27 @@ def compare(a: dict, b: dict, rng) -> dict:
             "lost": lost, "gained": gained, "p_mcnemar_exact": float(p), "p_perm_states": p_perm}
 
 
-def trend(by: dict, levels: list, rng) -> dict:
-    """Ordered factors: does success fall (or rise) with the level's rank? Each initial state gets
-    T_i = sum over its seeds and levels of (centred rank x success). With no trend, reversing the level order
-    is as likely as not, which flips T_i's sign, so p comes from sign-flips over initial states (exact up to
-    20), the same clustering-aware test as the pairwise comparisons."""
+def trend(by: dict, levels: list, rng, scores=None, note="score = level rank") -> dict:
+    """Ordered factors: does success fall (or rise) with a score of the level (default: its rank)? Each initial
+    state gets T_i = sum over its seeds and levels of (centred score x success). With no trend, reversing the
+    ordering is as likely as not, which flips T_i's sign, so p comes from sign-flips over initial states (exact up
+    to 20), the same clustering-aware test as the pairwise comparisons. Scores are integers; they are centred
+    exactly by working in units of 1/len(levels)."""
     keys = sorted(set.intersection(*(set(by[lv]) for lv in levels)))
-    ranks = np.arange(len(levels)) - (len(levels) - 1) / 2
+    s = np.array(scores if scores is not None else range(len(levels)), np.int64)
+    c = len(levels) * s - s.sum()  # n x (centred score), an integer
     inits = sorted({k[0] for k in keys})
-    t = np.array([sum(ranks[j] * by[lv][k] for k in keys if k[0] == i for j, lv in enumerate(levels)) for i in inits])
-    t2 = np.round(2 * t).astype(np.int64)  # ranks are half-integers for an even number of levels
+    t2 = np.array([sum(int(c[j]) * by[lv][k] for k in keys if k[0] == i for j, lv in enumerate(levels)) for i in inits],
+                  np.int64)
     if len(inits) <= 20:
         signs = 1 - 2 * ((np.arange(2 ** len(inits))[:, None] >> np.arange(len(inits))) & 1)
     else:
         signs = rng.choice([-1, 1], size=(200000, len(inits)))
     p = float(np.mean(np.abs(signs @ t2) >= abs(int(t2.sum()))))
-    return {"initial_states": len(inits), "blocks": len(keys), "statistic": float(t.sum()),
-            "states_falling": int((t < 0).sum()), "states_rising": int((t > 0).sum()), "p_perm_states": p,
-            "note": "score = level rank; this test was added after the camera run's results were seen"}
+    return {"levels": [float(lv) for lv in levels], "scores": s.tolist(), "initial_states": len(inits),
+            "blocks": len(keys), "statistic": float(t2.sum()) / len(levels),
+            "states_falling": int((t2 < 0).sum()), "states_rising": int((t2 > 0).sum()), "p_perm_states": p,
+            "note": note}
 
 
 def analyse(run_id: str, results: Path) -> dict:
@@ -111,8 +114,22 @@ def analyse(run_id: str, results: Path) -> dict:
     out["stock_rate_by_init"] = {i: float(np.mean([v for k, v in st.items() if k[0] == i])) for i in inits}
     tables = {"vs_stock": [(factor.stock, lv) for lv in levels if lv != factor.stock]}
     if factor.name in ("lighting", "camera") and len(levels) > 2:
-        tables["lowest_vs_highest"] = [(levels[0], levels[-1])]
-        out["trend"] = trend(by, levels, rng)
+        if min(levels) >= 0:
+            tables["lowest_vs_highest"] = [(levels[0], levels[-1])]
+        if factor.name == "camera" and min(levels) < 0:
+            # Confirmation run (both directions), analysis fixed before it ran (PLAN.md): the primary test is the
+            # trend of success over |angle|, both directions together; each direction's own trend is secondary.
+            mags = sorted({abs(lv) for lv in levels})
+            out["trend"] = trend(by, levels, rng, [mags.index(abs(lv)) for lv in levels],
+                                 "primary, fixed in advance: score = rank of |angle|, both directions")
+            out["trend_by_direction"] = {
+                name: trend(by, lvs, rng, note=f"secondary: {name} only, score = rank")
+                for name, lvs in (("positive", [lv for lv in levels if lv >= 0]),
+                                  ("negative", sorted([lv for lv in levels if lv <= 0], key=abs)))}
+            tables["mirror"] = [(-lv, lv) for lv in levels if lv > 0 and -lv in by]
+        else:
+            out["trend"] = trend(by, levels, rng, note="score = level rank; this test was added after the camera "
+                                 "run's results were seen")
     if factor.name == "colour":
         tables["said_vs_unsaid"] = [(c, c + WORDED) for c in sorted(COLOURS) if c in by and c + WORDED in by]
     for name, pairs in tables.items():
@@ -144,7 +161,7 @@ def show(out: dict) -> None:
     print("| level | succeeded | rate | 95% Wilson |\n| --- | --: | --: | --: |")
     for L in out["levels"]:
         print(f"| {L['label']} | {L['successes']}/{L['n']} | {pct(L['rate'])} | {pct(L['ci95'][0])}–{pct(L['ci95'][1])} |")
-    for name in ("vs_stock", "lowest_vs_highest", "said_vs_unsaid"):
+    for name in ("vs_stock", "lowest_vs_highest", "said_vs_unsaid", "mirror"):
         if name not in out:
             continue
         print(f"\n{name}:\n\n| comparison | pairs | difference (95% cluster CI) | lost / gained | McNemar p | state-permutation p | Holm p |"
@@ -163,6 +180,8 @@ def show(out: dict) -> None:
         tr = out["trend"]
         print(f"trend over levels ({tr['initial_states']} initial states: {tr['states_falling']} falling, "
               f"{tr['states_rising']} rising): state-permutation p {tr['p_perm_states']:.3g}")
+        for k, tr in out.get("trend_by_direction", {}).items():
+            print(f"  {k}: {tr['states_falling']} falling, {tr['states_rising']} rising, p {tr['p_perm_states']:.3g}")
     print("stock rate by initial state:", {k: round(v, 2) for k, v in out["stock_rate_by_init"].items()})
 
 

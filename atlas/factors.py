@@ -93,10 +93,10 @@ CAMERA = Factor(
     name="camera",
     description=(
         "The policy's third-person camera (agentview) orbited around the vertical axis through the point it "
-        "looks at on the table, by this many degrees, keeping its height, distance and tilt. The wrist camera, "
+        "looks at on the table, by this many degrees (positive: counter-clockwise seen from above), keeping its height, distance and tilt. The wrist camera, "
         "the scene and the physics are stock. 0 is the stock view."
     ),
-    levels=(0.0, 5.0, 10.0, 20.0, 30.0),
+    levels=(-30.0, -20.0, -10.0, 0.0, 5.0, 10.0, 20.0, 30.0),
     stock=0.0,
     unit="°",
     axis_label="camera: orbit of the policy's third-person camera (degrees)",
