@@ -65,6 +65,15 @@
     "2": 0.125,
     "3": 0.75
   },
+  "trend": {
+    "initial_states": 4,
+    "blocks": 32,
+    "statistic": -32.0,
+    "states_falling": 4,
+    "states_rising": 0,
+    "p_perm_states": 0.125,
+    "note": "score = level rank; this test was added after the camera run's results were seen"
+  },
   "vs_stock": [
     {
       "a": "1x",

@@ -8,7 +8,8 @@ scene at a time (lighting, colour, clutter, wording...), and measures how often
 it still succeeds. Every episode is recorded so the atlas can be explored down
 to single episodes in a browser.
 
-**Status: two factors measured.** One scene, one task: lighting (160
+**Status: three factors measured.** One scene, one task: camera pose (200
+episodes, 20 initial states × 2 seeds), lighting (160
 episodes on 4 initial states × 8 seeds, replicated with 180 on 20 × 3) and the target bowl's colour with and
 without the colour named in the instruction (540 episodes, 20 initial states
 × 3 seeds), plus the first slices, a 10-episode calibration and a
@@ -23,7 +24,7 @@ also gives the evidence for each choice below.
   pinned in `pyproject.toml`).
 - **Policy:** SmolVLA fine-tuned on LIBERO (`HuggingFaceVLA/smolvla_libero`,
   about 450M parameters) in PyTorch on Apple's MPS.
-- **Three factors:** lighting, where every light in the scene is scaled by one
+- **Four factors:** camera pose (the policy camera orbited around the table), lighting, where every light in the scene is scaled by one
   number after reset and the physics is untouched; object colour, where the
   target bowl is recoloured after reset; and background, where LIBERO's floor
   and walls are replaced by a phone-scanned room (`atlas/factors.py`,
@@ -53,13 +54,14 @@ also gives the evidence for each choice below.
 
 ## What does not exist yet
 
-- Other factors (object size, distractors, clutter, wording, camera),
+- Other factors (texture, instruction wording beyond naming the colour, object size, distractors, clutter),
   generated scene layouts, a second scene family: see PLAN.md. The scanned
   room exists only as a route test with a public scan (below); Matías's own
   scan, RoomPlan's boxes and scanned objects are next (docs/scanning.md).
-- A factor that clearly changes this model's success on this task. Neither
-  lighting (on 20 layouts) nor the target bowl's colour shows an effect that
-  survives correction; bright light (−13 points) is the closest.
+- A confirmed effect. Camera pose is the only factor so far with a clear trend
+  (p = 0.007 over 20 layouts). That test was chosen after seeing the data, so
+  it still needs a run on fresh seeds. Lighting and colour show nothing that
+  survives correction.
 - Anything about real robots. These are simulated episodes.
 
 ## Results
@@ -441,6 +443,64 @@ layouts it was −44 points).
 - So the lesson of the 4-layout run is about the design, not about light.
   Four layouts × 8 seeds gave a clean-looking monotone gradient that 20
   layouts erased. Seeds cannot stand in for layouts.
+
+### Camera pose: the first factor with a clear effect
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="results/camera1-5x20x2/rate-dark.png">
+  <img alt="Success rate by camera orbit, 40 episodes per level: 0 degrees (stock) 28/40, 5 degrees 27/40, 10 degrees 23/40, 20 degrees 16/40, 30 degrees 15/40; the rate falls as the camera moves further from its training position." src="results/camera1-5x20x2/rate.png" width="640">
+</picture>
+
+![The first frame the policy saw at each camera orbit, initial state 0](results/camera1-5x20x2/levels.jpg)
+
+The factor (`camera` in `atlas/factors.py`) moves the policy's third-person
+camera (`agentview`) around the table. It orbits about the vertical line
+through the point the camera looks at on the table, keeping its height,
+distance and tilt. The wrist camera, the scene and the physics stay stock. I
+chose it for the free night of 2026-12-05 for two reasons. Lighting and
+colour had shown nothing that survives correction, and LIBERO-Plus reports
+viewpoint as one of the most damaging changes for these models. It changes
+only the image, so the 20 layouts stay exactly paired.
+
+`results/camera1-5x20x2/` (commit `697b16e`, 200 episodes, 2026-12-05 23:42
+to 2026-12-06 05:04, 320 min, 07:30 stop not needed). It covers 0°, 5°, 10°,
+20° and 30° × initial states 0–19 × 2 seeds (the colour run's seeds 1000 +
+state + 1000 × repeat).
+
+| camera orbit | succeeded | rate (95% Wilson) | vs stock, paired (95% CI) | permutation p (Holm, 4 tests) |
+| --- | --: | --: | --: | --: |
+| 0° (stock) | 28/40 | 70% (55–82%) | | |
+| 5° | 27/40 | 68% (52–80%) | −2 pts (−15 to +12) | 1 (1) |
+| 10° | 23/40 | 57% (42–71%) | −12 pts (−30 to +5) | 0.27 (0.55) |
+| 20° | 16/40 | 40% (26–55%) | −30 pts (−52 to −5) | 0.041 (0.12) |
+| 30° | 15/40 | 38% (24–53%) | **−32 pts (−52 to −10)** | 0.017 (0.068) |
+
+**Trend over the five angles:** 14 of the 20 layouts lose successes as the
+camera moves, 3 gain and 3 are flat. The permutation test over layouts
+gives **p = 0.007**.
+
+- **Moving the camera hurts, and more the further it moves.** 5° is
+  harmless and 10° costs about 12 points. At 20–30° success falls from 70%
+  to under 40%. At 30°, 16 pairs that succeeded at stock failed and 3 went
+  the other way.
+- **How strong the evidence is.** This is the first factor in the atlas with
+  an effect that is unlikely to be chance once layouts are treated as the
+  unit (trend p = 0.007). Two caveats. The trend test was added to
+  `scripts/analyse.py` after these results were seen, although it is the
+  natural test for an ordered factor. And no single angle passes Holm
+  correction on its own (30°: 0.068). A run on fresh seeds would settle
+  it. The same trend test gives p = 0.24 for lighting on 20 layouts, and on
+  the 4-layout lighting run it cannot go below 0.125.
+- **The failures look like every other failure here.** All 91 ran the full
+  280 steps. Successes got slower as the angle grew (median 72 steps at 0°,
+  86–90 at 20–30°).
+- **Reproducibility:** all 40 stock (0°) episodes repeat the colour run's
+  stock episodes exactly.
+- The orbit runs in one direction only (the camera moves left of the robot
+  in the scene). The other direction and changes of height or distance are
+  untested.
+- The viewer's 3D "policy camera" view still uses the stock camera pose for
+  this run. The recorded policy video shows the moved view.
 
 ### Running the long sweeps
 

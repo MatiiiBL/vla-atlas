@@ -73,6 +73,26 @@ def compare(a: dict, b: dict, rng) -> dict:
             "lost": lost, "gained": gained, "p_mcnemar_exact": float(p), "p_perm_states": p_perm}
 
 
+def trend(by: dict, levels: list, rng) -> dict:
+    """Ordered factors: does success fall (or rise) with the level's rank? Each initial state gets
+    T_i = sum over its seeds and levels of (centred rank x success). With no trend, reversing the level order
+    is as likely as not, which flips T_i's sign, so p comes from sign-flips over initial states (exact up to
+    20), the same clustering-aware test as the pairwise comparisons."""
+    keys = sorted(set.intersection(*(set(by[lv]) for lv in levels)))
+    ranks = np.arange(len(levels)) - (len(levels) - 1) / 2
+    inits = sorted({k[0] for k in keys})
+    t = np.array([sum(ranks[j] * by[lv][k] for k in keys if k[0] == i for j, lv in enumerate(levels)) for i in inits])
+    t2 = np.round(2 * t).astype(np.int64)  # ranks are half-integers for an even number of levels
+    if len(inits) <= 20:
+        signs = 1 - 2 * ((np.arange(2 ** len(inits))[:, None] >> np.arange(len(inits))) & 1)
+    else:
+        signs = rng.choice([-1, 1], size=(200000, len(inits)))
+    p = float(np.mean(np.abs(signs @ t2) >= abs(int(t2.sum()))))
+    return {"initial_states": len(inits), "blocks": len(keys), "statistic": float(t.sum()),
+            "states_falling": int((t < 0).sum()), "states_rising": int((t > 0).sum()), "p_perm_states": p,
+            "note": "score = level rank; this test was added after the camera run's results were seen"}
+
+
 def analyse(run_id: str, results: Path) -> dict:
     rng = np.random.default_rng(0)
     eps = [json.loads(l) for l in (results / run_id / "episodes.jsonl").read_text().splitlines() if l.strip()]
@@ -90,8 +110,9 @@ def analyse(run_id: str, results: Path) -> dict:
     inits = sorted({k[0] for k in st})
     out["stock_rate_by_init"] = {i: float(np.mean([v for k, v in st.items() if k[0] == i])) for i in inits}
     tables = {"vs_stock": [(factor.stock, lv) for lv in levels if lv != factor.stock]}
-    if factor.name == "lighting" and len(levels) > 2:
+    if factor.name in ("lighting", "camera") and len(levels) > 2:
         tables["lowest_vs_highest"] = [(levels[0], levels[-1])]
+        out["trend"] = trend(by, levels, rng)
     if factor.name == "colour":
         tables["said_vs_unsaid"] = [(c, c + WORDED) for c in sorted(COLOURS) if c in by and c + WORDED in by]
     for name, pairs in tables.items():
@@ -138,6 +159,10 @@ def show(out: dict) -> None:
         lo, hi = r["diff_ci95_cluster_bootstrap"]
         print(f"pooled {k}: {pct(r['rate_a'])} → {pct(r['rate_b'])}, {100 * r['diff']:+.1f} pts ({100 * lo:+.1f} to {100 * hi:+.1f}), "
               f"lost {r['lost']} gained {r['gained']}, state-permutation p {r['p_perm_states']:.3g}")
+    if "trend" in out:
+        tr = out["trend"]
+        print(f"trend over levels ({tr['initial_states']} initial states: {tr['states_falling']} falling, "
+              f"{tr['states_rising']} rising): state-permutation p {tr['p_perm_states']:.3g}")
     print("stock rate by initial state:", {k: round(v, 2) for k, v in out["stock_rate_by_init"].items()})
 
 
