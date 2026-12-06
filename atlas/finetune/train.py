@@ -110,19 +110,22 @@ def trainable(policy) -> dict:
 
 
 class ResumableOrder:
-    """Sample order: a fresh seeded permutation each epoch; starts at any global sample count."""
+    """Sample order: a fresh seeded permutation each epoch, cut into batches (an epoch's last partial batch
+    is dropped). Resumes at any batch count, so an interrupted run sees exactly the batches it would have."""
 
     def __init__(self, n: int, seed: int):
         self.n, self.seed = n, seed
 
-    def batches(self, start_sample: int, batch: int):
-        epoch, pos = divmod(start_sample, self.n)
+    def batches(self, start_batch: int, batch: int):
+        per_epoch = self.n // batch
+        if per_epoch == 0:
+            raise ValueError(f"batch {batch} is larger than the dataset ({self.n})")
+        epoch, b = divmod(start_batch, per_epoch)
         while True:
             perm = np.random.default_rng([self.seed, epoch]).permutation(self.n)
-            while pos + batch <= self.n:
-                yield perm[pos:pos + batch].tolist()
-                pos += batch
-            epoch, pos = epoch + 1, 0  # the tail of an epoch (< batch) is dropped
+            for k in range(b, per_epoch):
+                yield perm[k * batch:(k + 1) * batch].tolist()
+            epoch, b = epoch + 1, 0
 
 
 def mps_memory() -> dict:
@@ -285,7 +288,7 @@ def main() -> None:
     signal.signal(signal.SIGINT, on_term)
 
     order = ResumableOrder(len(ds), cfg.seed)
-    loader = DataLoader(ds, batch_sampler=order.batches(samples, cfg.batch_size), num_workers=cfg.num_workers,
+    loader = DataLoader(ds, batch_sampler=order.batches(samples // cfg.batch_size, cfg.batch_size), num_workers=cfg.num_workers,
                         persistent_workers=cfg.num_workers > 0, prefetch_factor=4 if cfg.num_workers else None)
     it = iter(loader)
     log = (out / "train.jsonl").open("a")
