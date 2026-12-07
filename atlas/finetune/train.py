@@ -308,7 +308,7 @@ def main() -> None:
         vlog.flush()
         print("val @0", {k: round(x["loss"], 4) for k, x in v.items()}, flush=True)
 
-    session_steps, t_last, data_s, last_saved = 0, time.perf_counter(), 0.0, step
+    session_steps, t_last, data_s, last_saved, last_logged = 0, time.perf_counter(), 0.0, step, step
     exit_code = 0
     while step < cfg.steps:
         if stop["signal"] is not None:
@@ -344,7 +344,7 @@ def main() -> None:
             if cfg.device == "mps":
                 torch.mps.synchronize()
             now = time.perf_counter()
-            n = cfg.log_every if step % cfg.log_every == 0 and session_steps > 3 else 1
+            n = step - last_logged
             rec = {"step": step, "loss": round(loss_sum, 5), "grad_norm": round(float(gnorm), 4),
                    "lr": lr_at(cfg, step - 1), "s_per_step": round((now - t_last) / n, 3),
                    "data_s_per_step": round(data_s / n, 4), "mean_abs_angle": round(float(np.mean(angles)), 2),
@@ -352,7 +352,7 @@ def main() -> None:
             log.write(json.dumps(rec) + "\n")
             log.flush()
             print(rec, flush=True)
-            t_last, data_s = now, 0.0
+            t_last, data_s, last_logged = now, 0.0, step
         if step % cfg.val_every == 0:
             v = validate(policy, pre, views, cfg)
             vlog.write(json.dumps({"step": step, **v}) + "\n")

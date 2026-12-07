@@ -326,8 +326,6 @@ def test_finished_run_exported_late_is_labelled_complete(harness, tmp_path):
     assert json.loads((out / "policy" / "atlas_finetune.json").read_text())["complete"] is True
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: train.py:341 divides by log_every at the first interval log of a "
-                   "session, though only log_every - 3 steps (or fewer, after a resume) passed since the last log")
 def test_logged_seconds_per_step_is_per_step(harness, tmp_path, monkeypatch):
     clock = [0.0]
     monkeypatch.setattr(T.time, "perf_counter", lambda: clock[0])
