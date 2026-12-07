@@ -63,10 +63,19 @@ def _ancestors() -> set[int]:
 
 
 def other_policy_processes() -> list[str]:
-    """Other processes that may hold a policy (this process and the shell or `all` that started it excepted)."""
-    out = subprocess.run(["pgrep", "-fl", OTHER_POLICY], capture_output=True, text=True)
+    """Other Python processes that may hold a policy (this process and the `all` that started it excepted).
+    Shells whose command line merely mentions these names (an editor's or agent's shell) are not counted."""
+    out = subprocess.run(["pgrep", "-f", OTHER_POLICY], capture_output=True, text=True)
     mine = _ancestors()
-    return [line for line in out.stdout.splitlines() if line and int(line.split()[0]) not in mine]
+    found = []
+    for pid in (int(t) for t in out.stdout.split() if t.isdigit()):
+        if pid in mine:
+            continue
+        cmd = subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout
+        cmd = cmd.strip().splitlines()[0] if cmd.strip() else ""
+        if "python" in cmd.split(" ")[0].lower():
+            found.append(f"{pid} {cmd[:200]}")
+    return found
 
 
 def guard(stop_by: float | None, need_s: float) -> None:
