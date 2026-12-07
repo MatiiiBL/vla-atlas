@@ -2,19 +2,19 @@
 
 [![tests](https://github.com/MatiiiBL/vla-atlas/actions/workflows/tests.yml/badge.svg)](https://github.com/MatiiiBL/vla-atlas/actions/workflows/tests.yml)
 
-Where do vision-language-action models break? A scene generator, a failure
+Where do vision-language-action models break? Scene perturbations, a failure
 atlas and a browser viewer.
 
 The project runs a small open VLA in simulation, changes one thing about the
 scene at a time (lighting, colour, clutter, wording...), and measures how often
-it still succeeds. Every episode is recorded so the atlas can be explored down
-to single episodes in a browser.
+it still succeeds. Every episode is recorded locally and can be replayed down
+to single episodes in the browser viewer; the recordings and viewer data are not published.
 
 **Status: three factors measured.** One scene, one task: camera pose (200
-episodes, 20 initial states × 2 seeds), lighting (160
-episodes on 4 initial states × 8 seeds, replicated with 180 on 20 × 3) and the target bowl's colour with and
+episodes, 20 initial states × 2 seeds, then a 280-episode confirmation in both directions on fresh seeds), lighting (160
+episodes on 4 initial states × 8 seeds, re-run with 180 on 20 × 3, where the dim-is-better trend did not hold) and the target bowl's colour with and
 without the colour named in the instruction (540 episodes, 20 initial states
-× 3 seeds), plus the first slices, a 10-episode calibration and a
+× 3 seeds), plus the first slices, a 4-episode background test, a 10-episode calibration and a
 repeatability check. Everything else is planned in [PLAN.md](PLAN.md), which
 also gives the evidence for each choice below.
 
@@ -25,7 +25,7 @@ also gives the evidence for each choice below.
   as Linux-only; it installs and runs here when required directly (versions
   pinned in `pyproject.toml`).
 - **Policy:** SmolVLA fine-tuned on LIBERO (`HuggingFaceVLA/smolvla_libero`,
-  about 450M parameters) in PyTorch on Apple's MPS.
+  about 605M parameters in this checkpoint, which keeps all 32 of SmolVLM2's layers; the published SmolVLA is about 450M) in PyTorch on Apple's MPS.
 - **Four factors:** camera pose (the policy camera orbited around the table), lighting, where every light in the scene is scaled by one
   number after reset and the physics is untouched; object colour, where the
   target bowl is recoloured after reset; and background, where LIBERO's floor
@@ -60,20 +60,24 @@ also gives the evidence for each choice below.
   generated scene layouts, a second scene family: see PLAN.md. The scanned
   room exists only as a route test with a public scan (below); Matías's own
   scan, RoomPlan's boxes and scanned objects are next (docs/scanning.md).
-- A confirmed effect. Camera pose is the only factor so far with a clear trend
-  (p = 0.007 over 20 layouts). That test was chosen after seeing the data, so
-  it still needs a run on fresh seeds. Lighting and colour show nothing that
-  survives correction.
+- A confirmed effect. Camera pose gave a trend of p = 0.007 over 20 layouts,
+  but that test was chosen after seeing the data, and the pre-registered run on
+  fresh seeds (trend over |angle|, both directions together) was not significant
+  (p = 0.12), so the effect is not confirmed. In `camera1`'s direction alone the
+  drop recurred (p = 0.006, Holm 0.012, a secondary test); the other direction
+  did not fall (below). Lighting and colour show nothing that
+  survives correction on its own data (pooling green's two runs gives Holm p = 0.03,
+  but the pool includes the episodes that raised it).
 - Anything about real robots. These are simulated episodes.
 
 ## Results
 
-A one-page summary with charts is in [`docs/findings.html`](docs/findings.html) (rebuilt by
-`scripts/findings_page.py` from each run's `analysis.json`).
+A one-page summary with charts is in [`docs/findings.html`](docs/findings.html) (open it locally; GitHub shows its source; rebuilt by
+`scripts/findings_page.py` from each run's `analysis.json`; it predates the camera confirmation run).
 
 All numbers below come from an Apple M4 MacBook Air (Mac16,12, 16 GB, macOS
-27.2.1) on 2026-12-02. Each sweep episode was run once; four were run a second
-time to check repeatability. The policy is
+27.2.1) between 2026-12-02 and 2026-12-07. 192 of the 1,308 committed episodes deliberately repeat an earlier condition
+(same seed) as reproducibility checks, and every one repeated exactly. The policy is
 `HuggingFaceVLA/smolvla_libero` with its own settings (it replans at every
 step: `n_action_steps=1`, 10 flow-matching steps), on LIBERO-Spatial task 0:
 *"pick up the black bowl between the plate and the ramekin and place it on the
@@ -220,8 +224,8 @@ showed that a twin replays identically.
   the gripper flipping open and closed 64 and 87 times. The slice's failures
   flipped it 85–104 times and its successes 1–14 times. The bright red cushions behind the robot are the most obvious
   change in its image. With 4 episodes the two rates' intervals overlap, so
-  this is a direction, not a measurement. LIBERO-Plus reports that background
-  changes alone hurt these models.
+  this is a direction, not a measurement. LIBERO-Plus found the VLAs it tested (not
+  SmolVLA) mostly resilient to background texture changes, so this is worth a larger run.
 
 ### The second factor: the target bowl's colour
 
@@ -325,14 +329,14 @@ states 0–19 are used, with seeds 1000 + state + 1000 × repeat at every level.
 | green | 29/60 | 48% (36–61%) | **−22 pts (−35 to −8)** | 0.017 (0.13) |
 | blue | 39/60 | 65% (52–76%) | −5 pts (−17 to +7) | 0.59 (1) |
 | yellow | 40/60 | 67% (54–77%) | −3 pts (−13 to +7) | 0.77 (1) |
-| red, said | 38/60 | 63% (51–74%) | −7 pts (−20 to +5) | 0.47 (1) |
+| red, said | 38/60 | 63% (51–74%) | −7 pts (−20 to +5) | 0.46 (1) |
 | green, said | 33/60 | 55% (42–67%) | −15 pts (−27 to −3) | 0.047 (0.33) |
 | blue, said | 42/60 | 70% (57–80%) | 0 pts (−12 to +12) | 1 (1) |
 | yellow, said | 46/60 | 77% (65–86%) | +7 pts (−3 to +17) | 0.36 (1) |
 
 What this shows:
 
-- **Recolouring the target bowl mostly does not matter.** Red, blue and
+- **Recolouring the target bowl showed no clear effect.** Red, blue and
   yellow stay within 7 points of stock in both arms, and their intervals
   are centred near zero. Pooled over the four colours, the stock instruction
   loses 9 points (70% to 61%; −18 to +0.4; p = 0.10).
@@ -355,7 +359,7 @@ What this shows:
 
 ### Follow-up: green on 3 fresh seeds (did not replicate)
 
-`results/colour3-green-3x20x3/` (commit `970fd4b`, 180 episodes, 2026-12-04
+`results/colour3-green-3x20x3/` (commit `2ea12c3`, 180 episodes, 2026-12-04
 00:00–04:34). It ran stock, green and green-said on the same 20 initial
 states, with 3 new seeds (4000 + state + 1000 × repeat) that the colour
 experiment had not used. It was set to stop at 07:45 and did not need to.
@@ -433,10 +437,10 @@ layouts it was −44 points).
 
 - **Dim light does not help.** On 20 layouts 0.15× is level with stock
   (+2 points; it won 9 pairs and lost 8). The +28 points measured on 4
-  layouts came from those layouts. On initial states 0–3, this run again
-  has dim well ahead (11/12 against stock's 6/12). On states 4–19 dim is
-  slightly behind (32/48 against 36/48). It was a property of a few
-  layouts, not of the model.
+  layouts came from those layouts. On initial states 0–3 this run replays
+  12 pairs of the 4-layout run exactly, so dim is ahead there again (11/12
+  against stock's 6/12). On states 4–19 dim is slightly behind (32/48
+  against 36/48): no sign of it on the other 16 layouts.
 - **Bright light may hurt a little.** 1.6× lost 13 pairs and gained 5, −13
   points with an interval just excluding zero. The permutation test gives
   p = 0.09, which is not significant. This is the direction the 4-layout run
@@ -449,11 +453,11 @@ layouts it was −44 points).
   Four layouts × 8 seeds gave a clean-looking monotone gradient that 20
   layouts erased. Seeds cannot stand in for layouts.
 
-### Camera pose: the first factor with a clear effect
+### Camera pose: the strongest candidate so far, one direction only
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="results/camera1-5x20x2/rate-dark.png">
-  <img alt="Success rate by camera orbit, 40 episodes per level: 0 degrees (stock) 28/40, 5 degrees 27/40, 10 degrees 23/40, 20 degrees 16/40, 30 degrees 15/40; the rate falls as the camera moves further from its training position." src="results/camera1-5x20x2/rate.png" width="640">
+  <img alt="Success rate by camera orbit, 40 episodes per level: 0 degrees (stock) 28/40, 5 degrees 27/40, 10 degrees 23/40, 20 degrees 16/40, 30 degrees 15/40; the rate falls as the camera orbits further in this direction." src="results/camera1-5x20x2/rate.png" width="640">
 </picture>
 
 ![The first frame the policy saw at each camera orbit, initial state 0](results/camera1-5x20x2/levels.jpg)
@@ -484,28 +488,71 @@ state + 1000 × repeat).
 camera moves, 3 gain and 3 are flat. The permutation test over layouts
 gives **p = 0.007**.
 
-- **Moving the camera hurts, and more the further it moves.** 5° is
+- **Orbiting this way hurts, and more the further it goes.** 5° is
   harmless and 10° costs about 12 points. At 20–30° success falls from 70%
-  to under 40%. At 30°, 16 pairs that succeeded at stock failed and 3 went
+  to 38–40%. At 30°, 16 pairs that succeeded at stock failed and 3 went
   the other way.
-- **How strong the evidence is.** This is the first factor in the atlas with
-  an effect that is unlikely to be chance once layouts are treated as the
-  unit (trend p = 0.007). Two caveats. The trend test was added to
+- **How strong the evidence is.** This was the strongest candidate effect in
+  the atlas (trend p = 0.007, layouts as the unit). Two caveats. The trend test was added to
   `scripts/analyse.py` after these results were seen, although it is the
   natural test for an ordered factor. And no single angle passes Holm
-  correction on its own (30°: 0.068). A run on fresh seeds would settle
-  it. The same trend test gives p = 0.24 for lighting on 20 layouts, and on
+  correction on its own (30°: 0.068). The run on fresh seeds below did
+  not confirm a general camera effect (its pre-registered test, both directions
+  together, p = 0.12), though in this direction the drop recurred (secondary
+  test, p = 0.006, Holm 0.012). The same trend test gives p = 0.24 for lighting on 20 layouts, and on
   the 4-layout lighting run it cannot go below 0.125.
 - **The failures look like every other failure here.** All 91 ran the full
   280 steps. Successes got slower as the angle grew (median 72 steps at 0°,
-  86–90 at 20–30°).
+  86–88.5 at 20–30°).
 - **Reproducibility:** all 40 stock (0°) episodes repeat the colour run's
   stock episodes exactly.
-- The orbit runs in one direction only (the camera moves left of the robot
-  in the scene). The other direction and changes of height or distance are
-  untested.
-- The viewer's 3D "policy camera" view still uses the stock camera pose for
-  this run. The recorded policy video shows the moved view.
+- This run orbits in one direction only (the camera moves left of the robot
+  in the scene). The confirmation run below adds the other direction;
+  changes of height or distance are untested.
+- The viewer's 3D "policy camera" view replays each episode's moved camera
+  (from `factor_info`). The recorded policy video shows the same view.
+
+### Camera confirmation on fresh seeds: not confirmed; the drop is one-sided
+
+`camera2-7x20x2-fresh` (commit `0cb46c6`, 280 episodes; results not yet
+committed). The analysis was fixed in PLAN.md before it ran. It covers −30° to
++30° in 10° steps (positive is `camera1`'s direction) × initial states 0–19 ×
+2 fresh seeds (10000 + state + 1000 × repeat). It ran 2026-12-06 22:00 to
+2026-12-07 07:26, stopped before its 07:30 deadline with 199/280 recorded, and
+was resumed with `--resume` 08:18–11:02 on the same commit. Because it ran
+seed by seed, the first seed was complete at every angle when it stopped; the
+resume completed the second.
+
+| camera orbit | succeeded | rate (95% Wilson) | vs stock, paired (95% CI) | permutation p (Holm, 6 tests) |
+| --- | --: | --: | --: | --: |
+| −30° | 24/40 | 60% (45–74%) | +8 pts (−12 to +28) | 0.61 (1) |
+| −20° | 27/40 | 68% (52–80%) | +15 pts (+2 to +28) | 0.070 (0.28) |
+| −10° | 27/40 | 68% (52–80%) | +15 pts (+2 to +28) | 0.070 (0.28) |
+| 0° (stock) | 21/40 | 52% (37–67%) | | |
+| +10° | 19/40 | 48% (33–63%) | −5 pts (−25 to +15) | 0.81 (1) |
+| +20° | 11/40 | 28% (16–43%) | −25 pts (−42 to −8) | 0.030 (0.18) |
+| +30° | 12/40 | 30% (18–45%) | −22 pts (−40 to −8) | 0.031 (0.18) |
+
+- **Primary test, as pre-registered: not significant.** The trend over
+  |angle| with both directions together gives p = 0.117 (14 layouts falling,
+  5 rising). By the rule fixed in advance, the camera effect is not confirmed.
+- **The drop is in one direction.** The positive direction alone falls again
+  (13 falling, 4 rising, p = 0.006; Holm 0.012 over the two directions), and its 20° and 30° lose 22–25 points
+  against stock. The negative direction does not fall (p = 0.51, Holm 0.51) and, if
+  anything, is above stock. Each angle against its mirror: −20° vs +20° is
+  −40 pts (−55 to −25), Holm p = 0.0007; −30° vs +30° Holm 0.054; −10° vs
+  +10° Holm 0.076.
+- **What that means.** "Moving the camera hurts" does not hold as a general
+  statement. Orbiting in `camera1`'s direction hurts, on fresh seeds as well;
+  orbiting the other way does not. These are secondary tests, so this is a
+  strong lead rather than a confirmed result. Moving the camera also changes
+  what is in view, so the asymmetry could come from the content of the image
+  rather than the angle. The one content change noted in advance (at −30° the
+  cabinet on the right covers more of the table, PLAN.md) is on the side that
+  did not get worse, so it does not explain the drop; what changes in view on
+  the positive side has not been checked.
+- Stock succeeded 52% on these seeds against 70% on `camera1`'s, within the
+  noise of 40 episodes.
 
 ### Running the long sweeps
 
@@ -564,7 +611,7 @@ python scripts/room_test.py place --yaw -90 --table-at 0.23 -0.19
 python scripts/run_sweep.py --run-id room1-livingroom --factor background --levels 1 --init-states 0 1 2 3
 python scripts/room_test.py report
 
-# The 160-episode lighting sweep, detached (see "Next" above)
+# The 160-episode lighting sweep, detached (see "Running the long sweeps" above)
 scripts/overnight.sh start 23:00
 
 (cd viewer && npm ci)   # the scene packer (Node) needs viewer/node_modules
@@ -580,8 +627,8 @@ served from a subfolder inside an iframe, as a Next.js `public/` folder would se
 packing, from `/deep/sub/new/` in an iframe: deep link, policy view, video and replay all loaded, no errors).
 
 `run_sweep.py` refuses to run with uncommitted changes to the code that
-decides outcomes (`atlas/`, `scripts/`, `pyproject.toml`, `viewer/tools/`),
-so every result names the commit that produced it. `run.json` also lists any
+decides outcomes (`atlas/`, `scripts/`, `pyproject.toml`, `viewer/tools/`)
+unless given `--allow-dirty`, which no run here used, so every result names the commit that produced it. `run.json` also lists any
 other uncommitted file.
 
 ## Layout
@@ -601,14 +648,16 @@ PLAN.md       choices with evidence, milestones, risks, what is out of reach
 
 The question this asks has been studied at a much larger scale:
 [LIBERO-Plus](https://arxiv.org/abs/2510.13626) (seven perturbation
-dimensions, about 10,000 episodes, several models) and
+dimensions, about 10,000 perturbed tasks, several models) and
 [LIBERO-PRO](https://arxiv.org/abs/2510.03827). This project does not
 out-measure them. What it adds is visibility (every episode can be replayed),
 a paired design, and a setup that runs on a 16 GB laptop.
 
 ## Follow-up: can the camera failure be trained away? (in progress)
 
-The atlas found that moving the policy camera hurts SmolVLA-LIBERO (70% → 38% at 30°). `atlas/finetune/`
+In camera1, orbiting the policy camera one way dropped SmolVLA-LIBERO from 70% to 38% at 30°;
+the pre-registered confirmation run did not confirm the trend (p = 0.117), so this follow-up tests a
+one-direction effect. `atlas/finetune/`
 re-renders LIBERO-Spatial's 500 demos with the camera orbited by up to ±35°, continues fine-tuning the same
 checkpoint on MPS (action expert only, about 100M parameters), and evaluates it with the unchanged atlas sweep
 on layouts and seeds that nothing else used. The design, the arms and the analysis are fixed in PLAN.md

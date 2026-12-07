@@ -10,7 +10,7 @@ read in current documentation and not tried here.
 - **Simulator: LIBERO** (MuJoCo 3.8.1 through robosuite 1.4.0, packaged as
   `hf-libero` 0.1.5) driven through **lerobot 0.7.0**.
 - **Policy: SmolVLA**, the LIBERO fine-tune `HuggingFaceVLA/smolvla_libero`
-  (about 450M parameters, 1.2 GB of weights), run in PyTorch 2.15 on MPS.
+  (about 605M parameters in this checkpoint, 1.2 GB of weights), run in PyTorch 2.15 on MPS.
 - **Viewer:** three.js 0.187, built with Vite 8 into relative-path static
   files. It replays recorded body poses next to the exact camera frames the
   policy saw.
@@ -138,7 +138,7 @@ Factors, one at a time, the others stock:
 | object colour | recolour the target bowl, or the distractors, through `geom_rgba` / material | no | **done (target bowl)**: 540 episodes (20 starts × 3 seeds, with and without the colour named); no clear effect; a green drop (−22 pts) shrank to −3 on 180 fresh-seed episodes |
 | table / background texture | swap material textures | no | runtime only |
 | instruction wording | paraphrases from a fixed, hand-written list; the scene is stock | no | runtime only |
-| camera pose | perturb `cam_pos` / `cam_quat` of the agentview camera | no | **done**: orbit 0–30°, 200 episodes (20 starts × 2 seeds); success 70% → 38%, trend p 0.007 over starts; replicate on fresh seeds |
+| camera pose | perturb `cam_pos` / `cam_quat` of the agentview camera | no | **done**: orbit 0–30°, 200 episodes (20 starts × 2 seeds); success 70% → 38%, trend p 0.007 over starts; fresh-seed confirmation in both directions not significant (p 0.12), the drop recurs in this direction only |
 | object size | scale the object's meshes and geoms in the MJCF before compiling | yes | generated BDDL / XML; new initial states |
 | distractors | add k objects from LIBERO's object library to the BDDL | yes | generated BDDL, placement sampling, a settle check |
 | clutter / layout | move non-target objects within their regions | yes | generated BDDL, placement sampling |
@@ -204,8 +204,9 @@ The original plan, kept for reference:
   gravity alignment come from the scan, with one manual check against a known
   dimension.
 - **Expectation, stated now:** SmolVLA-LIBERO has never seen a real room
-  behind the table. LIBERO-Plus found background changes alone hurt these
-  models, so a near-0% result is likely, and it is itself an atlas point
+  behind the table. LIBERO-Plus found the VLAs it tested (not SmolVLA)
+  mostly resilient to background texture changes, but a real room is a larger
+  shift, so a near-0% result is likely, and it is itself an atlas point
   ("background: scanned room"). The viewer will render the scan the same way
   as the other scenes.
 - **Size:** a phone scan is 20–100 MB; decimate to a few MB for the browser.
@@ -306,7 +307,7 @@ and `stock` arms and their evaluation.
 | --- | --- | --- |
 | M0 | environment, calibration, vertical slice (lighting: 5 levels × 4 initial states, a repeatability check, the viewer) | **done 2026-12-02** (README has the numbers) |
 | M1 | calibration at scale: 50 episodes on the stock task, several seeds per initial state; pick tasks with a stock rate between about 40% and 90%; decimate the exported scene for the web (**done 2026-12-02**) | baseline with an interval |
-| M2 | runtime factors: colour, texture, wording, camera; 20 initial states per level | colour **done 2026-12-03** (+ a wording arm), lighting at 20 starts **done 2026-12-05**, camera **done 2026-12-06** (the first clear effect); texture, wording next |
+| M2 | runtime factors: colour, texture, wording, camera; 20 initial states per level | colour **done 2026-12-03** (+ a wording arm), lighting at 20 starts **done 2026-12-05**, camera **done 2026-12-06** (confirmation not significant; one-direction drop); texture, wording next |
 | M3 | generated scenes: distractors, layout, size, with sampled and saved initial states | 3 more sweeps |
 | M4 | viewer: atlas overview across factors, episode filters, embed test in a Next.js page (local only) | Matías's review |
 | M5 | scanned room (C) | one scene, one sweep (route tested with a public scan 2026-12-02; Matías's scan pending) |
