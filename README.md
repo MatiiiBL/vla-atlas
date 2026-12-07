@@ -5,12 +5,12 @@ atlas and a browser viewer.
 
 The project runs a small open VLA in simulation, changes one thing about the
 scene at a time (lighting, colour, clutter, wording...), and measures how often
-it still succeeds. Every episode is recorded so the atlas can be explored down
-to single episodes in a browser.
+it still succeeds. Every episode is recorded locally and can be replayed down
+to single episodes in the browser viewer; the recordings and viewer data are not published.
 
 **Status: three factors measured.** One scene, one task: camera pose (200
 episodes, 20 initial states × 2 seeds), lighting (160
-episodes on 4 initial states × 8 seeds, replicated with 180 on 20 × 3) and the target bowl's colour with and
+episodes on 4 initial states × 8 seeds, re-run with 180 on 20 × 3, where the dim-is-better trend did not hold) and the target bowl's colour with and
 without the colour named in the instruction (540 episodes, 20 initial states
 × 3 seeds), plus the first slices, a 4-episode background test, a 10-episode calibration and a
 repeatability check. Everything else is planned in [PLAN.md](PLAN.md), which
@@ -23,7 +23,7 @@ also gives the evidence for each choice below.
   as Linux-only; it installs and runs here when required directly (versions
   pinned in `pyproject.toml`).
 - **Policy:** SmolVLA fine-tuned on LIBERO (`HuggingFaceVLA/smolvla_libero`,
-  about 450M parameters) in PyTorch on Apple's MPS.
+  about 605M parameters in this checkpoint, which keeps all 32 of SmolVLM2's layers; the published SmolVLA is about 450M) in PyTorch on Apple's MPS.
 - **Four factors:** camera pose (the policy camera orbited around the table), lighting, where every light in the scene is scaled by one
   number after reset and the physics is untouched; object colour, where the
   target bowl is recoloured after reset; and background, where LIBERO's floor
@@ -61,7 +61,8 @@ also gives the evidence for each choice below.
 - A confirmed effect. Camera pose is the only factor so far with a clear trend
   (p = 0.007 over 20 layouts). That test was chosen after seeing the data, so
   it still needs a run on fresh seeds. Lighting and colour show nothing that
-  survives correction.
+  survives correction on its own data (pooling green's two runs gives Holm p = 0.03,
+  but the pool includes the episodes that raised it).
 - Anything about real robots. These are simulated episodes.
 
 ## Results
@@ -70,8 +71,8 @@ A one-page summary with charts is in [`docs/findings.html`](docs/findings.html) 
 `scripts/findings_page.py` from each run's `analysis.json`).
 
 All numbers below come from an Apple M4 MacBook Air (Mac16,12, 16 GB, macOS
-27.2.1) on 2026-12-02. Each sweep episode was run once; four were run a second
-time to check repeatability. The policy is
+27.2.1) between 2026-12-02 and 2026-12-06. 192 of the 1,308 episodes deliberately repeat an earlier condition
+(same seed) as reproducibility checks, and every one repeated exactly. The policy is
 `HuggingFaceVLA/smolvla_libero` with its own settings (it replans at every
 step: `n_action_steps=1`, 10 flow-matching steps), on LIBERO-Spatial task 0:
 *"pick up the black bowl between the plate and the ramekin and place it on the
@@ -218,8 +219,8 @@ showed that a twin replays identically.
   the gripper flipping open and closed 64 and 87 times. The slice's failures
   flipped it 85–104 times and its successes 1–14 times. The bright red cushions behind the robot are the most obvious
   change in its image. With 4 episodes the two rates' intervals overlap, so
-  this is a direction, not a measurement. LIBERO-Plus reports that background
-  changes alone hurt these models.
+  this is a direction, not a measurement. LIBERO-Plus found the VLAs it tested (not
+  SmolVLA) mostly resilient to background texture changes, so this is worth a larger run.
 
 ### The second factor: the target bowl's colour
 

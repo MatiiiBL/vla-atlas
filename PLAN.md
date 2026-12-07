@@ -10,7 +10,7 @@ read in current documentation and not tried here.
 - **Simulator: LIBERO** (MuJoCo 3.8.1 through robosuite 1.4.0, packaged as
   `hf-libero` 0.1.5) driven through **lerobot 0.7.0**.
 - **Policy: SmolVLA**, the LIBERO fine-tune `HuggingFaceVLA/smolvla_libero`
-  (about 450M parameters, 1.2 GB of weights), run in PyTorch 2.15 on MPS.
+  (about 605M parameters in this checkpoint, 1.2 GB of weights), run in PyTorch 2.15 on MPS.
 - **Viewer:** three.js 0.187, built with Vite 8 into relative-path static
   files. It replays recorded body poses next to the exact camera frames the
   policy saw.
