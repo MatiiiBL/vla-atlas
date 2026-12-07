@@ -88,7 +88,8 @@ class SceneLiberoEnv(LiberoEnv):
 
     def atlas_init_state_id(self) -> int:
         # LiberoEnv advances init_state_id after using it.
-        return int(self.init_state_id - self._reset_stride)
+        used = self.init_state_id - self._reset_stride
+        return int(used % len(self._init_states)) if self._init_states is not None else int(used)
 
 
 def env_fns(

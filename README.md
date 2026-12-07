@@ -1,5 +1,7 @@
 # vla-atlas
 
+[![tests](https://github.com/MatiiiBL/vla-atlas/actions/workflows/tests.yml/badge.svg)](https://github.com/MatiiiBL/vla-atlas/actions/workflows/tests.yml)
+
 Where do vision-language-action models break? Scene perturbations, a failure
 atlas and a browser viewer.
 
@@ -650,3 +652,16 @@ dimensions, about 10,000 perturbed tasks, several models) and
 [LIBERO-PRO](https://arxiv.org/abs/2510.03827). This project does not
 out-measure them. What it adds is visibility (every episode can be replayed),
 a paired design, and a setup that runs on a 16 GB laptop.
+
+## Follow-up: can the camera failure be trained away? (in progress)
+
+The atlas found that moving the policy camera hurts SmolVLA-LIBERO (70% → 38% at 30°). `atlas/finetune/`
+re-renders LIBERO-Spatial's 500 demos with the camera orbited by up to ±35°, continues fine-tuning the same
+checkpoint on MPS (action expert only, about 100M parameters), and evaluates it with the unchanged atlas sweep
+on layouts and seeds that nothing else used. The design, the arms and the analysis are fixed in PLAN.md
+("Camera-robust fine-tuning") before any training ran. No results yet.
+
+    scripts/finetune/overnight.sh start "YYYY-MM-DD 22:00"              # render + train (stop by 07:30, resumable)
+    STAGE=eval scripts/finetune/overnight.sh start "YYYY-MM-DD 22:00"   # stock vs fine-tuned, 280 episodes
+    python scripts/finetune/compare_policies.py                         # the pre-registered tests
+    PYTHONPATH=. .venv/bin/python -m pytest tests -q                    # ATLAS_SIM_TESTS=1 adds the simulator tests

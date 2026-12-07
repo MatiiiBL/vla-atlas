@@ -1,0 +1,7 @@
+# Light test dependencies for CI (see .github/workflows/tests.yml).
+numpy
+scipy
+pyyaml
+pillow
+pytest
+pytest-cov
