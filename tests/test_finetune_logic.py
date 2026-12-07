@@ -243,9 +243,6 @@ def test_resumed_run_ends_with_the_weights_of_an_uninterrupted_one(harness, tmp_
     assert len(json.loads((tmp_path / "split" / "config.json").read_text())["sessions"]) == 2
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: train.py:275-276 restore the RNG before train.py:296 builds the "
-                   "DataLoader iterator, which draws its base seed from torch's RNG: the resumed run's random "
-                   "stream is shifted by one draw (and on MPS the device generator is not saved at all)")
 def test_resumed_run_continues_the_random_stream(harness, tmp_path):
     harness.noisy = True
     harness.run(tmp_path / "full", args=["--no-export"])

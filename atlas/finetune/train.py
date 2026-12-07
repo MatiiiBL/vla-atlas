@@ -208,6 +208,7 @@ def save_ckpt(path: Path, policy, opt, step: int, samples: int) -> None:
     state = {"step": step, "samples": samples,
              "trainable": {n: p.detach().cpu() for n, p in trainable(policy).items()},
              "optimizer": opt.state_dict(), "torch_rng": torch.get_rng_state(),
+             "mps_rng": torch.mps.get_rng_state() if torch.backends.mps.is_available() else None,
              "numpy_rng": np.random.get_state()}
     tmp = path.with_suffix(".tmp")
     torch.save(state, tmp)
@@ -264,7 +265,7 @@ def main() -> None:
     opt = torch.optim.AdamW(list(params.values()), lr=cfg.lr, betas=cfg.betas, eps=1e-8,
                             weight_decay=cfg.weight_decay)
 
-    step, samples = 0, 0
+    step, samples, rng = 0, 0, None
     ckpt = out / "ckpt" / "last.pt"
     if ckpt.exists():
         st = torch.load(ckpt, map_location="cpu", weights_only=False)
@@ -275,8 +276,7 @@ def main() -> None:
             for n, p in params.items():
                 p.copy_(st["trainable"][n].to(p.device, p.dtype))
         opt.load_state_dict(st["optimizer"])
-        torch.set_rng_state(st["torch_rng"])
-        np.random.set_state(st["numpy_rng"])
+        rng = st  # restored once the DataLoader has drawn its base seed (below)
         step, samples = st["step"], st["samples"]
         print(f"resumed from {ckpt} at step {step}", flush=True)
     if step >= cfg.steps:
@@ -300,6 +300,11 @@ def main() -> None:
     loader = DataLoader(ds, batch_sampler=order.batches(samples // cfg.batch_size, cfg.batch_size), num_workers=cfg.num_workers,
                         persistent_workers=cfg.num_workers > 0, prefetch_factor=4 if cfg.num_workers else None)
     it = iter(loader)
+    if rng is not None:
+        torch.set_rng_state(rng["torch_rng"])
+        np.random.set_state(rng["numpy_rng"])
+        if rng.get("mps_rng") is not None and cfg.device == "mps":
+            torch.mps.set_rng_state(rng["mps_rng"])
     log = (out / "train.jsonl").open("a")
     vlog = (out / "val.jsonl").open("a")
     if step == 0:
