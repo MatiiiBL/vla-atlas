@@ -1,0 +1,359 @@
+{
+ "fp32_history": {
+  "stock": {
+   "successes": 71,
+   "cells": 120,
+   "rate": 0.5916666666666667,
+   "beta_prior": [
+    2.426,
+    1.601
+   ]
+  },
+  "cam+20": {
+   "successes": 27,
+   "cells": 80,
+   "rate": 0.3375,
+   "beta_prior": [
+    2.187,
+    4.308
+   ]
+  },
+  "cam+30": {
+   "successes": 27,
+   "cells": 80,
+   "rate": 0.3375,
+   "beta_prior": [
+    6.971,
+    13.672
+   ]
+  },
+  "light0.15": {
+   "successes": 55,
+   "cells": 80,
+   "rate": 0.6875,
+   "beta_prior": [
+    5.047,
+    2.326
+   ]
+  },
+  "light1.6": {
+   "successes": 39,
+   "cells": 80,
+   "rate": 0.4875,
+   "beta_prior": [
+    0.752,
+    0.655
+   ]
+  }
+ },
+ "coupling": {
+  "observed_excess_agreement": 0.14166666666666666,
+  "by_run": [
+   0.2,
+   0.08333333333333333
+  ],
+  "grid_c": [
+   0.0,
+   0.05,
+   0.1,
+   0.15,
+   0.2,
+   0.25,
+   0.3,
+   0.35,
+   0.4,
+   0.45,
+   0.5,
+   0.55,
+   0.6,
+   0.65,
+   0.7,
+   0.75,
+   0.8,
+   0.85,
+   0.9,
+   0.95,
+   1.0
+  ],
+  "simulated": [
+   0.0006666666666666661,
+   0.002166666666666667,
+   -0.001083333333333333,
+   0.005333333333333333,
+   0.011666666666666665,
+   0.013375,
+   0.021374999999999998,
+   0.031083333333333334,
+   0.033875,
+   0.04604166666666667,
+   0.06029166666666667,
+   0.07583333333333334,
+   0.08858333333333335,
+   0.10358333333333335,
+   0.11995833333333333,
+   0.13575,
+   0.15320833333333334,
+   0.17220833333333332,
+   0.1935,
+   0.22045833333333334,
+   0.244
+  ],
+  "c": 0.75
+ },
+ "timing": {
+  "success_s": 44.088903508771935,
+  "failure_s": 154.72026315789472,
+  "n": 380
+ },
+ "budget": {
+  "seconds_per_episode": {
+   "stock": 89.26337536549707,
+   "cam+20": 117.38217927631578,
+   "cam+30": 117.38217927631578,
+   "light0.15": 78.6612033991228,
+   "light1.6": 100.78747532894735
+  },
+  "nights": {
+   "1, Tue Dec 8": {
+    "episodes": 306,
+    "hours": 9.322975015482864,
+    "hours_1.15x": 10.698921267805291
+   },
+   "2, Thu Dec 10": {
+    "episodes": 270,
+    "hours": 8.250693347953217,
+    "hours_1.15x": 9.465797350146198
+   },
+   "3, Fri Dec 11": {
+    "episodes": 270,
+    "hours": 7.9292782600308644,
+    "hours_1.15x": 9.098669999035494
+   },
+   "4, Sat Dec 12": {
+    "episodes": 180,
+    "hours": 4.586216968201754,
+    "hours_1.15x": 5.259149513432016
+   }
+  }
+ }
+}
+camera +20/+30     min: 40 layouts x 1 block    c=0.75 cq=0.0 g=+0.0 d=+0.0: implied  -0.0 pts, SE  7.9, power .05 0.03 .025 0.01
+camera +20/+30     min: 40 layouts x 1 block    c=0.75 cq=0.0 g=+0.0 d=-0.5: implied  -9.4 pts, SE  8.3, power .05 0.16 .025 0.10
+camera +20/+30     min: 40 layouts x 1 block    c=0.75 cq=0.0 g=+0.0 d=-1.0: implied -16.9 pts, SE  8.8, power .05 0.42 .025 0.31
+camera +20/+30     min: 40 layouts x 1 block    c=0.75 cq=0.0 g=+0.0 d=-1.5: implied -22.5 pts, SE  9.3, power .05 0.68 .025 0.58
+camera +20/+30     min: 40 layouts x 1 block    c=0.75 cq=0.0 g=+0.0 d=-2.0: implied -26.5 pts, SE  9.7, power .05 0.80 .025 0.71
+camera +20/+30     min: 40 layouts x 1 block    c=0.75 cq=0.5 g=+0.0 d=+0.0: implied  +0.0 pts, SE  5.5, power .05 0.02 .025 0.01  check {'n': 300, 'reject05_agree': 1.0, 'max_abs_diff_p': 0.04152724089950499}
+camera +20/+30     min: 40 layouts x 1 block    c=0.75 cq=0.5 g=+0.0 d=-0.5: implied  -9.4 pts, SE  6.4, power .05 0.25 .025 0.18
+camera +20/+30     min: 40 layouts x 1 block    c=0.75 cq=0.5 g=+0.0 d=-1.0: implied -16.9 pts, SE  7.3, power .05 0.62 .025 0.50  check {'n': 300, 'reject05_agree': 1.0, 'max_abs_diff_p': 0.023896277778851394}
+camera +20/+30     min: 40 layouts x 1 block    c=0.75 cq=0.5 g=+0.0 d=-1.5: implied -22.5 pts, SE  7.9, power .05 0.84 .025 0.77
+camera +20/+30     min: 40 layouts x 1 block    c=0.75 cq=0.5 g=+0.0 d=-2.0: implied -26.5 pts, SE  8.4, power .05 0.92 .025 0.86
+camera +20/+30     min: 40 layouts x 1 block    c=0.75 cq=0.9 g=+0.0 d=+0.0: implied  +0.0 pts, SE  2.2, power .05 0.00 .025 0.00
+camera +20/+30     min: 40 layouts x 1 block    c=0.75 cq=0.9 g=+0.0 d=-0.5: implied  -9.4 pts, SE  4.3, power .05 0.52 .025 0.40
+camera +20/+30     min: 40 layouts x 1 block    c=0.75 cq=0.9 g=+0.0 d=-1.0: implied -16.9 pts, SE  5.7, power .05 0.90 .025 0.84
+camera +20/+30     min: 40 layouts x 1 block    c=0.75 cq=0.9 g=+0.0 d=-1.5: implied -22.5 pts, SE  6.6, power .05 0.98 .025 0.97
+camera +20/+30     min: 40 layouts x 1 block    c=0.75 cq=0.9 g=+0.0 d=-2.0: implied -26.5 pts, SE  7.2, power .05 1.00 .025 0.99
+camera +20/+30     min: 40 layouts x 1 block    c=0.75 cq=0.5 g=-0.5 d=+0.0: implied  +0.4 pts, SE  7.5, power .05 0.03 .025 0.01
+camera +20/+30     min: 40 layouts x 1 block    c=0.75 cq=0.5 g=-0.5 d=-0.5: implied  -7.2 pts, SE  8.0, power .05 0.12 .025 0.08
+camera +20/+30     min: 40 layouts x 1 block    c=0.75 cq=0.5 g=-0.5 d=-1.0: implied -12.8 pts, SE  8.5, power .05 0.29 .025 0.20
+camera +20/+30     min: 40 layouts x 1 block    c=0.75 cq=0.5 g=-0.5 d=-1.5: implied -16.8 pts, SE  8.9, power .05 0.42 .025 0.32
+camera +20/+30     min: 40 layouts x 1 block    c=0.75 cq=0.5 g=-0.5 d=-2.0: implied -19.4 pts, SE  9.2, power .05 0.54 .025 0.42
+camera +20/+30     min: 40 layouts x 1 block    c=0.50 cq=0.0 g=+0.0 d=+0.0: implied  +0.0 pts, SE 10.3, power .05 0.04 .025 0.02
+camera +20/+30     min: 40 layouts x 1 block    c=0.50 cq=0.0 g=+0.0 d=-0.5: implied  -9.4 pts, SE 10.5, power .05 0.11 .025 0.06
+camera +20/+30     min: 40 layouts x 1 block    c=0.50 cq=0.0 g=+0.0 d=-1.0: implied -16.9 pts, SE 10.7, power .05 0.31 .025 0.21
+camera +20/+30     min: 40 layouts x 1 block    c=0.50 cq=0.0 g=+0.0 d=-1.5: implied -22.5 pts, SE 10.9, power .05 0.53 .025 0.40
+camera +20/+30     min: 40 layouts x 1 block    c=0.50 cq=0.0 g=+0.0 d=-2.0: implied -26.5 pts, SE 11.1, power .05 0.66 .025 0.53
+camera +20/+30     20 layouts x 2 blocks        c=0.75 cq=0.0 g=+0.0 d=+0.0: implied  +0.0 pts, SE  7.9, power .05 0.03 .025 0.01
+camera +20/+30     20 layouts x 2 blocks        c=0.75 cq=0.0 g=+0.0 d=-0.5: implied  -9.4 pts, SE  8.4, power .05 0.14 .025 0.08
+camera +20/+30     20 layouts x 2 blocks        c=0.75 cq=0.0 g=+0.0 d=-1.0: implied -16.9 pts, SE  9.2, power .05 0.40 .025 0.28
+camera +20/+30     20 layouts x 2 blocks        c=0.75 cq=0.0 g=+0.0 d=-1.5: implied -22.5 pts, SE  9.9, power .05 0.64 .025 0.50
+camera +20/+30     20 layouts x 2 blocks        c=0.75 cq=0.0 g=+0.0 d=-2.0: implied -26.5 pts, SE 10.5, power .05 0.76 .025 0.65
+camera +20/+30     20 layouts x 2 blocks        c=0.75 cq=0.5 g=+0.0 d=+0.0: implied  +0.0 pts, SE  5.5, power .05 0.02 .025 0.01
+camera +20/+30     20 layouts x 2 blocks        c=0.75 cq=0.5 g=+0.0 d=-0.5: implied  -9.4 pts, SE  6.5, power .05 0.23 .025 0.15
+camera +20/+30     20 layouts x 2 blocks        c=0.75 cq=0.5 g=+0.0 d=-1.0: implied -16.9 pts, SE  7.7, power .05 0.59 .025 0.47
+camera +20/+30     20 layouts x 2 blocks        c=0.75 cq=0.5 g=+0.0 d=-1.5: implied -22.5 pts, SE  8.6, power .05 0.80 .025 0.70
+camera +20/+30     20 layouts x 2 blocks        c=0.75 cq=0.5 g=+0.0 d=-2.0: implied -26.5 pts, SE  9.4, power .05 0.91 .025 0.82
+camera +20/+30     20 layouts x 2 blocks        c=0.75 cq=0.9 g=+0.0 d=+0.0: implied  -0.0 pts, SE  2.2, power .05 0.00 .025 0.00
+camera +20/+30     20 layouts x 2 blocks        c=0.75 cq=0.9 g=+0.0 d=-0.5: implied  -9.4 pts, SE  4.5, power .05 0.46 .025 0.33
+camera +20/+30     20 layouts x 2 blocks        c=0.75 cq=0.9 g=+0.0 d=-1.0: implied -16.9 pts, SE  6.2, power .05 0.86 .025 0.78
+camera +20/+30     20 layouts x 2 blocks        c=0.75 cq=0.9 g=+0.0 d=-1.5: implied -22.5 pts, SE  7.5, power .05 0.97 .025 0.93
+camera +20/+30     20 layouts x 2 blocks        c=0.75 cq=0.9 g=+0.0 d=-2.0: implied -26.5 pts, SE  8.4, power .05 0.99 .025 0.97
+camera +20/+30     20 layouts x 2 blocks        c=0.75 cq=0.5 g=-0.5 d=+0.0: implied  +0.4 pts, SE  7.5, power .05 0.03 .025 0.02
+camera +20/+30     20 layouts x 2 blocks        c=0.75 cq=0.5 g=-0.5 d=-0.5: implied  -7.2 pts, SE  8.1, power .05 0.11 .025 0.07
+camera +20/+30     20 layouts x 2 blocks        c=0.75 cq=0.5 g=-0.5 d=-1.0: implied -12.8 pts, SE  8.8, power .05 0.26 .025 0.16
+camera +20/+30     20 layouts x 2 blocks        c=0.75 cq=0.5 g=-0.5 d=-1.5: implied -16.7 pts, SE  9.3, power .05 0.39 .025 0.28
+camera +20/+30     20 layouts x 2 blocks        c=0.75 cq=0.5 g=-0.5 d=-2.0: implied -19.4 pts, SE  9.7, power .05 0.49 .025 0.38
+camera +20/+30     20 layouts x 2 blocks        c=0.50 cq=0.0 g=+0.0 d=+0.0: implied  -0.0 pts, SE 10.3, power .05 0.03 .025 0.01
+camera +20/+30     20 layouts x 2 blocks        c=0.50 cq=0.0 g=+0.0 d=-0.5: implied  -9.4 pts, SE 10.5, power .05 0.12 .025 0.07
+camera +20/+30     20 layouts x 2 blocks        c=0.50 cq=0.0 g=+0.0 d=-1.0: implied -16.9 pts, SE 10.9, power .05 0.31 .025 0.21
+camera +20/+30     20 layouts x 2 blocks        c=0.50 cq=0.0 g=+0.0 d=-1.5: implied -22.5 pts, SE 11.4, power .05 0.49 .025 0.35
+camera +20/+30     20 layouts x 2 blocks        c=0.50 cq=0.0 g=+0.0 d=-2.0: implied -26.5 pts, SE 11.9, power .05 0.64 .025 0.49
+camera +20/+30     full: 40 layouts x 2 blocks  c=0.75 cq=0.0 g=+0.0 d=+0.0: implied  +0.0 pts, SE  5.6, power .05 0.04 .025 0.01
+camera +20/+30     full: 40 layouts x 2 blocks  c=0.75 cq=0.0 g=+0.0 d=-0.5: implied  -9.4 pts, SE  6.0, power .05 0.33 .025 0.24
+camera +20/+30     full: 40 layouts x 2 blocks  c=0.75 cq=0.0 g=+0.0 d=-1.0: implied -16.9 pts, SE  6.6, power .05 0.75 .025 0.64
+camera +20/+30     full: 40 layouts x 2 blocks  c=0.75 cq=0.0 g=+0.0 d=-1.5: implied -22.5 pts, SE  7.1, power .05 0.93 .025 0.89
+camera +20/+30     full: 40 layouts x 2 blocks  c=0.75 cq=0.0 g=+0.0 d=-2.0: implied -26.5 pts, SE  7.5, power .05 0.98 .025 0.95
+camera +20/+30     full: 40 layouts x 2 blocks  c=0.75 cq=0.5 g=+0.0 d=+0.0: implied  -0.0 pts, SE  3.9, power .05 0.04 .025 0.02
+camera +20/+30     full: 40 layouts x 2 blocks  c=0.75 cq=0.5 g=+0.0 d=-0.5: implied  -9.4 pts, SE  4.7, power .05 0.49 .025 0.38
+camera +20/+30     full: 40 layouts x 2 blocks  c=0.75 cq=0.5 g=+0.0 d=-1.0: implied -16.9 pts, SE  5.5, power .05 0.91 .025 0.84
+camera +20/+30     full: 40 layouts x 2 blocks  c=0.75 cq=0.5 g=+0.0 d=-1.5: implied -22.5 pts, SE  6.2, power .05 0.99 .025 0.98
+camera +20/+30     full: 40 layouts x 2 blocks  c=0.75 cq=0.5 g=+0.0 d=-2.0: implied -26.5 pts, SE  6.7, power .05 1.00 .025 0.99
+camera +20/+30     full: 40 layouts x 2 blocks  c=0.75 cq=0.9 g=+0.0 d=+0.0: implied  -0.0 pts, SE  1.7, power .05 0.00 .025 0.00
+camera +20/+30     full: 40 layouts x 2 blocks  c=0.75 cq=0.9 g=+0.0 d=-0.5: implied  -9.4 pts, SE  3.3, power .05 0.87 .025 0.79
+camera +20/+30     full: 40 layouts x 2 blocks  c=0.75 cq=0.9 g=+0.0 d=-1.0: implied -16.9 pts, SE  4.5, power .05 0.99 .025 0.99
+camera +20/+30     full: 40 layouts x 2 blocks  c=0.75 cq=0.9 g=+0.0 d=-1.5: implied -22.6 pts, SE  5.4, power .05 1.00 .025 1.00
+camera +20/+30     full: 40 layouts x 2 blocks  c=0.75 cq=0.9 g=+0.0 d=-2.0: implied -26.5 pts, SE  6.0, power .05 1.00 .025 1.00
+camera +20/+30     full: 40 layouts x 2 blocks  c=0.75 cq=0.5 g=-0.5 d=+0.0: implied  +0.4 pts, SE  5.4, power .05 0.04 .025 0.02
+camera +20/+30     full: 40 layouts x 2 blocks  c=0.75 cq=0.5 g=-0.5 d=-0.5: implied  -7.2 pts, SE  5.8, power .05 0.21 .025 0.14
+camera +20/+30     full: 40 layouts x 2 blocks  c=0.75 cq=0.5 g=-0.5 d=-1.0: implied -12.8 pts, SE  6.3, power .05 0.51 .025 0.40
+camera +20/+30     full: 40 layouts x 2 blocks  c=0.75 cq=0.5 g=-0.5 d=-1.5: implied -16.8 pts, SE  6.6, power .05 0.71 .025 0.60
+camera +20/+30     full: 40 layouts x 2 blocks  c=0.75 cq=0.5 g=-0.5 d=-2.0: implied -19.4 pts, SE  6.9, power .05 0.82 .025 0.73
+camera +20/+30     full: 40 layouts x 2 blocks  c=0.50 cq=0.0 g=+0.0 d=+0.0: implied  -0.0 pts, SE  7.4, power .05 0.04 .025 0.02
+camera +20/+30     full: 40 layouts x 2 blocks  c=0.50 cq=0.0 g=+0.0 d=-0.5: implied  -9.4 pts, SE  7.5, power .05 0.23 .025 0.15
+camera +20/+30     full: 40 layouts x 2 blocks  c=0.50 cq=0.0 g=+0.0 d=-1.0: implied -16.9 pts, SE  7.8, power .05 0.59 .025 0.46
+camera +20/+30     full: 40 layouts x 2 blocks  c=0.50 cq=0.0 g=+0.0 d=-1.5: implied -22.5 pts, SE  8.1, power .05 0.82 .025 0.73
+camera +20/+30     full: 40 layouts x 2 blocks  c=0.50 cq=0.0 g=+0.0 d=-2.0: implied -26.5 pts, SE  8.4, power .05 0.94 .025 0.89
+camera +20/+30     40 layouts x 3 blocks        c=0.75 cq=0.0 g=+0.0 d=+0.0: implied  -0.0 pts, SE  4.6, power .05 0.04 .025 0.02
+camera +20/+30     40 layouts x 3 blocks        c=0.75 cq=0.0 g=+0.0 d=-0.5: implied  -9.4 pts, SE  5.0, power .05 0.47 .025 0.35
+camera +20/+30     40 layouts x 3 blocks        c=0.75 cq=0.0 g=+0.0 d=-1.0: implied -16.9 pts, SE  5.6, power .05 0.91 .025 0.85
+camera +20/+30     40 layouts x 3 blocks        c=0.75 cq=0.0 g=+0.0 d=-1.5: implied -22.5 pts, SE  6.2, power .05 0.99 .025 0.98
+camera +20/+30     40 layouts x 3 blocks        c=0.75 cq=0.0 g=+0.0 d=-2.0: implied -26.5 pts, SE  6.6, power .05 1.00 .025 1.00
+camera +20/+30     40 layouts x 3 blocks        c=0.75 cq=0.5 g=+0.0 d=+0.0: implied  +0.0 pts, SE  3.2, power .05 0.04 .025 0.02
+camera +20/+30     40 layouts x 3 blocks        c=0.75 cq=0.5 g=+0.0 d=-0.5: implied  -9.4 pts, SE  3.9, power .05 0.67 .025 0.55
+camera +20/+30     40 layouts x 3 blocks        c=0.75 cq=0.5 g=+0.0 d=-1.0: implied -16.9 pts, SE  4.8, power .05 0.98 .025 0.96
+camera +20/+30     40 layouts x 3 blocks        c=0.75 cq=0.5 g=+0.0 d=-1.5: implied -22.5 pts, SE  5.5, power .05 1.00 .025 1.00
+camera +20/+30     40 layouts x 3 blocks        c=0.75 cq=0.5 g=+0.0 d=-2.0: implied -26.5 pts, SE  6.0, power .05 1.00 .025 1.00
+camera +20/+30     40 layouts x 3 blocks        c=0.75 cq=0.9 g=+0.0 d=+0.0: implied  +0.0 pts, SE  1.4, power .05 0.01 .025 0.00
+camera +20/+30     40 layouts x 3 blocks        c=0.75 cq=0.9 g=+0.0 d=-0.5: implied  -9.4 pts, SE  2.8, power .05 0.96 .025 0.94
+camera +20/+30     40 layouts x 3 blocks        c=0.75 cq=0.9 g=+0.0 d=-1.0: implied -16.9 pts, SE  4.0, power .05 1.00 .025 1.00
+camera +20/+30     40 layouts x 3 blocks        c=0.75 cq=0.9 g=+0.0 d=-1.5: implied -22.5 pts, SE  4.9, power .05 1.00 .025 1.00
+camera +20/+30     40 layouts x 3 blocks        c=0.75 cq=0.9 g=+0.0 d=-2.0: implied -26.5 pts, SE  5.5, power .05 1.00 .025 1.00
+camera +20/+30     40 layouts x 3 blocks        c=0.75 cq=0.5 g=-0.5 d=+0.0: implied  +0.4 pts, SE  4.4, power .05 0.04 .025 0.02
+camera +20/+30     40 layouts x 3 blocks        c=0.75 cq=0.5 g=-0.5 d=-0.5: implied  -7.1 pts, SE  4.8, power .05 0.30 .025 0.20
+camera +20/+30     40 layouts x 3 blocks        c=0.75 cq=0.5 g=-0.5 d=-1.0: implied -12.8 pts, SE  5.3, power .05 0.68 .025 0.57
+camera +20/+30     40 layouts x 3 blocks        c=0.75 cq=0.5 g=-0.5 d=-1.5: implied -16.6 pts, SE  5.7, power .05 0.88 .025 0.81
+camera +20/+30     40 layouts x 3 blocks        c=0.75 cq=0.5 g=-0.5 d=-2.0: implied -19.4 pts, SE  6.0, power .05 0.95 .025 0.90
+camera +20/+30     40 layouts x 3 blocks        c=0.50 cq=0.0 g=+0.0 d=+0.0: implied  -0.0 pts, SE  6.0, power .05 0.05 .025 0.03
+camera +20/+30     40 layouts x 3 blocks        c=0.50 cq=0.0 g=+0.0 d=-0.5: implied  -9.4 pts, SE  6.2, power .05 0.30 .025 0.20
+camera +20/+30     40 layouts x 3 blocks        c=0.50 cq=0.0 g=+0.0 d=-1.0: implied -16.9 pts, SE  6.6, power .05 0.75 .025 0.65
+camera +20/+30     40 layouts x 3 blocks        c=0.50 cq=0.0 g=+0.0 d=-1.5: implied -22.5 pts, SE  6.9, power .05 0.95 .025 0.91
+camera +20/+30     40 layouts x 3 blocks        c=0.50 cq=0.0 g=+0.0 d=-2.0: implied -26.5 pts, SE  7.3, power .05 0.99 .025 0.97
+camera +30         min: 40 layouts x 1 block    c=0.75 cq=0.0 g=+0.0 d=+0.0: implied  +0.0 pts, SE  9.3, power .05 0.02 .025 0.01
+camera +30         min: 40 layouts x 1 block    c=0.75 cq=0.0 g=+0.0 d=-0.5: implied  -9.8 pts, SE  9.8, power .05 0.09 .025 0.05
+camera +30         min: 40 layouts x 1 block    c=0.75 cq=0.0 g=+0.0 d=-1.0: implied -17.5 pts, SE 10.3, power .05 0.30 .025 0.21
+camera +30         min: 40 layouts x 1 block    c=0.75 cq=0.0 g=+0.0 d=-1.5: implied -23.1 pts, SE 10.6, power .05 0.53 .025 0.41
+camera +30         min: 40 layouts x 1 block    c=0.75 cq=0.0 g=+0.0 d=-2.0: implied -26.9 pts, SE 10.8, power .05 0.69 .025 0.57
+camera +30         min: 40 layouts x 1 block    c=0.75 cq=0.5 g=+0.0 d=+0.0: implied  -0.0 pts, SE  6.5, power .05 0.01 .025 0.01
+camera +30         min: 40 layouts x 1 block    c=0.75 cq=0.5 g=+0.0 d=-0.5: implied  -9.8 pts, SE  7.8, power .05 0.14 .025 0.08
+camera +30         min: 40 layouts x 1 block    c=0.75 cq=0.5 g=+0.0 d=-1.0: implied -17.4 pts, SE  8.6, power .05 0.43 .025 0.33
+camera +30         min: 40 layouts x 1 block    c=0.75 cq=0.5 g=+0.0 d=-1.5: implied -23.1 pts, SE  9.2, power .05 0.67 .025 0.56
+camera +30         min: 40 layouts x 1 block    c=0.75 cq=0.5 g=+0.0 d=-2.0: implied -26.9 pts, SE  9.5, power .05 0.80 .025 0.71
+camera +30         min: 40 layouts x 1 block    c=0.75 cq=0.9 g=+0.0 d=+0.0: implied  -0.0 pts, SE  2.4, power .05 0.00 .025 0.00
+camera +30         min: 40 layouts x 1 block    c=0.75 cq=0.9 g=+0.0 d=-0.5: implied  -9.8 pts, SE  5.5, power .05 0.20 .025 0.10
+camera +30         min: 40 layouts x 1 block    c=0.75 cq=0.9 g=+0.0 d=-1.0: implied -17.5 pts, SE  7.0, power .05 0.62 .025 0.49
+camera +30         min: 40 layouts x 1 block    c=0.75 cq=0.9 g=+0.0 d=-1.5: implied -23.1 pts, SE  7.8, power .05 0.85 .025 0.74
+camera +30         min: 40 layouts x 1 block    c=0.75 cq=0.9 g=+0.0 d=-2.0: implied -26.9 pts, SE  8.5, power .05 0.95 .025 0.91
+camera +30         min: 40 layouts x 1 block    c=0.75 cq=0.5 g=-0.5 d=+0.0: implied  -0.0 pts, SE  8.7, power .05 0.02 .025 0.01
+camera +30         min: 40 layouts x 1 block    c=0.75 cq=0.5 g=-0.5 d=-0.5: implied  -7.7 pts, SE  9.3, power .05 0.08 .025 0.04
+camera +30         min: 40 layouts x 1 block    c=0.75 cq=0.5 g=-0.5 d=-1.0: implied -13.3 pts, SE  9.8, power .05 0.19 .025 0.13
+camera +30         min: 40 layouts x 1 block    c=0.75 cq=0.5 g=-0.5 d=-1.5: implied -17.2 pts, SE 10.1, power .05 0.31 .025 0.20
+camera +30         min: 40 layouts x 1 block    c=0.75 cq=0.5 g=-0.5 d=-2.0: implied -19.7 pts, SE 10.3, power .05 0.40 .025 0.30
+camera +30         20 layouts x 2 blocks        c=0.75 cq=0.0 g=+0.0 d=+0.0: implied  -0.0 pts, SE  9.2, power .05 0.03 .025 0.01
+camera +30         20 layouts x 2 blocks        c=0.75 cq=0.0 g=+0.0 d=-0.5: implied  -9.8 pts, SE  9.8, power .05 0.10 .025 0.04
+camera +30         20 layouts x 2 blocks        c=0.75 cq=0.0 g=+0.0 d=-1.0: implied -17.4 pts, SE 10.6, power .05 0.28 .025 0.19
+camera +30         20 layouts x 2 blocks        c=0.75 cq=0.0 g=+0.0 d=-1.5: implied -23.1 pts, SE 11.2, power .05 0.48 .025 0.35
+camera +30         20 layouts x 2 blocks        c=0.75 cq=0.0 g=+0.0 d=-2.0: implied -27.0 pts, SE 11.6, power .05 0.62 .025 0.50
+camera +30         20 layouts x 2 blocks        c=0.75 cq=0.5 g=+0.0 d=+0.0: implied  -0.0 pts, SE  6.5, power .05 0.01 .025 0.00
+camera +30         20 layouts x 2 blocks        c=0.75 cq=0.5 g=+0.0 d=-0.5: implied  -9.8 pts, SE  7.9, power .05 0.12 .025 0.07
+camera +30         20 layouts x 2 blocks        c=0.75 cq=0.5 g=+0.0 d=-1.0: implied -17.5 pts, SE  9.0, power .05 0.39 .025 0.26
+camera +30         20 layouts x 2 blocks        c=0.75 cq=0.5 g=+0.0 d=-1.5: implied -23.1 pts, SE  9.8, power .05 0.62 .025 0.48
+camera +30         20 layouts x 2 blocks        c=0.75 cq=0.5 g=+0.0 d=-2.0: implied -26.9 pts, SE 10.4, power .05 0.76 .025 0.65
+camera +30         20 layouts x 2 blocks        c=0.75 cq=0.9 g=+0.0 d=+0.0: implied  -0.0 pts, SE  2.5, power .05 0.00 .025 0.00
+camera +30         20 layouts x 2 blocks        c=0.75 cq=0.9 g=+0.0 d=-0.5: implied  -9.8 pts, SE  5.7, power .05 0.14 .025 0.07
+camera +30         20 layouts x 2 blocks        c=0.75 cq=0.9 g=+0.0 d=-1.0: implied -17.4 pts, SE  7.5, power .05 0.57 .025 0.42
+camera +30         20 layouts x 2 blocks        c=0.75 cq=0.9 g=+0.0 d=-1.5: implied -23.1 pts, SE  8.7, power .05 0.81 .025 0.70
+camera +30         20 layouts x 2 blocks        c=0.75 cq=0.9 g=+0.0 d=-2.0: implied -26.9 pts, SE  9.4, power .05 0.90 .025 0.83
+camera +30         20 layouts x 2 blocks        c=0.75 cq=0.5 g=-0.5 d=+0.0: implied  +0.0 pts, SE  8.7, power .05 0.02 .025 0.01
+camera +30         20 layouts x 2 blocks        c=0.75 cq=0.5 g=-0.5 d=-0.5: implied  -7.7 pts, SE  9.4, power .05 0.06 .025 0.03
+camera +30         20 layouts x 2 blocks        c=0.75 cq=0.5 g=-0.5 d=-1.0: implied -13.4 pts, SE  9.9, power .05 0.19 .025 0.12
+camera +30         20 layouts x 2 blocks        c=0.75 cq=0.5 g=-0.5 d=-1.5: implied -17.2 pts, SE 10.4, power .05 0.28 .025 0.17
+camera +30         20 layouts x 2 blocks        c=0.75 cq=0.5 g=-0.5 d=-2.0: implied -19.8 pts, SE 10.7, power .05 0.35 .025 0.23
+camera +30         full: 40 layouts x 2 blocks  c=0.75 cq=0.0 g=+0.0 d=+0.0: implied  -0.0 pts, SE  6.6, power .05 0.03 .025 0.01
+camera +30         full: 40 layouts x 2 blocks  c=0.75 cq=0.0 g=+0.0 d=-0.5: implied  -9.8 pts, SE  7.0, power .05 0.23 .025 0.15
+camera +30         full: 40 layouts x 2 blocks  c=0.75 cq=0.0 g=+0.0 d=-1.0: implied -17.5 pts, SE  7.5, power .05 0.61 .025 0.49
+camera +30         full: 40 layouts x 2 blocks  c=0.75 cq=0.0 g=+0.0 d=-1.5: implied -23.1 pts, SE  7.9, power .05 0.84 .025 0.75
+camera +30         full: 40 layouts x 2 blocks  c=0.75 cq=0.0 g=+0.0 d=-2.0: implied -26.9 pts, SE  8.3, power .05 0.94 .025 0.90
+camera +30         full: 40 layouts x 2 blocks  c=0.75 cq=0.5 g=+0.0 d=+0.0: implied  -0.0 pts, SE  4.6, power .05 0.03 .025 0.01
+camera +30         full: 40 layouts x 2 blocks  c=0.75 cq=0.5 g=+0.0 d=-0.5: implied  -9.8 pts, SE  5.6, power .05 0.35 .025 0.24
+camera +30         full: 40 layouts x 2 blocks  c=0.75 cq=0.5 g=+0.0 d=-1.0: implied -17.5 pts, SE  6.4, power .05 0.77 .025 0.67
+camera +30         full: 40 layouts x 2 blocks  c=0.75 cq=0.5 g=+0.0 d=-1.5: implied -23.1 pts, SE  7.0, power .05 0.95 .025 0.91
+camera +30         full: 40 layouts x 2 blocks  c=0.75 cq=0.5 g=+0.0 d=-2.0: implied -27.0 pts, SE  7.4, power .05 0.99 .025 0.97
+camera +30         full: 40 layouts x 2 blocks  c=0.75 cq=0.9 g=+0.0 d=+0.0: implied  -0.0 pts, SE  2.0, power .05 0.00 .025 0.00
+camera +30         full: 40 layouts x 2 blocks  c=0.75 cq=0.9 g=+0.0 d=-0.5: implied  -9.8 pts, SE  4.1, power .05 0.61 .025 0.47
+camera +30         full: 40 layouts x 2 blocks  c=0.75 cq=0.9 g=+0.0 d=-1.0: implied -17.4 pts, SE  5.3, power .05 0.96 .025 0.93
+camera +30         full: 40 layouts x 2 blocks  c=0.75 cq=0.9 g=+0.0 d=-1.5: implied -23.1 pts, SE  6.2, power .05 1.00 .025 0.99
+camera +30         full: 40 layouts x 2 blocks  c=0.75 cq=0.9 g=+0.0 d=-2.0: implied -26.9 pts, SE  6.7, power .05 1.00 .025 1.00
+camera +30         full: 40 layouts x 2 blocks  c=0.75 cq=0.5 g=-0.5 d=+0.0: implied  -0.0 pts, SE  6.2, power .05 0.03 .025 0.01
+camera +30         full: 40 layouts x 2 blocks  c=0.75 cq=0.5 g=-0.5 d=-0.5: implied  -7.7 pts, SE  6.6, power .05 0.15 .025 0.09
+camera +30         full: 40 layouts x 2 blocks  c=0.75 cq=0.5 g=-0.5 d=-1.0: implied -13.3 pts, SE  7.1, power .05 0.39 .025 0.28
+camera +30         full: 40 layouts x 2 blocks  c=0.75 cq=0.5 g=-0.5 d=-1.5: implied -17.2 pts, SE  7.4, power .05 0.61 .025 0.48
+camera +30         full: 40 layouts x 2 blocks  c=0.75 cq=0.5 g=-0.5 d=-2.0: implied -19.7 pts, SE  7.6, power .05 0.72 .025 0.61
+lighting 0.15/1.6  min: 40 layouts x 1 block    c=0.75 cq=0.0 g=+0.0 d=+0.0: implied  -0.0 pts, SE  7.7, power .05 0.03 .025 0.02
+lighting 0.15/1.6  min: 40 layouts x 1 block    c=0.75 cq=0.0 g=+0.0 d=-0.5: implied  -8.7 pts, SE  8.1, power .05 0.15 .025 0.08
+lighting 0.15/1.6  min: 40 layouts x 1 block    c=0.75 cq=0.0 g=+0.0 d=-1.0: implied -17.7 pts, SE  8.9, power .05 0.49 .025 0.38
+lighting 0.15/1.6  min: 40 layouts x 1 block    c=0.75 cq=0.0 g=+0.0 d=-1.5: implied -26.4 pts, SE  9.5, power .05 0.80 .025 0.72
+lighting 0.15/1.6  min: 40 layouts x 1 block    c=0.75 cq=0.0 g=+0.0 d=-2.0: implied -34.2 pts, SE 10.2, power .05 0.95 .025 0.91
+lighting 0.15/1.6  min: 40 layouts x 1 block    c=0.75 cq=0.5 g=+0.0 d=+0.0: implied  -0.0 pts, SE  5.3, power .05 0.02 .025 0.01
+lighting 0.15/1.6  min: 40 layouts x 1 block    c=0.75 cq=0.5 g=+0.0 d=-0.5: implied  -8.7 pts, SE  6.2, power .05 0.24 .025 0.16
+lighting 0.15/1.6  min: 40 layouts x 1 block    c=0.75 cq=0.5 g=+0.0 d=-1.0: implied -17.7 pts, SE  7.2, power .05 0.68 .025 0.58
+lighting 0.15/1.6  min: 40 layouts x 1 block    c=0.75 cq=0.5 g=+0.0 d=-1.5: implied -26.3 pts, SE  8.1, power .05 0.93 .025 0.88
+lighting 0.15/1.6  min: 40 layouts x 1 block    c=0.75 cq=0.5 g=+0.0 d=-2.0: implied -34.2 pts, SE  9.0, power .05 0.99 .025 0.98
+lighting 0.15/1.6  min: 40 layouts x 1 block    c=0.75 cq=0.9 g=+0.0 d=+0.0: implied  -0.0 pts, SE  2.1, power .05 0.00 .025 0.00
+lighting 0.15/1.6  min: 40 layouts x 1 block    c=0.75 cq=0.9 g=+0.0 d=-0.5: implied  -8.7 pts, SE  4.1, power .05 0.47 .025 0.34
+lighting 0.15/1.6  min: 40 layouts x 1 block    c=0.75 cq=0.9 g=+0.0 d=-1.0: implied -17.7 pts, SE  5.6, power .05 0.93 .025 0.89
+lighting 0.15/1.6  min: 40 layouts x 1 block    c=0.75 cq=0.9 g=+0.0 d=-1.5: implied -26.4 pts, SE  6.8, power .05 1.00 .025 0.99
+lighting 0.15/1.6  min: 40 layouts x 1 block    c=0.75 cq=0.9 g=+0.0 d=-2.0: implied -34.2 pts, SE  7.9, power .05 1.00 .025 1.00
+lighting 0.15/1.6  min: 40 layouts x 1 block    c=0.75 cq=0.5 g=-0.5 d=+0.0: implied  +1.0 pts, SE  7.3, power .05 0.03 .025 0.01
+lighting 0.15/1.6  min: 40 layouts x 1 block    c=0.75 cq=0.5 g=-0.5 d=-0.5: implied  -7.9 pts, SE  7.8, power .05 0.15 .025 0.09
+lighting 0.15/1.6  min: 40 layouts x 1 block    c=0.75 cq=0.5 g=-0.5 d=-1.0: implied -16.6 pts, SE  8.4, power .05 0.46 .025 0.35
+lighting 0.15/1.6  min: 40 layouts x 1 block    c=0.75 cq=0.5 g=-0.5 d=-1.5: implied -24.4 pts, SE  9.0, power .05 0.78 .025 0.68
+lighting 0.15/1.6  min: 40 layouts x 1 block    c=0.75 cq=0.5 g=-0.5 d=-2.0: implied -31.0 pts, SE  9.6, power .05 0.92 .025 0.87
+lighting 0.15/1.6  20 layouts x 2 blocks        c=0.75 cq=0.0 g=+0.0 d=+0.0: implied  -0.0 pts, SE  7.5, power .05 0.03 .025 0.01
+lighting 0.15/1.6  20 layouts x 2 blocks        c=0.75 cq=0.0 g=+0.0 d=-0.5: implied  -8.7 pts, SE  8.3, power .05 0.15 .025 0.10
+lighting 0.15/1.6  20 layouts x 2 blocks        c=0.75 cq=0.0 g=+0.0 d=-1.0: implied -17.7 pts, SE  9.2, power .05 0.45 .025 0.31
+lighting 0.15/1.6  20 layouts x 2 blocks        c=0.75 cq=0.0 g=+0.0 d=-1.5: implied -26.3 pts, SE 10.4, power .05 0.77 .025 0.67
+lighting 0.15/1.6  20 layouts x 2 blocks        c=0.75 cq=0.0 g=+0.0 d=-2.0: implied -34.1 pts, SE 11.5, power .05 0.93 .025 0.88
+lighting 0.15/1.6  20 layouts x 2 blocks        c=0.75 cq=0.5 g=+0.0 d=+0.0: implied  +0.0 pts, SE  5.4, power .05 0.02 .025 0.01
+lighting 0.15/1.6  20 layouts x 2 blocks        c=0.75 cq=0.5 g=+0.0 d=-0.5: implied  -8.7 pts, SE  6.3, power .05 0.21 .025 0.13
+lighting 0.15/1.6  20 layouts x 2 blocks        c=0.75 cq=0.5 g=+0.0 d=-1.0: implied -17.7 pts, SE  7.7, power .05 0.67 .025 0.54
+lighting 0.15/1.6  20 layouts x 2 blocks        c=0.75 cq=0.5 g=+0.0 d=-1.5: implied -26.4 pts, SE  9.1, power .05 0.91 .025 0.84
+lighting 0.15/1.6  20 layouts x 2 blocks        c=0.75 cq=0.5 g=+0.0 d=-2.0: implied -34.1 pts, SE 10.4, power .05 0.99 .025 0.96
+lighting 0.15/1.6  20 layouts x 2 blocks        c=0.75 cq=0.9 g=+0.0 d=+0.0: implied  -0.0 pts, SE  2.1, power .05 0.00 .025 0.00
+lighting 0.15/1.6  20 layouts x 2 blocks        c=0.75 cq=0.9 g=+0.0 d=-0.5: implied  -8.7 pts, SE  4.3, power .05 0.43 .025 0.28
+lighting 0.15/1.6  20 layouts x 2 blocks        c=0.75 cq=0.9 g=+0.0 d=-1.0: implied -17.7 pts, SE  6.2, power .05 0.90 .025 0.84
+lighting 0.15/1.6  20 layouts x 2 blocks        c=0.75 cq=0.9 g=+0.0 d=-1.5: implied -26.4 pts, SE  8.0, power .05 0.99 .025 0.98
+lighting 0.15/1.6  20 layouts x 2 blocks        c=0.75 cq=0.9 g=+0.0 d=-2.0: implied -34.2 pts, SE  9.6, power .05 1.00 .025 1.00
+lighting 0.15/1.6  20 layouts x 2 blocks        c=0.75 cq=0.5 g=-0.5 d=+0.0: implied  +1.0 pts, SE  7.3, power .05 0.04 .025 0.02
+lighting 0.15/1.6  20 layouts x 2 blocks        c=0.75 cq=0.5 g=-0.5 d=-0.5: implied  -7.9 pts, SE  7.8, power .05 0.14 .025 0.08
+lighting 0.15/1.6  20 layouts x 2 blocks        c=0.75 cq=0.5 g=-0.5 d=-1.0: implied -16.6 pts, SE  8.8, power .05 0.43 .025 0.32
+lighting 0.15/1.6  20 layouts x 2 blocks        c=0.75 cq=0.5 g=-0.5 d=-1.5: implied -24.4 pts, SE  9.8, power .05 0.73 .025 0.62
+lighting 0.15/1.6  20 layouts x 2 blocks        c=0.75 cq=0.5 g=-0.5 d=-2.0: implied -30.9 pts, SE 10.8, power .05 0.90 .025 0.82
+lighting 0.15/1.6  full: 40 layouts x 2 blocks  c=0.75 cq=0.0 g=+0.0 d=+0.0: implied  -0.0 pts, SE  5.4, power .05 0.04 .025 0.02
+lighting 0.15/1.6  full: 40 layouts x 2 blocks  c=0.75 cq=0.0 g=+0.0 d=-0.5: implied  -8.7 pts, SE  5.9, power .05 0.29 .025 0.19
+lighting 0.15/1.6  full: 40 layouts x 2 blocks  c=0.75 cq=0.0 g=+0.0 d=-1.0: implied -17.7 pts, SE  6.6, power .05 0.78 .025 0.68
+lighting 0.15/1.6  full: 40 layouts x 2 blocks  c=0.75 cq=0.0 g=+0.0 d=-1.5: implied -26.4 pts, SE  7.4, power .05 0.99 .025 0.96
+lighting 0.15/1.6  full: 40 layouts x 2 blocks  c=0.75 cq=0.0 g=+0.0 d=-2.0: implied -34.1 pts, SE  8.2, power .05 1.00 .025 1.00
+lighting 0.15/1.6  full: 40 layouts x 2 blocks  c=0.75 cq=0.5 g=+0.0 d=+0.0: implied  -0.0 pts, SE  3.8, power .05 0.03 .025 0.02
+lighting 0.15/1.6  full: 40 layouts x 2 blocks  c=0.75 cq=0.5 g=+0.0 d=-0.5: implied  -8.7 pts, SE  4.6, power .05 0.44 .025 0.32
+lighting 0.15/1.6  full: 40 layouts x 2 blocks  c=0.75 cq=0.5 g=+0.0 d=-1.0: implied -17.7 pts, SE  5.5, power .05 0.93 .025 0.88
+lighting 0.15/1.6  full: 40 layouts x 2 blocks  c=0.75 cq=0.5 g=+0.0 d=-1.5: implied -26.3 pts, SE  6.5, power .05 1.00 .025 1.00
+lighting 0.15/1.6  full: 40 layouts x 2 blocks  c=0.75 cq=0.5 g=+0.0 d=-2.0: implied -34.2 pts, SE  7.5, power .05 1.00 .025 1.00
+lighting 0.15/1.6  full: 40 layouts x 2 blocks  c=0.75 cq=0.9 g=+0.0 d=+0.0: implied  -0.0 pts, SE  1.6, power .05 0.00 .025 0.00
+lighting 0.15/1.6  full: 40 layouts x 2 blocks  c=0.75 cq=0.9 g=+0.0 d=-0.5: implied  -8.7 pts, SE  3.1, power .05 0.83 .025 0.74
+lighting 0.15/1.6  full: 40 layouts x 2 blocks  c=0.75 cq=0.9 g=+0.0 d=-1.0: implied -17.7 pts, SE  4.4, power .05 1.00 .025 1.00
+lighting 0.15/1.6  full: 40 layouts x 2 blocks  c=0.75 cq=0.9 g=+0.0 d=-1.5: implied -26.4 pts, SE  5.7, power .05 1.00 .025 1.00
+lighting 0.15/1.6  full: 40 layouts x 2 blocks  c=0.75 cq=0.9 g=+0.0 d=-2.0: implied -34.2 pts, SE  6.8, power .05 1.00 .025 1.00
+lighting 0.15/1.6  full: 40 layouts x 2 blocks  c=0.75 cq=0.5 g=-0.5 d=+0.0: implied  +1.0 pts, SE  5.2, power .05 0.04 .025 0.02
+lighting 0.15/1.6  full: 40 layouts x 2 blocks  c=0.75 cq=0.5 g=-0.5 d=-0.5: implied  -8.0 pts, SE  5.6, power .05 0.25 .025 0.18
+lighting 0.15/1.6  full: 40 layouts x 2 blocks  c=0.75 cq=0.5 g=-0.5 d=-1.0: implied -16.6 pts, SE  6.3, power .05 0.76 .025 0.66
+lighting 0.15/1.6  full: 40 layouts x 2 blocks  c=0.75 cq=0.5 g=-0.5 d=-1.5: implied -24.4 pts, SE  7.0, power .05 0.97 .025 0.94
+lighting 0.15/1.6  full: 40 layouts x 2 blocks  c=0.75 cq=0.5 g=-0.5 d=-2.0: implied -31.0 pts, SE  7.7, power .05 1.00 .025 1.00
