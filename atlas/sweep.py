@@ -277,7 +277,7 @@ def run_sweep(cfg: SweepConfig, run_dir: Path, repo: Path, resume: bool = False,
     far recorded, and --resume continues the run later. Not part of the config, so it may change on resume."""
     run_dir.mkdir(parents=True, exist_ok=True)
     log_path = run_dir / "episodes.jsonl"
-    done = {}
+    done, done_lines = {}, {}
     if log_path.exists():
         if not resume:
             raise SystemExit(f"{run_dir} already has episodes; pass --resume to continue it, or pick a new --run-id")
@@ -286,6 +286,7 @@ def run_sweep(cfg: SweepConfig, run_dir: Path, repo: Path, resume: bool = False,
                 e = json.loads(line)
                 if (run_dir / "episodes" / e["episode_id"] / "meta.json").exists():
                     done[e["episode_id"]] = e
+                    done_lines[e["episode_id"]] = line
     session = {"git": git_state(repo), "started": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "skipped": len(done)}
     header_path = run_dir / "run.json"
     if header_path.exists():
@@ -319,6 +320,12 @@ def run_sweep(cfg: SweepConfig, run_dir: Path, repo: Path, resume: bool = False,
     results = list(done.values())
     walls = []
     t_session = time.perf_counter()
+    # Episodes re-run because their meta.json is missing must not stay logged twice: keep only the done ones.
+    kept = "".join(v + "\n" for v in done_lines.values())
+    if log_path.exists() and log_path.read_text() != kept:
+        tmp = log_path.with_name(log_path.name + ".tmp")
+        tmp.write_text(kept)
+        tmp.replace(log_path)
     with open(log_path, "a") as log:
         for level, init_state, r in todo:
             if deadline is not None and time.time() + reserve_s > deadline:

@@ -589,9 +589,6 @@ def test_resume_reruns_a_logged_episode_whose_files_are_missing(sweep, harness):
     assert harness.header()["sessions"][1]["skipped"] == 3
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: run_sweep re-runs a logged episode whose meta.json is missing but "
-                   "keeps its stale line in episodes.jsonl, so the log (read as-is by summarize.py and counted by "
-                   "overnight.sh's done_count) holds that episode twice")
 def test_resume_leaves_one_log_line_per_episode(sweep, harness):
     cfg = _cfg(sweep)
     planned = [sweep.episode_id(cfg, *p) for p in sweep.plan(cfg)]
