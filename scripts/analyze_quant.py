@@ -1,0 +1,335 @@
+"""Pre-registered analysis of the quantisation x distribution-shift experiment
+(paper/quantization-robustness/PREREG.md). Reads run_sweep.py's episodes.jsonl; runs no policy.
+
+  python scripts/analyze_quant.py --arm fp32=RUN[,RUN...] --arm int8=RUN[,...] --arm int4=RUN[,...] \
+      [--control fp32] [--factor camera] [--shift 20 30] [--runs-dir ~/vla-atlas-data/runs] [--out FILE.json]
+  python scripts/analyze_quant.py --repro RUN_A RUN_B     # same cells, same actions? (the reuse check)
+
+A cell is (factor level, initial state, seed). Every factor's stock level (camera 0, lighting 1.0) renders the
+same unmodified scene, so stock episodes from any factor are one cell ("stock"); PREREG.md records the check that
+made this safe (identical actions across factors). A block is (initial state = layout, seed). One arm's episodes
+of one block at the stock level and at every shift level form a complete block for that arm.
+
+Primary statistic (PREREG.md, "Primary test"), for a quantised arm q against the control arm f:
+  for every block b complete in both arms, with S the shift levels and k = |S|,
+      d_b = sum_{l in S} (Y_q(b,l) - Y_f(b,l)) - k (Y_q(b,stock) - Y_f(b,stock))      (an integer)
+  T_i  = sum of d_b over the blocks of layout i
+  estimate  Delta = sum_b d_b / (k * n_blocks): how much more (negative) or less (positive) success the quantised
+            arm loses under the shift than the control, in success-rate units
+  p         two-sided sign-flip permutation over layouts: P(|sum_i e_i T_i| >= |sum_i T_i|), e_i = +-1;
+            exact enumeration up to 20 layouts, otherwise 10^6 random sign vectors (seeded), p = (1 + hits) / (1 + N)
+  interval  95% cluster bootstrap over layouts (10,000 draws, seeded), percentile.
+Sensitivity (logit scale): conditional logistic regression stratified by block, covariates quant, shift,
+quant x shift; Wald test of the interaction with a layout-clustered sandwich variance.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+
+REPO = Path(__file__).resolve().parents[1]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from atlas.factors import FACTORS  # noqa: E402
+
+STOCK = "stock"
+EXACT_MAX_LAYOUTS = 20
+MC_FLIPS = 1_000_000
+BOOT = 10_000
+Z = 1.959963984540054
+
+
+# --- loading -----------------------------------------------------------------------------------------------
+def cell_level(e: dict) -> object:
+    """The level key of an episode: "stock" for any factor's stock level, else (factor, level)."""
+    f = FACTORS[e["factor"]]
+    return STOCK if float(e["level"]) == f.stock else (e["factor"], float(e["level"]))
+
+
+def read_episodes(run_dir: Path) -> list[dict]:
+    p = run_dir / "episodes.jsonl"
+    if not p.exists():
+        raise SystemExit(f"no episodes.jsonl in {run_dir}")
+    return [json.loads(line) for line in p.read_text().splitlines() if line.strip()]
+
+
+def cells(episodes: list[dict], label: str = "") -> dict[tuple, dict]:
+    """{(level key, init_state, seed): episode}. A cell recorded twice must agree on success and n_steps
+    (episodes are deterministic given the cell, the weights and the code); disagreement is an error."""
+    out: dict[tuple, dict] = {}
+    for e in episodes:
+        k = (cell_level(e), int(e["init_state"]), int(e["seed"]))
+        if k in out:
+            a = out[k]
+            if (bool(a["success"]), a["n_steps"]) != (bool(e["success"]), e["n_steps"]):
+                raise ValueError(f"{label}: cell {k} recorded twice with different outcomes "
+                                 f"({a['episode_id']}: {a['success']}/{a['n_steps']} vs "
+                                 f"{e['episode_id']}: {e['success']}/{e['n_steps']}): determinism broken")
+            continue
+        out[k] = e
+    return out
+
+
+def load_arm(spec: list[str], runs_dir: Path, label: str) -> dict[tuple, bool]:
+    eps: list[dict] = []
+    for rid in spec:
+        eps += read_episodes(runs_dir / rid)
+    return {k: bool(e["success"]) for k, e in cells(eps, label).items()}
+
+
+# --- the primary statistic ---------------------------------------------------------------------------------
+def shift_keys(factor: str, shift: list[float]) -> list[tuple]:
+    f = FACTORS[factor]
+    for s in shift:
+        if float(s) == f.stock:
+            raise ValueError(f"shift level {s} is {factor}'s stock level")
+    return [(factor, float(s)) for s in shift]
+
+
+def complete_blocks(ctrl: dict, arm: dict, skeys: list[tuple]) -> list[tuple[int, int]]:
+    """(layout, seed) blocks that both arms recorded at the stock level and at every shift level."""
+    need = [STOCK, *skeys]
+    stock = {(i, s) for (lv, i, s) in ctrl if lv == STOCK} & {(i, s) for (lv, i, s) in arm if lv == STOCK}
+    return sorted(b for b in stock if all((lv, *b) in ctrl and (lv, *b) in arm for lv in need))
+
+
+def block_contrasts(ctrl: dict, arm: dict, skeys: list[tuple]) -> dict[int, list[int]]:
+    """{layout: [d_b for each complete block]} (d_b as in the module docstring)."""
+    k = len(skeys)
+    out: dict[int, list[int]] = defaultdict(list)
+    for i, s in complete_blocks(ctrl, arm, skeys):
+        d = sum(int(arm[(lv, i, s)]) - int(ctrl[(lv, i, s)]) for lv in skeys)
+        d -= k * (int(arm[(STOCK, i, s)]) - int(ctrl[(STOCK, i, s)]))
+        out[i].append(d)
+    return dict(out)
+
+
+def signflip_p(t: np.ndarray, rng: np.random.Generator, exact_max: int = EXACT_MAX_LAYOUTS,
+               mc: int = MC_FLIPS) -> tuple[float, str]:
+    """Two-sided sign-flip p for integer cluster totals t."""
+    t = np.asarray(t, np.int64)
+    n, obs = len(t), abs(int(t.sum()))
+    if n == 0:
+        return 1.0, "none"
+    if n <= exact_max:
+        hits, total, chunk = 0, 2 ** n, 1 << 16
+        bits = np.arange(n)
+        for start in range(0, total, chunk):
+            idx = np.arange(start, min(start + chunk, total))[:, None]
+            signs = 1 - 2 * ((idx >> bits) & 1)
+            hits += int((np.abs(signs @ t) >= obs).sum())
+        return hits / total, "exact"
+    hits, done, chunk = 0, 0, 100_000
+    while done < mc:
+        m = min(chunk, mc - done)
+        signs = rng.choice(np.array([-1, 1], np.int64), size=(m, n))
+        hits += int((np.abs(signs @ t) >= obs).sum())
+        done += m
+    return (1 + hits) / (1 + mc), f"monte carlo ({mc} sign vectors)"
+
+
+def interaction(ctrl: dict, arm: dict, factor: str, shift: list[float], seed: int = 0,
+                exact_max: int = EXACT_MAX_LAYOUTS, mc: int = MC_FLIPS, boot: int = BOOT) -> dict:
+    rng = np.random.default_rng(seed)
+    skeys = shift_keys(factor, shift)
+    k = len(skeys)
+    by_layout = block_contrasts(ctrl, arm, skeys)
+    layouts = sorted(by_layout)
+    n_blocks = sum(len(v) for v in by_layout.values())
+    if n_blocks == 0:
+        return {"blocks": 0, "layouts": 0}
+    t = np.array([sum(by_layout[i]) for i in layouts], np.int64)
+    nb = np.array([len(by_layout[i]) for i in layouts], np.int64)
+    p, method = signflip_p(t, rng, exact_max, mc)
+    draws = rng.integers(0, len(layouts), size=(boot, len(layouts)))
+    bs = t[draws].sum(1) / (k * nb[draws].sum(1))
+
+    used = complete_blocks(ctrl, arm, skeys)
+
+    def rates(cs: dict) -> dict:
+        r = {"stock": float(np.mean([cs[(STOCK, *b)] for b in used]))}
+        for lv in skeys:
+            r[f"{lv[0]} {lv[1]:g}"] = float(np.mean([cs[(lv, *b)] for b in used]))
+        r["drop"] = float(np.mean([np.mean([cs[(lv, *b)] for lv in skeys]) - cs[(STOCK, *b)] for b in used]))
+        return r
+
+    return {
+        "factor": factor, "shift": [float(s) for s in shift], "blocks": int(n_blocks), "layouts": len(layouts),
+        "control": rates(ctrl), "quantised": rates(arm),
+        "delta": float(t.sum() / (k * n_blocks)),
+        "delta_ci95_cluster_bootstrap": np.percentile(bs, [2.5, 97.5]).tolist(),
+        "layouts_more_drop": int((t < 0).sum()), "layouts_less_drop": int((t > 0).sum()),
+        "layouts_tied": int((t == 0).sum()),
+        "p_signflip_layouts": float(p), "p_method": method,
+        "T_by_layout": {int(i): int(v) for i, v in zip(layouts, t)},
+    }
+
+
+# --- multiplicity ------------------------------------------------------------------------------------------
+def holm(ps: list[float]) -> list[float]:
+    order = np.argsort(ps, kind="stable")
+    adj, run = [0.0] * len(ps), 0.0
+    for rank, i in enumerate(order):
+        run = max(run, min(1.0, (len(ps) - rank) * ps[i]))
+        adj[i] = run
+    return adj
+
+
+# --- logit-scale sensitivity: conditional logistic regression ----------------------------------------------
+def _stratum(x: np.ndarray, y: np.ndarray, beta: np.ndarray):
+    """log conditional likelihood of one stratum, its score and its observed information (exact, by the
+    elementary-symmetric-function recursion over subsets of size sum(y))."""
+    n, p = x.shape
+    k = int(y.sum())
+    if k == 0 or k == n:
+        return 0.0, np.zeros(p), np.zeros((p, p))
+    w = np.exp(x @ beta)
+    B = np.zeros(k + 1)
+    G = np.zeros((k + 1, p))
+    H = np.zeros((k + 1, p, p))
+    B[0] = 1.0
+    for j in range(n):
+        xj, wj = x[j], w[j]
+        for m in range(min(j + 1, k), 0, -1):
+            H[m] += (H[m - 1] + np.outer(G[m - 1], xj) + np.outer(xj, G[m - 1]) + B[m - 1] * np.outer(xj, xj)) * wj
+            G[m] += (G[m - 1] + B[m - 1] * xj) * wj
+            B[m] += B[m - 1] * wj
+    mean = G[k] / B[k]
+    info = H[k] / B[k] - np.outer(mean, mean)
+    sx = x[y == 1].sum(0)
+    return float(sx @ beta - math.log(B[k])), sx - mean, info
+
+
+def clogit(strata: list[tuple[np.ndarray, np.ndarray]], clusters: list[int], iters: int = 50) -> dict:
+    """Newton-Raphson conditional logit. Returns beta, model and layout-clustered (sandwich) standard errors;
+    "estimable": False when the information is singular or the fit does not converge (separation)."""
+    p = strata[0][0].shape[1]
+    beta = np.zeros(p)
+    for _ in range(iters):
+        score, info = np.zeros(p), np.zeros((p, p))
+        for x, y in strata:
+            _, s, h = _stratum(x, y, beta)
+            score += s
+            info += h
+        try:
+            step = np.linalg.solve(info, score)
+        except np.linalg.LinAlgError:
+            return {"estimable": False}
+        beta = beta + step
+        if np.max(np.abs(step)) < 1e-9:
+            break
+        if np.max(np.abs(beta)) > 25:
+            return {"estimable": False}
+    else:
+        return {"estimable": False}
+    info = np.zeros((p, p))
+    scores: dict[int, np.ndarray] = defaultdict(lambda: np.zeros(p))
+    for (x, y), c in zip(strata, clusters):
+        _, s, h = _stratum(x, y, beta)
+        info += h
+        scores[c] = scores[c] + s
+    if np.min(np.linalg.eigvalsh(info)) <= 1e-8 * max(1.0, float(np.max(np.abs(info)))):
+        return {"estimable": False}
+    inv = np.linalg.inv(info)
+    meat = sum(np.outer(u, u) for u in scores.values())
+    robust = inv @ meat @ inv
+    return {"estimable": True, "beta": beta.tolist(), "se_model": np.sqrt(np.diag(inv)).tolist(),
+            "se_cluster": np.sqrt(np.diag(robust)).tolist()}
+
+
+def logit_interaction(ctrl: dict, arm: dict, factor: str, shift: list[float]) -> dict:
+    """Strata = complete blocks; rows = (arm, level); covariates [quant, shift, quant x shift]."""
+    from scipy.stats import norm
+
+    skeys = shift_keys(factor, shift)
+    strata, clusters = [], []
+    for i, s in complete_blocks(ctrl, arm, skeys):
+        rows, ys = [], []
+        for q, cs in ((0, ctrl), (1, arm)):
+            for lv in [STOCK, *skeys]:
+                sh = 0 if lv == STOCK else 1
+                rows.append([q, sh, q * sh])
+                ys.append(int(cs[(lv, i, s)]))
+        strata.append((np.array(rows, float), np.array(ys)))
+        clusters.append(i)
+    if not strata:
+        return {"estimable": False}
+    fit = clogit(strata, clusters)
+    if not fit["estimable"]:
+        return fit
+    b, se = fit["beta"][2], fit["se_cluster"][2]
+    fit.update({"log_ratio_of_odds_ratios": b, "ci95": [b - Z * se, b + Z * se],
+                "p_wald_cluster": float(2 * norm.sf(abs(b) / se)) if se > 0 else 1.0,
+                "covariates": ["quant", "shift", "quant x shift"]})
+    return fit
+
+
+# --- the reuse check ---------------------------------------------------------------------------------------
+def repro(run_a: Path, run_b: Path) -> dict:
+    """Cells both runs recorded: same success, same n_steps, identical stored actions (meta.json)?"""
+    a = cells(read_episodes(run_a), str(run_a))
+    b = cells(read_episodes(run_b), str(run_b))
+    shared = sorted(set(a) & set(b), key=str)
+    out = {"shared": len(shared), "same_outcome": 0, "identical_actions": 0, "differ": []}
+    for k in shared:
+        ea, eb = a[k], b[k]
+        same = bool(ea["success"]) == bool(eb["success"]) and ea["n_steps"] == eb["n_steps"]
+        acts = [json.loads((r / "episodes" / e["episode_id"] / "meta.json").read_text())["actions"]
+                for r, e in ((run_a, ea), (run_b, eb))]
+        ident = acts[0] == acts[1]
+        out["same_outcome"] += same
+        out["identical_actions"] += ident
+        if not ident:
+            out["differ"].append(str(k))
+    return out
+
+
+# --- the pre-registered tables -----------------------------------------------------------------------------
+def analyse(arms: dict[str, dict], control: str, factor: str, shift: list[float], seed: int = 0) -> dict:
+    rows = {}
+    for name, cs in arms.items():
+        if name == control:
+            continue
+        rows[name] = interaction(arms[control], cs, factor, shift, seed=seed)
+        rows[name]["logit_sensitivity"] = logit_interaction(arms[control], cs, factor, shift)
+    named = [n for n in rows if rows[n].get("blocks")]
+    for n, p in zip(named, holm([rows[n]["p_signflip_layouts"] for n in named])):
+        rows[n]["p_holm"] = p
+    return {"control": control, "factor": factor, "shift": shift, "arms": rows}
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--arm", action="append", default=[], help="NAME=RUN_ID[,RUN_ID...]")
+    ap.add_argument("--control", default="fp32")
+    ap.add_argument("--factor", default="camera", choices=sorted(FACTORS))
+    ap.add_argument("--shift", type=float, nargs="+", default=[20.0, 30.0])
+    ap.add_argument("--runs-dir", type=Path, default=Path.home() / "vla-atlas-data" / "runs")
+    ap.add_argument("--repro", nargs=2, metavar=("RUN_A", "RUN_B"))
+    ap.add_argument("--out", type=Path)
+    a = ap.parse_args(argv)
+    if a.repro:
+        print(json.dumps(repro(a.runs_dir / a.repro[0], a.runs_dir / a.repro[1]), indent=2))
+        return
+    arms = {}
+    for spec in a.arm:
+        name, runs = spec.split("=", 1)
+        arms[name] = load_arm(runs.split(","), a.runs_dir, name)
+    if a.control not in arms or len(arms) < 2:
+        raise SystemExit("need --arm for the control and at least one quantised arm")
+    out = analyse(arms, a.control, a.factor, a.shift)
+    text = json.dumps(out, indent=2)
+    if a.out:
+        a.out.write_text(text + "\n")
+    print(text)
+
+
+if __name__ == "__main__":
+    main()
