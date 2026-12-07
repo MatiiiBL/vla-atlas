@@ -75,6 +75,9 @@ def load_config(path: Path | None, overrides: list[str]) -> TrainConfig:
         raise SystemExit(f"unknown config keys: {sorted(unknown)}")
     if "betas" in raw:
         raw["betas"] = tuple(raw["betas"])
+    for k, v in raw.items():
+        if isinstance(getattr(TrainConfig, k, None), float) and isinstance(v, (int, str)):
+            raw[k] = float(v)  # PyYAML reads 3e-5 (no decimal point) as a string
     return TrainConfig(**raw)
 
 

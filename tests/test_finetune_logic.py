@@ -38,8 +38,6 @@ def test_overrides_win_over_the_config_file(tmp_path):
     assert cfg.renders == "/a/b=c"  # split at the first '=' only
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: train.py:71 parses --set values with PyYAML (YAML 1.1), which reads "
-                   "'3e-5' (no decimal point) as the string '3e-5'; load_config accepts it for a float field")
 def test_override_floats_in_exponent_notation_are_numbers():
     cfg = T.load_config(None, ["lr=3e-5", "min_lr=3e-6"])
     assert cfg.lr == 3e-5 and cfg.min_lr == 3e-6
