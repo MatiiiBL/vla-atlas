@@ -138,8 +138,6 @@ def test_every_reset_reapplies_the_factor_and_reports_the_initial_state_it_used(
     assert sum(e[0] == "apply" for e in sim.log) == 2
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: atlas_init_state_id() does not wrap; LiberoEnv used init_state_id % "
-                   "len(_init_states), so a first_init_state past the stored states is recorded as a new layout")
 def test_the_initial_state_recorded_is_the_one_used_when_the_id_wraps(ready):
     env, sim = ready(factor="lighting", level=1.0, episode_index=53)  # 50 stored states, as in LIBERO-Spatial
     env.reset(seed=0)
