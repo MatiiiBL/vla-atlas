@@ -239,6 +239,25 @@ def test_git_state_flags_renames_and_quoted_paths_in_code(sweep, repo, change):
     assert sweep.git_state(repo)["dirty_code"] is True
 
 
+@needs_git
+@pytest.mark.parametrize("moved", ["out_of_code", "docs_then_code_edit"])
+def test_git_state_sees_intent_to_add_renames(sweep, repo, moved):
+    # `git add -N` on a moved file makes git report " R new\0old\0" (rename in the second column).
+    if moved == "out_of_code":
+        (repo / "atlas").mkdir(exist_ok=True)
+        (repo / "atlas" / "foo.py").write_text("x\n")
+        _git(repo, "add", "atlas/foo.py")
+        _git(repo, "commit", "-qm", "foo")
+        (repo / "atlas" / "foo.py").rename(repo / "docs" / "foo.py")
+        _git(repo, "add", "-N", "docs/foo.py")
+    else:
+        (repo / "docs" / "notes.md").rename(repo / "docs" / "A_notes.md")
+        _git(repo, "add", "-N", "docs/A_notes.md")
+        (repo / "atlas").mkdir(exist_ok=True)
+        (repo / "atlas" / "edited.py").write_text("x\n")
+    assert sweep.git_state(repo)["dirty_code"] is True
+
+
 def test_machine_info_survives_missing_sysctl(sweep, monkeypatch):
     def no_sysctl(*a, **k):
         raise FileNotFoundError("sysctl")

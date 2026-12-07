@@ -103,7 +103,7 @@ def git_state(repo: Path) -> dict[str, str | bool | list]:
     for e in entries:
         if e:
             changed.append(e[3:])
-            if e[0] in "RC":
+            if "R" in e[:2] or "C" in e[:2]:  # either column: " R" is an intent-to-add rename
                 changed.append(next(entries))
     code = [f for f in changed if any(f == c or f.startswith(c + "/") for c in CODE_PATHS)]
     return {"commit": rev.stdout.strip(), "dirty": bool(changed), "dirty_code": bool(code), "changed": changed}
