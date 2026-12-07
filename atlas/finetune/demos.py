@@ -78,6 +78,9 @@ def main() -> None:
         out = a.out / f"{task_name(path)}.npz"
         if out.exists():
             print("have", out.name)
+            z = np.load(out)
+            summary[str(z["task_name"])] = {"demos": len(z["lengths"]), "steps_kept": int(z["lengths"].sum()),
+                                            "steps_raw": int(z["lengths_raw"].sum())}
             continue
         d = extract_file(path)
         tmp = out.with_suffix(".tmp.npz")

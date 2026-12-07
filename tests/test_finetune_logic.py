@@ -408,8 +408,6 @@ def test_extraction_writes_one_npz_per_task_and_skips_finished_ones(tmp_path, fa
     run_demos(monkeypatch, src, out)
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: demos.py:76-90 build the summary from this session's tasks only, "
-                   "so after an interrupted extraction extract_summary.json leaves out the tasks done earlier")
 def test_resumed_extraction_summary_covers_every_task(tmp_path, fake_h5py, monkeypatch):
     src, out = tmp_path / "src", tmp_path / "out"
     src.mkdir()
