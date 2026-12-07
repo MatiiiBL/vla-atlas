@@ -1,6 +1,6 @@
 # vla-atlas
 
-Where do vision-language-action models break? A scene generator, a failure
+Where do vision-language-action models break? Scene perturbations, a failure
 atlas and a browser viewer.
 
 The project runs a small open VLA in simulation, changes one thing about the
@@ -12,7 +12,7 @@ to single episodes in a browser.
 episodes, 20 initial states × 2 seeds), lighting (160
 episodes on 4 initial states × 8 seeds, replicated with 180 on 20 × 3) and the target bowl's colour with and
 without the colour named in the instruction (540 episodes, 20 initial states
-× 3 seeds), plus the first slices, a 10-episode calibration and a
+× 3 seeds), plus the first slices, a 4-episode background test, a 10-episode calibration and a
 repeatability check. Everything else is planned in [PLAN.md](PLAN.md), which
 also gives the evidence for each choice below.
 
@@ -66,7 +66,7 @@ also gives the evidence for each choice below.
 
 ## Results
 
-A one-page summary with charts is in [`docs/findings.html`](docs/findings.html) (rebuilt by
+A one-page summary with charts is in [`docs/findings.html`](docs/findings.html) (open it locally; GitHub shows its source; rebuilt by
 `scripts/findings_page.py` from each run's `analysis.json`).
 
 All numbers below come from an Apple M4 MacBook Air (Mac16,12, 16 GB, macOS
@@ -323,14 +323,14 @@ states 0–19 are used, with seeds 1000 + state + 1000 × repeat at every level.
 | green | 29/60 | 48% (36–61%) | **−22 pts (−35 to −8)** | 0.017 (0.13) |
 | blue | 39/60 | 65% (52–76%) | −5 pts (−17 to +7) | 0.59 (1) |
 | yellow | 40/60 | 67% (54–77%) | −3 pts (−13 to +7) | 0.77 (1) |
-| red, said | 38/60 | 63% (51–74%) | −7 pts (−20 to +5) | 0.47 (1) |
+| red, said | 38/60 | 63% (51–74%) | −7 pts (−20 to +5) | 0.46 (1) |
 | green, said | 33/60 | 55% (42–67%) | −15 pts (−27 to −3) | 0.047 (0.33) |
 | blue, said | 42/60 | 70% (57–80%) | 0 pts (−12 to +12) | 1 (1) |
 | yellow, said | 46/60 | 77% (65–86%) | +7 pts (−3 to +17) | 0.36 (1) |
 
 What this shows:
 
-- **Recolouring the target bowl mostly does not matter.** Red, blue and
+- **Recolouring the target bowl showed no clear effect.** Red, blue and
   yellow stay within 7 points of stock in both arms, and their intervals
   are centred near zero. Pooled over the four colours, the stock instruction
   loses 9 points (70% to 61%; −18 to +0.4; p = 0.10).
@@ -353,7 +353,7 @@ What this shows:
 
 ### Follow-up: green on 3 fresh seeds (did not replicate)
 
-`results/colour3-green-3x20x3/` (commit `970fd4b`, 180 episodes, 2026-12-04
+`results/colour3-green-3x20x3/` (commit `2ea12c3`, 180 episodes, 2026-12-04
 00:00–04:34). It ran stock, green and green-said on the same 20 initial
 states, with 3 new seeds (4000 + state + 1000 × repeat) that the colour
 experiment had not used. It was set to stop at 07:45 and did not need to.
@@ -431,10 +431,10 @@ layouts it was −44 points).
 
 - **Dim light does not help.** On 20 layouts 0.15× is level with stock
   (+2 points; it won 9 pairs and lost 8). The +28 points measured on 4
-  layouts came from those layouts. On initial states 0–3, this run again
-  has dim well ahead (11/12 against stock's 6/12). On states 4–19 dim is
-  slightly behind (32/48 against 36/48). It was a property of a few
-  layouts, not of the model.
+  layouts came from those layouts. On initial states 0–3 this run replays
+  12 pairs of the 4-layout run exactly, so dim is ahead there again (11/12
+  against stock's 6/12). On states 4–19 dim is slightly behind (32/48
+  against 36/48): no sign of it on the other 16 layouts.
 - **Bright light may hurt a little.** 1.6× lost 13 pairs and gained 5, −13
   points with an interval just excluding zero. The permutation test gives
   p = 0.09, which is not significant. This is the direction the 4-layout run
@@ -484,7 +484,7 @@ gives **p = 0.007**.
 
 - **Moving the camera hurts, and more the further it moves.** 5° is
   harmless and 10° costs about 12 points. At 20–30° success falls from 70%
-  to under 40%. At 30°, 16 pairs that succeeded at stock failed and 3 went
+  to 38–40%. At 30°, 16 pairs that succeeded at stock failed and 3 went
   the other way.
 - **How strong the evidence is.** This is the first factor in the atlas with
   an effect that is unlikely to be chance once layouts are treated as the
@@ -502,8 +502,8 @@ gives **p = 0.007**.
 - The orbit runs in one direction only (the camera moves left of the robot
   in the scene). The other direction and changes of height or distance are
   untested.
-- The viewer's 3D "policy camera" view still uses the stock camera pose for
-  this run. The recorded policy video shows the moved view.
+- The viewer's 3D "policy camera" view replays each episode's moved camera
+  (from `factor_info`). The recorded policy video shows the same view.
 
 ### Running the long sweeps
 
@@ -562,7 +562,7 @@ python scripts/room_test.py place --yaw -90 --table-at 0.23 -0.19
 python scripts/run_sweep.py --run-id room1-livingroom --factor background --levels 1 --init-states 0 1 2 3
 python scripts/room_test.py report
 
-# The 160-episode lighting sweep, detached (see "Next" above)
+# The 160-episode lighting sweep, detached (see "Running the long sweeps" above)
 scripts/overnight.sh start 23:00
 
 (cd viewer && npm ci)   # the scene packer (Node) needs viewer/node_modules
@@ -578,8 +578,8 @@ served from a subfolder inside an iframe, as a Next.js `public/` folder would se
 packing, from `/deep/sub/new/` in an iframe: deep link, policy view, video and replay all loaded, no errors).
 
 `run_sweep.py` refuses to run with uncommitted changes to the code that
-decides outcomes (`atlas/`, `scripts/`, `pyproject.toml`, `viewer/tools/`),
-so every result names the commit that produced it. `run.json` also lists any
+decides outcomes (`atlas/`, `scripts/`, `pyproject.toml`, `viewer/tools/`)
+unless given `--allow-dirty`, which no run here used, so every result names the commit that produced it. `run.json` also lists any
 other uncommitted file.
 
 ## Layout
@@ -599,7 +599,7 @@ PLAN.md       choices with evidence, milestones, risks, what is out of reach
 
 The question this asks has been studied at a much larger scale:
 [LIBERO-Plus](https://arxiv.org/abs/2510.13626) (seven perturbation
-dimensions, about 10,000 episodes, several models) and
+dimensions, about 10,000 perturbed tasks, several models) and
 [LIBERO-PRO](https://arxiv.org/abs/2510.03827). This project does not
 out-measure them. What it adds is visibility (every episode can be replayed),
 a paired design, and a setup that runs on a 16 GB laptop.
