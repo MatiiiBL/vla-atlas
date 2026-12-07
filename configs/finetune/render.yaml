@@ -1,0 +1,14 @@
+# Primary arm: fine-tune on LIBERO-Spatial demos re-rendered with the policy camera orbited
+# (slot 0 stock, 3 slots stratified over -35..+35 degrees), stock view on 25% of samples.
+# 4000 steps x batch 8 = 32k samples, about 0.6 passes over the 56k training frames.
+# Measured on the M4 Air (2026-12-06, niced, daytime): 3.2-6.9 s/step -> 3.6-7.7 h.
+name: render
+mode: render
+batch_size: 8
+steps: 4000
+lr: 3.0e-5
+min_lr: 3.0e-6
+warmup: 200
+p_stock: 0.25
+val_every: 500
+save_every: 250

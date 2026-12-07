@@ -1,0 +1,10 @@
+# A few steps on a handful of rendered demos: checks the loop, measures s/step and memory. Not a model.
+name: smoke
+mode: render
+batch_size: 8
+steps: 1000
+log_every: 1
+val_every: 1000
+val_samples: 8
+save_every: 4
+num_workers: 2

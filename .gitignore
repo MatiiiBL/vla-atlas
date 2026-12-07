@@ -15,3 +15,5 @@ node_modules/
 viewer/dist/
 viewer/public/data/
 *.egg-info/
+.venv
+.coverage

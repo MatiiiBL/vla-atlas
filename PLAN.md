@@ -228,6 +228,78 @@ complete, paired first-seed data at every angle.
   than the angle.
 - Wilson intervals per level and cluster-bootstrap intervals on differences, as in the earlier runs.
 
+## Camera-robust fine-tuning, analysis fixed in advance (written 2026-12-06, before any training or evaluation)
+
+The atlas found that orbiting the policy camera by 30° drops SmolVLA-LIBERO's success on LIBERO-Spatial task 0
+from 70% to 38% (`camera1`; replication `camera2-7x20x2-fresh` runs the night of 2026-12-06). The follow-up
+asks whether the failure can be trained away on this laptop: continue fine-tuning the same checkpoint on
+LIBERO-Spatial's own demos with the camera moved, then rerun the atlas camera sweep on layouts and seeds that
+neither the demos nor any earlier sweep used.
+
+**Data.** LIBERO-Spatial's 500 human demos (10 tasks × 50, `yifengzhu-hf/LIBERO-datasets`), with OpenVLA's
+no-op filter (62,153 steps kept of 62,250). Each demo's stored MuJoCo states are replayed in the atlas env
+(`atlas/finetune/render.py`) and drawn at 256×256 from 4 camera slots: stock, and three angles drawn one each
+from the thirds of −35..+35°, seeded per demo. The camera is moved by the atlas's own `apply_camera`, and the
+frames and the 8-D state come from lerobot's `canonical_observation`, so a training frame is what the policy
+would be given in that state (a test checks this for the stock slot). Every replayed demo of the first 10 of task 0
+reaches a state that passes LIBERO's success check (one, demo 5, fails it again in its last two states as the
+bowl settles); render.py records this per demo. Demos 9 mod 10 (50) are held out for
+validation loss.
+
+**Arms** (same steps, learning rate, batch, seed; only the images differ; `configs/finetune/`):
+
+| arm | agentview images during fine-tuning |
+| --- | --- |
+| `render` (primary) | a rendered slot: stock on 25% of samples, otherwise one of the three rotated slots |
+| `image` (baseline) | the stock render with a random perspective + affine warp on 75% of samples (no parallax) |
+| `stock` (control) | the stock render only: separates "more fine-tuning" from "camera augmentation" |
+
+Training: from `HuggingFaceVLA/smolvla_libero` with its own settings (action expert and state projection
+train, vision encoder and language model frozen: 97.5M of 604.9M parameters), its own normalisation statistics,
+SmolVLA's flow-matching loss, AdamW (betas 0.9/0.95), learning rate 3e-5 (200 warm-up steps, cosine to 3e-6),
+batch 8, 4000 steps (32k samples, about 0.6 passes over the 56k training frames). The learning rate and step
+count are a guess sized to one night, not tuned: nothing here was tried at full length before the evaluation.
+
+**Evaluation** (`scripts/finetune/overnight.sh`, `STAGE=eval`): the atlas camera sweep, unchanged
+(`scripts/run_sweep.py --factor camera`), at −30, −20, −10, 0, +10, +20, +30°, on LIBERO's stored initial
+states 20–39 of task 0 (never used by a sweep; the nearest demo start is 0.16 away in joint and object
+positions, while demo starts are a median 0.055 from their nearest neighbour, `results/finetune/heldout_check.json`),
+one seed each from base 20000 (seeds 20020–20039, never used), for the stock checkpoint and the `render` arm:
+280 episodes, about 7.5 h at the camera1 mean of 96 s per episode. Layouts 20–29 run for both policies before
+layouts 30–39, so a night cut short still leaves complete pairs.
+
+- **Primary test:** success of `render` against the stock checkpoint, pooled over the six rotated angles
+  (120 paired cells), sign-flip permutation over the 20 initial states, two-sided, α = 0.05
+  (`scripts/finetune/compare_policies.py`). "The failure can be fixed (on this task)" is claimed only if this is
+  significant and positive.
+- **Secondary**, Holm-corrected within each table: each angle, fine-tuned against stock; the |angle| trend
+  test of `camera2` within each policy; the difference in slopes (does the fine-tuned policy fall less with
+  |angle|, same permutation over states).
+- **Cost at the stock view:** the 0° difference with its cluster-bootstrap interval. "No cost at 0°" is
+  claimed only if the interval's lower end is above −15 points; otherwise the cost is reported as measured.
+- **Controls, if a later night allows:** `image` and `stock` arms on the same 280 cells; `render` against each,
+  pooled rotated angles, Holm across the two. Without the `stock` arm, a gain from `render` may come partly from
+  more fine-tuning on these demos rather than from seeing moved cameras, and the write-up must say so.
+- Reported whatever the outcome, with the training curves (`train.jsonl`, held-out loss per camera slot in
+  `val.jsonl`). If training stops before step 4000, the last checkpoint is evaluated and the step is reported.
+- Not claimed by any outcome: robustness on other tasks, at angles beyond ±30°, to other camera moves (height,
+  distance, tilt), or on a real robot. The training angles (±35°) cover the test angles, so this measures
+  robustness inside the trained range on new layouts, not extrapolation.
+
+**Schedule (armed 2026-12-06 12:02 with `scripts/finetune/overnight.sh start`, approved by Matías):** training
+2026-12-07 22:00 → 2026-12-08 07:30 (4000 steps, lr 3e-5); evaluation 2026-12-08 22:00 → 2026-12-09 07:30. Both
+resume with `resume` if cut short; both wait while any other sweep or training process runs.
+
+**Measured so far (daytime smoke tests, M4 Air 16 GB, niced, other work running, 2026-12-06):**
+rendering 13 ms per frame (both cameras at 256×256 plus JPEG), so about 54 min for all 249k frames and about
+6 GB on disk; training 3.2 s per step at batch 8 in the first smoke run, and 6.9 s per step in a later one right after
+rendering (same settings: contention and heat on the fanless Air; the night should sit nearer the low end, unmeasured);
+the first step takes 12 s. Memory: MPS driver 5.0 GB, process peak RSS 2.4 GB, about 7.5 GB in all of the 16 GB.
+A policy export is 1.1 GB, a resumable checkpoint 0.6 GB. Estimated night 1 (`STAGE=train`): ~1 h render +
+3.6–7.7 h training (4000 steps) + ~10 min validation = 4.8–8.9 h of the 9.5 h window. If it runs out of time it
+stops with a checkpoint and an exported policy, and `resume` finishes it the next night. Night 2: the evaluation. Nights 3–4 (optional): the `image`
+and `stock` arms and their evaluation.
+
 ## Milestones
 
 | | what | done when |
@@ -275,9 +347,10 @@ complete, paired first-seed data at every angle.
 ## Out of reach on 16 GB (honestly)
 
 - 7B VLAs (OpenVLA, OpenVLA-OFT) in bf16, and any CUDA-only quantization.
-- Fine-tuning a VLA. SmolVLA's LIBERO fine-tune was trained on GPUs, and on
-  MPS it would take days of the machine for a model of unknown quality. The
-  atlas evaluates published checkpoints only.
+- Fine-tuning a VLA from scratch or in full. SmolVLA's LIBERO fine-tune was
+  trained on GPUs. What fits is a continued, expert-only fine-tune of the
+  published checkpoint (about 100M trainable parameters, 3.2 s per batch of 8
+  on MPS): a night per run, see "Camera-robust fine-tuning" above.
 - LIBERO-Plus-scale sweeps (about 10,000 episodes would take 10–16 days here),
   and GPU-parallel simulation (ManiSkill GPU sim, batched Genesis on CUDA).
 - Real-robot validation of anything the atlas shows.

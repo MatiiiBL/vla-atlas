@@ -1,0 +1,12 @@
+# Control arm: the same fine-tune on stock views only. Separates "more fine-tuning on these demos" from
+# "camera augmentation": the augmentation claim needs render > stock-control, not only render > checkpoint.
+name: stock
+mode: stock
+batch_size: 8
+steps: 4000
+lr: 3.0e-5
+min_lr: 3.0e-6
+warmup: 200
+p_stock: 0.25
+val_every: 500
+save_every: 250

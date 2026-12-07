@@ -97,8 +97,14 @@ def git_state(repo: Path) -> dict[str, str | bool | list]:
     """HEAD, and whether the tree has uncommitted changes: anywhere ("dirty"), and in the code that runs
     episodes ("dirty_code"; docs, results and viewer data do not change outcomes)."""
     rev = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True)
-    status = subprocess.run(["git", "-C", str(repo), "status", "--porcelain"], capture_output=True, text=True)
-    changed = [line[3:] for line in status.stdout.splitlines() if line.strip()]
+    # -z: paths are not quoted, and a rename or copy is "XY new\0old\0" (both paths count as changed)
+    status = subprocess.run(["git", "-C", str(repo), "status", "--porcelain", "-z"], capture_output=True, text=True)
+    changed, entries = [], iter(status.stdout.split("\0"))
+    for e in entries:
+        if e:
+            changed.append(e[3:])
+            if "R" in e[:2] or "C" in e[:2]:  # either column: " R" is an intent-to-add rename
+                changed.append(next(entries))
     code = [f for f in changed if any(f == c or f.startswith(c + "/") for c in CODE_PATHS)]
     return {"commit": rev.stdout.strip(), "dirty": bool(changed), "dirty_code": bool(code), "changed": changed}
 
@@ -271,7 +277,7 @@ def run_sweep(cfg: SweepConfig, run_dir: Path, repo: Path, resume: bool = False,
     far recorded, and --resume continues the run later. Not part of the config, so it may change on resume."""
     run_dir.mkdir(parents=True, exist_ok=True)
     log_path = run_dir / "episodes.jsonl"
-    done = {}
+    done, done_lines = {}, {}
     if log_path.exists():
         if not resume:
             raise SystemExit(f"{run_dir} already has episodes; pass --resume to continue it, or pick a new --run-id")
@@ -280,6 +286,7 @@ def run_sweep(cfg: SweepConfig, run_dir: Path, repo: Path, resume: bool = False,
                 e = json.loads(line)
                 if (run_dir / "episodes" / e["episode_id"] / "meta.json").exists():
                     done[e["episode_id"]] = e
+                    done_lines[e["episode_id"]] = line
     session = {"git": git_state(repo), "started": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "skipped": len(done)}
     header_path = run_dir / "run.json"
     if header_path.exists():
@@ -313,6 +320,12 @@ def run_sweep(cfg: SweepConfig, run_dir: Path, repo: Path, resume: bool = False,
     results = list(done.values())
     walls = []
     t_session = time.perf_counter()
+    # Episodes re-run because their meta.json is missing must not stay logged twice: keep only the done ones.
+    kept = "".join(v + "\n" for v in done_lines.values())
+    if log_path.exists() and log_path.read_text() != kept:
+        tmp = log_path.with_name(log_path.name + ".tmp")
+        tmp.write_text(kept)
+        tmp.replace(log_path)
     with open(log_path, "a") as log:
         for level, init_state, r in todo:
             if deadline is not None and time.time() + reserve_s > deadline:
