@@ -1,5 +1,7 @@
 # vla-atlas
 
+[![tests](https://github.com/MatiiiBL/vla-atlas/actions/workflows/tests.yml/badge.svg)](https://github.com/MatiiiBL/vla-atlas/actions/workflows/tests.yml)
+
 Where do vision-language-action models break? A scene generator, a failure
 atlas and a browser viewer.
 
