@@ -230,9 +230,6 @@ def test_git_state_flags_only_code_changes_as_dirty_code(sweep, repo, path, is_c
 
 
 @needs_git
-@pytest.mark.xfail(strict=True, reason="BUG: git_state parses `git status --porcelain` by slicing line[3:]; a "
-                   "rename prints 'old -> new' and a path with spaces is quoted, so neither is matched against "
-                   "CODE_PATHS and run_sweep.py runs without --allow-dirty")
 @pytest.mark.parametrize("change", ["rename_into_code", "path_with_space"])
 def test_git_state_flags_renames_and_quoted_paths_in_code(sweep, repo, change):
     if change == "rename_into_code":

@@ -97,8 +97,14 @@ def git_state(repo: Path) -> dict[str, str | bool | list]:
     """HEAD, and whether the tree has uncommitted changes: anywhere ("dirty"), and in the code that runs
     episodes ("dirty_code"; docs, results and viewer data do not change outcomes)."""
     rev = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True)
-    status = subprocess.run(["git", "-C", str(repo), "status", "--porcelain"], capture_output=True, text=True)
-    changed = [line[3:] for line in status.stdout.splitlines() if line.strip()]
+    # -z: paths are not quoted, and a rename or copy is "XY new\0old\0" (both paths count as changed)
+    status = subprocess.run(["git", "-C", str(repo), "status", "--porcelain", "-z"], capture_output=True, text=True)
+    changed, entries = [], iter(status.stdout.split("\0"))
+    for e in entries:
+        if e:
+            changed.append(e[3:])
+            if e[0] in "RC":
+                changed.append(next(entries))
     code = [f for f in changed if any(f == c or f.startswith(c + "/") for c in CODE_PATHS)]
     return {"commit": rev.stdout.strip(), "dirty": bool(changed), "dirty_code": bool(code), "changed": changed}
 
