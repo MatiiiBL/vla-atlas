@@ -309,8 +309,6 @@ def test_finished_run_is_not_trained_again(harness, tmp_path):
     assert ((out / "train.jsonl").read_text(), ckpt(out)["step"]) == before
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: train.py:279-283 skip the export when policy/ exists, so a stale "
-                   "export from an earlier stopped session is kept although the checkpoint has trained to the end")
 def test_finished_run_replaces_a_stale_export(harness, tmp_path):
     out = tmp_path / "run"
     harness.run(out, args=["--max-steps", "3"])  # like a night stopped at stop-by: policy/ at step 3
@@ -320,8 +318,6 @@ def test_finished_run_replaces_a_stale_export(harness, tmp_path):
     assert meta["step"] == 6 and meta["complete"] is True
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: train.py:281-282 export policy/ without atlas_finetune.json, which "
-                   "scripts/finetune/overnight.sh:99 reads to tell a complete run from a stopped one")
 def test_finished_run_exported_late_is_labelled_complete(harness, tmp_path):
     out = tmp_path / "run"
     harness.run(out, args=["--no-export"])  # trained to the end, no export yet

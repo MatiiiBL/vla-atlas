@@ -281,8 +281,11 @@ def main() -> None:
         print(f"resumed from {ckpt} at step {step}", flush=True)
     if step >= cfg.steps:
         print("already trained to", cfg.steps, "steps")
-        if not (out / "policy").exists() and not a.no_export:
+        label = out / "policy" / "atlas_finetune.json"
+        if not a.no_export and (not label.exists() or json.loads(label.read_text())["step"] != step):
             export_policy(policy, cfg, out)
+            label.write_text(json.dumps({"step": step, "steps_planned": cfg.steps, "complete": True,
+                                         "config": asdict(cfg)}, indent=2) + "\n")
         return
 
     stop = {"signal": None}
