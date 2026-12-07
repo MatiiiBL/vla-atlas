@@ -358,10 +358,6 @@ def test_compare_repeats(data, tmp_path, monkeypatch, capsys):
     assert json.loads(capsys.readouterr().out)["pairs"] == 3
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: compare_repeats.py:42 counts a step as differing only if the "
-                   "difference is > 1e-4, but actions are stored rounded to 4 decimals (as float32), so a "
-                   "difference of one stored unit (1e-4) is missed about a third of the time and the sequences "
-                   "are reported identical")
 def test_compare_repeats_sees_a_one_unit_difference(data, tmp_path, monkeypatch):
     # As meta.json stores them: 4-decimal values read back from float32 (0.0001 -> 9.999999747378752e-05).
     a = [[0.0, 0.5, -1.0032000541687012]] * 3

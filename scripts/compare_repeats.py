@@ -38,8 +38,10 @@ def main():
         xa, xb = np.array(ma["actions"]), np.array(mb["actions"])
         n = min(len(xa), len(xb))
         diff = np.abs(xa[:n] - xb[:n]).max(axis=1)
-        # actions are stored rounded to 4 decimals, so 1e-4 is the resolution
-        first = int(np.argmax(diff > 1e-4)) if (diff > 1e-4).any() else None
+        # actions are stored rounded to 4 decimals (as float32), so one stored unit is ~1e-4 and may come out
+        # just below it; half a unit separates "same" from "one unit apart"
+        differs = diff > 0.5e-4
+        first = int(np.argmax(differs)) if differs.any() else None
         rows.append({
             "init_state": key[0], "level": key[1], "seed": key[2],
             "success": [ma["success"], mb["success"]],
