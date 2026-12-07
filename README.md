@@ -9,7 +9,7 @@ it still succeeds. Every episode is recorded locally and can be replayed down
 to single episodes in the browser viewer; the recordings and viewer data are not published.
 
 **Status: three factors measured.** One scene, one task: camera pose (200
-episodes, 20 initial states × 2 seeds), lighting (160
+episodes, 20 initial states × 2 seeds, then a 280-episode confirmation in both directions on fresh seeds), lighting (160
 episodes on 4 initial states × 8 seeds, re-run with 180 on 20 × 3, where the dim-is-better trend did not hold) and the target bowl's colour with and
 without the colour named in the instruction (540 episodes, 20 initial states
 × 3 seeds), plus the first slices, a 4-episode background test, a 10-episode calibration and a
@@ -60,8 +60,10 @@ also gives the evidence for each choice below.
   scan, RoomPlan's boxes and scanned objects are next (docs/scanning.md).
 - A confirmed effect. Camera pose gave a trend of p = 0.007 over 20 layouts,
   but that test was chosen after seeing the data, and the pre-registered run on
-  fresh seeds in both directions did not confirm it (p = 0.12). The drop appears
-  in one orbit direction only (below). Lighting and colour show nothing that
+  fresh seeds (trend over |angle|, both directions together) was not significant
+  (p = 0.12), so the effect is not confirmed. In `camera1`'s direction alone the
+  drop recurred (p = 0.006, Holm 0.012, a secondary test); the other direction
+  did not fall (below). Lighting and colour show nothing that
   survives correction on its own data (pooling green's two runs gives Holm p = 0.03,
   but the pool includes the episodes that raised it).
 - Anything about real robots. These are simulated episodes.
@@ -69,10 +71,10 @@ also gives the evidence for each choice below.
 ## Results
 
 A one-page summary with charts is in [`docs/findings.html`](docs/findings.html) (open it locally; GitHub shows its source; rebuilt by
-`scripts/findings_page.py` from each run's `analysis.json`).
+`scripts/findings_page.py` from each run's `analysis.json`; it predates the camera confirmation run).
 
 All numbers below come from an Apple M4 MacBook Air (Mac16,12, 16 GB, macOS
-27.2.1) between 2026-12-02 and 2026-12-06. 192 of the 1,308 episodes deliberately repeat an earlier condition
+27.2.1) between 2026-12-02 and 2026-12-07. 192 of the 1,308 committed episodes deliberately repeat an earlier condition
 (same seed) as reproducibility checks, and every one repeated exactly. The policy is
 `HuggingFaceVLA/smolvla_libero` with its own settings (it replans at every
 step: `n_action_steps=1`, 10 flow-matching steps), on LIBERO-Spatial task 0:
@@ -453,7 +455,7 @@ layouts it was −44 points).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="results/camera1-5x20x2/rate-dark.png">
-  <img alt="Success rate by camera orbit, 40 episodes per level: 0 degrees (stock) 28/40, 5 degrees 27/40, 10 degrees 23/40, 20 degrees 16/40, 30 degrees 15/40; the rate falls as the camera moves further from its training position." src="results/camera1-5x20x2/rate.png" width="640">
+  <img alt="Success rate by camera orbit, 40 episodes per level: 0 degrees (stock) 28/40, 5 degrees 27/40, 10 degrees 23/40, 20 degrees 16/40, 30 degrees 15/40; the rate falls as the camera orbits further in this direction." src="results/camera1-5x20x2/rate.png" width="640">
 </picture>
 
 ![The first frame the policy saw at each camera orbit, initial state 0](results/camera1-5x20x2/levels.jpg)
@@ -484,7 +486,7 @@ state + 1000 × repeat).
 camera moves, 3 gain and 3 are flat. The permutation test over layouts
 gives **p = 0.007**.
 
-- **Moving the camera hurts, and more the further it moves.** 5° is
+- **Orbiting this way hurts, and more the further it goes.** 5° is
   harmless and 10° costs about 12 points. At 20–30° success falls from 70%
   to 38–40%. At 30°, 16 pairs that succeeded at stock failed and 3 went
   the other way.
@@ -493,7 +495,9 @@ gives **p = 0.007**.
   `scripts/analyse.py` after these results were seen, although it is the
   natural test for an ordered factor. And no single angle passes Holm
   correction on its own (30°: 0.068). The run on fresh seeds below did
-  not confirm it as pre-registered. The same trend test gives p = 0.24 for lighting on 20 layouts, and on
+  not confirm a general camera effect (its pre-registered test, both directions
+  together, p = 0.12), though in this direction the drop recurred (secondary
+  test, p = 0.006, Holm 0.012). The same trend test gives p = 0.24 for lighting on 20 layouts, and on
   the 4-layout lighting run it cannot go below 0.125.
 - **The failures look like every other failure here.** All 91 ran the full
   280 steps. Successes got slower as the angle grew (median 72 steps at 0°,
@@ -512,9 +516,10 @@ gives **p = 0.007**.
 committed). The analysis was fixed in PLAN.md before it ran. It covers −30° to
 +30° in 10° steps (positive is `camera1`'s direction) × initial states 0–19 ×
 2 fresh seeds (10000 + state + 1000 × repeat). It ran 2026-12-06 22:00 to
-07:26, stopped at its deadline with 199/280 recorded, and was resumed with
-`--resume` 08:18–11:02 on the same commit. Running seed by seed keeps every
-pair complete.
+2026-12-07 07:26, stopped before its 07:30 deadline with 199/280 recorded, and
+was resumed with `--resume` 08:18–11:02 on the same commit. Because it ran
+seed by seed, the first seed was complete at every angle when it stopped; the
+resume completed the second.
 
 | camera orbit | succeeded | rate (95% Wilson) | vs stock, paired (95% CI) | permutation p (Holm, 6 tests) |
 | --- | --: | --: | --: | --: |
@@ -530,18 +535,20 @@ pair complete.
   |angle| with both directions together gives p = 0.117 (14 layouts falling,
   5 rising). By the rule fixed in advance, the camera effect is not confirmed.
 - **The drop is in one direction.** The positive direction alone falls again
-  (13 falling, 4 rising, p = 0.006), and its 20° and 30° lose 22–25 points
-  against stock. The negative direction does not fall (p = 0.51) and, if
+  (13 falling, 4 rising, p = 0.006; Holm 0.012 over the two directions), and its 20° and 30° lose 22–25 points
+  against stock. The negative direction does not fall (p = 0.51, Holm 0.51) and, if
   anything, is above stock. Each angle against its mirror: −20° vs +20° is
   −40 pts (−55 to −25), Holm p = 0.0007; −30° vs +30° Holm 0.054; −10° vs
   +10° Holm 0.076.
 - **What that means.** "Moving the camera hurts" does not hold as a general
   statement. Orbiting in `camera1`'s direction hurts, on fresh seeds as well;
   orbiting the other way does not. These are secondary tests, so this is a
-  strong lead rather than a confirmed result. Moving the camera changes what
-  is in view: at −30° the cabinet on the right covers more of the table
-  (PLAN.md), so the asymmetry could come from the content of the image rather
-  than from the angle.
+  strong lead rather than a confirmed result. Moving the camera also changes
+  what is in view, so the asymmetry could come from the content of the image
+  rather than the angle. The one content change noted in advance (at −30° the
+  cabinet on the right covers more of the table, PLAN.md) is on the side that
+  did not get worse, so it does not explain the drop; what changes in view on
+  the positive side has not been checked.
 - Stock succeeded 52% on these seeds against 70% on `camera1`'s, within the
   noise of 40 episodes.
 
