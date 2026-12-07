@@ -2,7 +2,7 @@
 (paper/quantization-robustness/PREREG.md). Reads run_sweep.py's episodes.jsonl; runs no policy.
 
   python scripts/analyze_quant.py --arm fp32=RUN[,RUN...] --arm int8=RUN[,...] --arm int4=RUN[,...] \
-      [--control fp32] [--factor camera] [--shift 20 30] [--runs-dir ~/vla-atlas-data/runs] [--out FILE.json]
+      --test H1a=fp32:int8:camera:20,30 --test H1b=fp32:int4:camera:20,30 [--runs-dir DIR] [--out FILE.json]
   python scripts/analyze_quant.py --repro RUN_A RUN_B     # same cells, same actions? (the reuse check)
 
 A cell is (factor level, initial state, seed). Every factor's stock level (camera 0, lighting 1.0) renders the
@@ -19,6 +19,7 @@ Primary statistic (PREREG.md, "Primary test"), for a quantised arm q against the
   p         two-sided sign-flip permutation over layouts: P(|sum_i e_i T_i| >= |sum_i T_i|), e_i = +-1;
             exact enumeration up to 20 layouts, otherwise 10^6 random sign vectors (seeded), p = (1 + hits) / (1 + N)
   interval  95% cluster bootstrap over layouts (10,000 draws, seeded), percentile.
+  Holm      over every --test of one call (one call per pre-registered family).
 Sensitivity (logit scale): conditional logistic regression stratified by block, covariates quant, shift,
 quant x shift; Wald test of the interaction with a layout-clustered sandwich variance.
 """
@@ -154,9 +155,11 @@ def interaction(ctrl: dict, arm: dict, factor: str, shift: list[float], seed: in
     used = complete_blocks(ctrl, arm, skeys)
 
     def rates(cs: dict) -> dict:
-        r = {"stock": float(np.mean([cs[(STOCK, *b)] for b in used]))}
-        for lv in skeys:
-            r[f"{lv[0]} {lv[1]:g}"] = float(np.mean([cs[(lv, *b)] for b in used]))
+        r = {}
+        for lv in [STOCK, *skeys]:
+            n_ok = sum(cs[(lv, *b)] for b in used)
+            r["stock" if lv == STOCK else f"{lv[0]} {lv[1]:g}"] = {
+                "successes": int(n_ok), "n": len(used), "rate": n_ok / len(used), "wilson95": wilson(n_ok, len(used))}
         r["drop"] = float(np.mean([np.mean([cs[(lv, *b)] for lv in skeys]) - cs[(STOCK, *b)] for b in used]))
         return r
 
@@ -170,6 +173,15 @@ def interaction(ctrl: dict, arm: dict, factor: str, shift: list[float], seed: in
         "p_signflip_layouts": float(p), "p_method": method,
         "T_by_layout": {int(i): int(v) for i, v in zip(layouts, t)},
     }
+
+
+def wilson(k: int, n: int) -> list[float]:
+    if n == 0:
+        return [0.0, 1.0]
+    p, d = k / n, 1 + Z * Z / n
+    c = (p + Z * Z / (2 * n)) / d
+    h = Z * math.sqrt(p * (1 - p) / n + Z * Z / (4 * n * n)) / d
+    return [max(0.0, c - h), min(1.0, c + h)]
 
 
 # --- multiplicity ------------------------------------------------------------------------------------------
@@ -240,8 +252,8 @@ def clogit(strata: list[tuple[np.ndarray, np.ndarray]], clusters: list[int], ite
     inv = np.linalg.inv(info)
     meat = sum(np.outer(u, u) for u in scores.values())
     robust = inv @ meat @ inv
-    return {"estimable": True, "beta": beta.tolist(), "se_model": np.sqrt(np.diag(inv)).tolist(),
-            "se_cluster": np.sqrt(np.diag(robust)).tolist()}
+    return {"estimable": True, "beta": beta.tolist(), "se_model": np.sqrt(np.maximum(np.diag(inv), 0)).tolist(),
+            "se_cluster": np.sqrt(np.maximum(np.diag(robust), 0)).tolist()}
 
 
 def logit_interaction(ctrl: dict, arm: dict, factor: str, shift: list[float]) -> dict:
@@ -266,7 +278,7 @@ def logit_interaction(ctrl: dict, arm: dict, factor: str, shift: list[float]) ->
         return fit
     b, se = fit["beta"][2], fit["se_cluster"][2]
     fit.update({"log_ratio_of_odds_ratios": b, "ci95": [b - Z * se, b + Z * se],
-                "p_wald_cluster": float(2 * norm.sf(abs(b) / se)) if se > 0 else 1.0,
+                "p_wald_cluster": float(2 * norm.sf(abs(b) / se)) if se > 0 else None,
                 "covariates": ["quant", "shift", "quant x shift"]})
     return fit
 
@@ -292,25 +304,34 @@ def repro(run_a: Path, run_b: Path) -> dict:
 
 
 # --- the pre-registered tables -----------------------------------------------------------------------------
-def analyse(arms: dict[str, dict], control: str, factor: str, shift: list[float], seed: int = 0) -> dict:
+def run_family(arms: dict[str, dict], tests: list[tuple[str, str, str, str, list[float]]], seed: int = 0) -> dict:
+    """tests: (label, control arm, compared arm, factor, shift levels). One Holm family over all of them; a test
+    with no complete block leaves the family (and is listed with blocks = 0)."""
     rows = {}
-    for name, cs in arms.items():
-        if name == control:
-            continue
-        rows[name] = interaction(arms[control], cs, factor, shift, seed=seed)
-        rows[name]["logit_sensitivity"] = logit_interaction(arms[control], cs, factor, shift)
+    for label, ctrl, arm, factor, shift in tests:
+        r = interaction(arms[ctrl], arms[arm], factor, shift, seed=seed)
+        r.update({"control_arm": ctrl, "arm": arm})
+        if r.get("blocks"):
+            r["logit_sensitivity"] = logit_interaction(arms[ctrl], arms[arm], factor, shift)
+        rows[label] = r
     named = [n for n in rows if rows[n].get("blocks")]
     for n, p in zip(named, holm([rows[n]["p_signflip_layouts"] for n in named])):
         rows[n]["p_holm"] = p
-    return {"control": control, "factor": factor, "shift": shift, "arms": rows}
+    return {"family": list(rows), "holm_over": named, "tests": rows}
+
+
+def parse_test(spec: str) -> tuple[str, str, str, str, list[float]]:
+    """LABEL=CONTROL:ARM:FACTOR:S1[,S2...], e.g. H1a=fp32:int8:camera:20,30"""
+    label, rest = spec.split("=", 1)
+    ctrl, arm, factor, shifts = rest.split(":")
+    return label, ctrl, arm, factor, [float(x) for x in shifts.split(",")]
 
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--arm", action="append", default=[], help="NAME=RUN_ID[,RUN_ID...]")
-    ap.add_argument("--control", default="fp32")
-    ap.add_argument("--factor", default="camera", choices=sorted(FACTORS))
-    ap.add_argument("--shift", type=float, nargs="+", default=[20.0, 30.0])
+    ap.add_argument("--test", action="append", default=[],
+                    help="LABEL=CONTROL:ARM:FACTOR:S1[,S2..]; Holm runs over every --test of one call")
     ap.add_argument("--runs-dir", type=Path, default=Path.home() / "vla-atlas-data" / "runs")
     ap.add_argument("--repro", nargs=2, metavar=("RUN_A", "RUN_B"))
     ap.add_argument("--out", type=Path)
@@ -322,11 +343,18 @@ def main(argv: list[str] | None = None) -> None:
     for spec in a.arm:
         name, runs = spec.split("=", 1)
         arms[name] = load_arm(runs.split(","), a.runs_dir, name)
-    if a.control not in arms or len(arms) < 2:
-        raise SystemExit("need --arm for the control and at least one quantised arm")
-    out = analyse(arms, a.control, a.factor, a.shift)
+    tests = [parse_test(t) for t in a.test]
+    if not tests:
+        raise SystemExit("give at least one --test")
+    for _, ctrl, arm, factor, _ in tests:
+        if ctrl not in arms or arm not in arms:
+            raise SystemExit(f"--test names an arm without --arm: {ctrl} or {arm}")
+        if factor not in FACTORS:
+            raise SystemExit(f"unknown factor {factor}")
+    out = run_family(arms, tests)
     text = json.dumps(out, indent=2)
     if a.out:
+        a.out.parent.mkdir(parents=True, exist_ok=True)
         a.out.write_text(text + "\n")
     print(text)
 

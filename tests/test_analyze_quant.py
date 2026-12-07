@@ -280,14 +280,33 @@ def test_main_end_to_end(tmp_path):
     write_run(tmp_path, "qr-fp32-b", f[len(f) // 2:])
     write_run(tmp_path, "qr-int8", q8)
     out = tmp_path / "out.json"
-    Q.main(["--arm", "fp32=qr-fp32-a,qr-fp32-b", "--arm", "int8=qr-int8", "--runs-dir", str(tmp_path),
-            "--out", str(out)])
+    Q.main(["--arm", "fp32=qr-fp32-a,qr-fp32-b", "--arm", "int8=qr-int8", "--test", "H1a=fp32:int8:camera:20,30",
+            "--runs-dir", str(tmp_path), "--out", str(out)])
     res = json.loads(out.read_text())
-    r = res["arms"]["int8"]
+    r = res["tests"]["H1a"]
     assert r["blocks"] == 16 and r["layouts"] == 8
     assert r["delta"] <= 0  # the quantised arm only ever loses shifted successes
-    assert r["p_holm"] == r["p_signflip_layouts"]  # one quantised arm: Holm changes nothing
+    assert r["p_holm"] == r["p_signflip_layouts"]  # one test: Holm changes nothing
+    assert r["control"]["stock"]["n"] == 16
     assert "logit_sensitivity" in r
+
+
+def test_family_holm_and_missing_tests():
+    rng = np.random.default_rng(8)
+    f = arm_from(grid(lambda lv, i, s: rng.random() < 0.6, inits=range(8), seeds=(0, 1)))
+    q8 = arm_from(grid(lambda lv, i, s: rng.random() < 0.5, inits=range(8), seeds=(0, 1)))
+    q4 = arm_from(grid(lambda lv, i, s: rng.random() < 0.4, inits=range(8), seeds=(0, 1)))
+    empty = arm_from(grid(lambda lv, i, s: True, inits=range(8), seeds=(9,)))  # no seed shared with f
+    out = Q.run_family({"fp32": f, "int8": q8, "int4": q4, "render": empty},
+                       [("a", "fp32", "int8", "camera", [20.0, 30.0]), ("b", "fp32", "int4", "camera", [20.0, 30.0]),
+                        ("c", "fp32", "render", "camera", [20.0, 30.0])])
+    assert out["holm_over"] == ["a", "b"] and out["tests"]["c"]["blocks"] == 0
+    ps = [out["tests"][k]["p_signflip_layouts"] for k in ("a", "b")]
+    assert [out["tests"][k]["p_holm"] for k in ("a", "b")] == pytest.approx(Q.holm(ps))
+
+
+def test_parse_test():
+    assert Q.parse_test("H2a=fp32:int8:lighting:0.15,1.6") == ("H2a", "fp32", "int8", "lighting", [0.15, 1.6])
 
 
 def test_repro_check(tmp_path):
