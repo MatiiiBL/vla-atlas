@@ -13,7 +13,9 @@
 # recorded it writes the summary with per-cell 95% intervals, the figures and the viewer data into the
 # working tree (nothing is committed). Settings can be overridden through the environment (the dry run
 # does): RUN_ID FACTOR LEVELS INITS REPEATS SEED_BASE VIEWER_RUNS RESULTS_DIR VIEWER_DIR, and STOP_BY ("YYYY-MM-DD HH:MM":
-# start no episode that might end after it; the run stops cleanly and `resume` continues it).
+# start no episode that might end after it; the run stops cleanly and `resume` continues it). QUANT picks a
+# quantisation arm of atlas/quantize.py (default fp32: the policy untouched, everything as before; w8, w4, w8a8,
+# w4a8, ...) and POLICY_PATH another checkpoint (default: run_sweep.py's, the stock SmolVLA-LIBERO).
 set -uo pipefail
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 DATA=${VLA_ATLAS_DATA:-$HOME/vla-atlas-data}
@@ -24,6 +26,8 @@ REPEATS=${REPEATS:-8}
 SEED_BASE=${SEED_BASE:-1000}  # episode seed = SEED_BASE + initial state + 1000 x repeat
 FACTOR=${FACTOR:-lighting}
 STOP_BY=${STOP_BY:-}
+QUANT=${QUANT:-fp32}
+POLICY_PATH=${POLICY_PATH:-}
 VIEWER_RUNS=${VIEWER_RUNS:-slice1-lighting slice1-repeat room1-livingroom $RUN_ID}
 RESULTS_DIR=${RESULTS_DIR:-$REPO/results}
 VIEWER_DIR=${VIEWER_DIR:-$REPO/viewer/public/data}
@@ -64,9 +68,11 @@ run() {  # foreground body, already under caffeinate -i
   while pgrep -f "scripts/run_sweep.py|lerobot_eval|lerobot-eval" > /dev/null; do
     say "another policy process is running (pgrep): waiting 5 min"; sleep 300
   done
-  say "starting $RUN_ID ($TOTAL episodes; $(done_count) already recorded)${STOP_BY:+, stop by $STOP_BY} under caffeinate -i"
+  local q=; [ "$QUANT" != fp32 ] && q=$QUANT  # fp32: the command line and the log are what they were
+  say "starting $RUN_ID ($TOTAL episodes; $(done_count) already recorded)${STOP_BY:+, stop by $STOP_BY}${q:+, quant $q}${POLICY_PATH:+, policy $POLICY_PATH} under caffeinate -i"
   caffeinate -i "$PY" "$REPO/scripts/run_sweep.py" --run-id "$RUN_ID" --factor "$FACTOR" \
-    --levels "${LV[@]}" --init-states "${IN[@]}" --repeats "$REPEATS" --seed-base "$SEED_BASE" --resume ${STOP_BY:+--stop-by "$STOP_BY"} >> "$LOG" 2>> "$ERR"
+    --levels "${LV[@]}" --init-states "${IN[@]}" --repeats "$REPEATS" --seed-base "$SEED_BASE" --resume ${STOP_BY:+--stop-by "$STOP_BY"} \
+    ${q:+--quant "$q"} ${POLICY_PATH:+--policy-path "$POLICY_PATH"} >> "$LOG" 2>> "$ERR"
   local rc=$?
   say "run_sweep.py exited with $rc; $(done_count)/$TOTAL episodes recorded"
   if [ "$rc" -ne 0 ] || [ "$(done_count)" -lt "$TOTAL" ]; then
