@@ -503,7 +503,7 @@ gives **p = 0.007**.
   the 4-layout lighting run it cannot go below 0.125.
 - **The failures look like every other failure here.** All 91 ran the full
   280 steps. Successes got slower as the angle grew (median 72 steps at 0°,
-  86–90 at 20–30°).
+  86–88.5 at 20–30°).
 - **Reproducibility:** all 40 stock (0°) episodes repeat the colour run's
   stock episodes exactly.
 - This run orbits in one direction only (the camera moves left of the robot
@@ -655,7 +655,9 @@ a paired design, and a setup that runs on a 16 GB laptop.
 
 ## Follow-up: can the camera failure be trained away? (in progress)
 
-The atlas found that moving the policy camera hurts SmolVLA-LIBERO (70% → 38% at 30°). `atlas/finetune/`
+In camera1, orbiting the policy camera one way dropped SmolVLA-LIBERO from 70% to 38% at 30°;
+the pre-registered confirmation run did not confirm the trend (p = 0.117), so this follow-up tests a
+one-direction effect. `atlas/finetune/`
 re-renders LIBERO-Spatial's 500 demos with the camera orbited by up to ±35°, continues fine-tuning the same
 checkpoint on MPS (action expert only, about 100M parameters), and evaluates it with the unchanged atlas sweep
 on layouts and seeds that nothing else used. The design, the arms and the analysis are fixed in PLAN.md

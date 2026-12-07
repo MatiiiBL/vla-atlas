@@ -204,8 +204,9 @@ The original plan, kept for reference:
   gravity alignment come from the scan, with one manual check against a known
   dimension.
 - **Expectation, stated now:** SmolVLA-LIBERO has never seen a real room
-  behind the table. LIBERO-Plus found background changes alone hurt these
-  models, so a near-0% result is likely, and it is itself an atlas point
+  behind the table. LIBERO-Plus found the VLAs it tested (not SmolVLA)
+  mostly resilient to background texture changes, but a real room is a larger
+  shift, so a near-0% result is likely, and it is itself an atlas point
   ("background: scanned room"). The viewer will render the scan the same way
   as the other scenes.
 - **Size:** a phone scan is 20–100 MB; decimate to a few MB for the browser.
