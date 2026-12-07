@@ -323,8 +323,6 @@ def test_analyse_camera_confirmation_tables_follow_the_plan(tmp_path):
     assert out["stock_rate_by_init"] == {i: np.mean([by[0.0][k] for k in by[0.0] if k[0] == i]) for i in range(6)}
 
 
-@pytest.mark.xfail(strict=True, raises=KeyError, reason="BUG: PLAN.md 'Camera confirmation run' pre-registers each direction's own "
-                   "trend as a secondary test Holm-corrected within its table; analyse.py:125-128 never adjusts them")
 def test_analyse_direction_trends_are_holm_adjusted(tmp_path):
     out = camera2_like(tmp_path)
     rows = out["trend_by_direction"]

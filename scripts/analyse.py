@@ -126,6 +126,9 @@ def analyse(run_id: str, results: Path) -> dict:
                 name: trend(by, lvs, rng, note=f"secondary: {name} only, score = rank")
                 for name, lvs in (("positive", [lv for lv in levels if lv >= 0]),
                                   ("negative", sorted([lv for lv in levels if lv <= 0], key=abs)))}
+            dirs = list(out["trend_by_direction"].values())  # Holm within this table, as pre-registered
+            for t, p in zip(dirs, holm([t["p_perm_states"] for t in dirs])):
+                t["p_holm"] = p
             tables["mirror"] = [(-lv, lv) for lv in levels if lv > 0 and -lv in by]
         else:
             out["trend"] = trend(by, levels, rng, note="score = level rank; this test was added after the camera "
