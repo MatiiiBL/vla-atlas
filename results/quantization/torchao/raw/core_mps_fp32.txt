@@ -1,0 +1,6 @@
+RESULT {"config": "UNQUANTISED", "device": "mps", "dtype": "fp32", "ms": 1.228}
+RESULT {"config": "core_int8wo__weight_int8pack_mm", "device": "mps", "dtype": "fp32", "ok": true, "out_device": "mps:0", "rel_mse": 4.548099241219461e-05, "ms": 1.358, "lat_ratio": 1.11, "layer0_buffers": {"wq": "torch.int8(2560, 960)@mps", "s": "torch.float32(2560,)@mps"}}
+RESULT {"config": "core_int4wo_g32__weight_int4pack_mm", "device": "mps", "dtype": "fp32", "ok": true, "out_device": "mps:0", "rel_mse": 0.011032423004508018, "ms": 5.947, "lat_ratio": 4.84, "layer0_buffers": {"packed": "torch.int32(320, 30, 32, 1)@mps", "sz": "torch.float32(30, 2560, 2)@mps"}}
+RESULT {"config": "sim_int4wo_g32_same_qparams", "device": "mps", "dtype": "fp32", "ok": true, "out_device": "mps:0", "rel_mse": 0.011032423004508018, "ms": 1.299, "lat_ratio": 1.06, "layer0_buffers": {"wdq": "torch.float32(2560, 960)@mps"}}
+RESULT {"config": "core_w8a8__int_mm", "device": "mps", "dtype": "fp32", "ok": true, "out_device": "mps:0", "rel_mse": 0.00032996624941006303, "ms": 2.097, "lat_ratio": 1.71, "layer0_buffers": {"wqt": "torch.int8(960, 2560)@mps", "s": "torch.float32(2560,)@mps"}}
+RESULT {"config": "kernel_vs_sim_int4_relmse", "rel_mse": 1.5272420914730356e-12}
