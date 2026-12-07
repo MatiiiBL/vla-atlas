@@ -470,9 +470,6 @@ def test_compare_policies_show(tmp_path, capsys):
         assert needle in text
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError, reason="BUG: an arm with no episodes yet crashes "
-                   "(analyse.trend gets no levels: set.intersection() of nothing) instead of reaching the "
-                   "'not evaluated' verdict and 'no paired cells yet' line compare_policies.py:108/146 provide")
 def test_compare_policies_arm_not_run_yet_is_not_evaluated(tmp_path, capsys):
     write_arm(tmp_path, "stock", lambda i, lv: True)
     write_arm(tmp_path, "render", lambda i, lv: i % 2)

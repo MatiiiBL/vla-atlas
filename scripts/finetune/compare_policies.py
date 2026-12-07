@@ -97,6 +97,10 @@ def analyse(runs: Path, arms: list[str]) -> dict:
         # Secondary: does the fine-tuned policy still fall with |angle| (the camera2 trend test), and is its
         # fall flatter than the stock checkpoint's?
         both = [lv for lv in levels if lv in ft]
+        if not both:  # this arm (or the stock checkpoint) has no episodes yet
+            res["verdict_primary"] = "not evaluated"
+            out[arm] = res
+            continue
         mags = sorted({abs(lv) for lv in both})
         res["trend_finetuned"] = trend(ft, both, rng, [mags.index(abs(lv)) for lv in both],
                                        "score = rank of |angle|, both directions")
@@ -167,6 +171,8 @@ def show(out: dict) -> None:
             print(f"0°: {100 * c['diff']:+.0f} pts ({100 * c['ci95'][0]:+.0f} to {100 * c['ci95'][1]:+.0f}); "
                   f"no-cost claim allowed: {c['no_cost_claim']}")
     for x in out.get("render_vs_other_arms", []):
+        if not x.get("pairs"):
+            continue
         print(f"render vs {x['a']} (rotated, pooled): {100 * x['diff']:+.0f} pts, p {x['p_perm_states']:.3g}, "
               f"Holm {x['p_holm']:.3g}")
 
