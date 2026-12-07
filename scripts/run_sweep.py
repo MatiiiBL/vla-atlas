@@ -9,15 +9,18 @@ with scripts/summarize.py. --resume continues a stopped run with the same
 settings, skipping the episodes it already recorded.
 """
 import argparse
-from pathlib import Path
-
-import atlas.paths as P
 import sys
 import time
-
-from atlas.sweep import DeadlineReached, SweepConfig, git_state, run_sweep
+from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
+# This checkout's atlas/, whatever an editable install of the shared venv points at (it maps `atlas` to one
+# workspace; without this a run from another worktree would execute that workspace's code while run.json
+# records this checkout's commit).
+sys.path.insert(0, str(REPO))
+
+import atlas.paths as P  # noqa: E402
+from atlas.sweep import DeadlineReached, SweepConfig, git_state, run_sweep  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--run-id", required=True)
