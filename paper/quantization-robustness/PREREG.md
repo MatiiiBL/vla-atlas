@@ -3,10 +3,19 @@
 Written 2026-12-07 (Monday), before any quantised episode exists and before 22:00 that day, when the
 camera-robust fine-tune evaluation starts recording the unquantised cells that this plan reuses (block set A).
 **The pre-registration is this file as of its last commit before 2026-12-07 22:00 (EST).** Changes after it go under "Amendments" at the end,
-dated, with the reason. Once anyone has seen a quantised outcome or a block-A reference outcome, the only
-amendments allowed are: recording the SHA of the commit the runs use; the floor stop (section 10); the number
-of nights (section 8); and reordering the queue without changing which cells run. Anything else becomes a
-reported deviation, and the analysis as written here is still run and reported first.
+dated, with the reason. Once anyone has seen a quantised outcome (W2's smoke and fidelity runs included) or a
+block-A reference outcome, the only amendments allowed are:
+
+- recording the SHA of the commit the runs use;
+- the contingencies of sections 4, 10 and 11, carried out exactly as written there;
+- the number of nights (section 8);
+- reordering the queue without changing which cells run.
+
+Anything else becomes a reported deviation, and the analysis as written here is still run and reported first.
+The queue never changes by a commit: the contingencies act only through `~/vla-atlas-data/qr-skip.txt` and the
+flag files named in `scripts/qr_chain.sh`. The run checkout's `scripts/qr_chain.sh` and
+`scripts/analyze_quant.py` must be identical to the pre-registration commit's (`git diff` empty), and its
+`atlas/quantize.py` must differ from `bfcf55a` in no arithmetic.
 
 Machine: the Apple M4 MacBook Air (Mac16,12, 16 GB, macOS 27.2.1) that ran every earlier sweep. Stack, as in
 every reference run: lerobot 0.7.0, torch 2.15.0, transformers 5.22.2, mujoco 3.8.1, robosuite 1.4.0, hf-libero
@@ -69,7 +78,8 @@ negative when the compared arm loses more under the shift. Δ is in success-rate
 ## 2. Arms, frozen here
 
 The quantisation is W2's simulated ("fake") quantisation, `atlas/quantize.py` on branch `MatiiiBL/qr-quantize`.
-The arms below are defined by its module docstring at commit `bfcf55a` (2026-12-07 18:51). That branch's head at
+The arms below are defined by the code of `atlas/quantize.py` at commit `bfcf55a` (2026-12-07 18:51); its
+module docstring describes them. That branch's head at
 the time of writing, `9c68041`, adds a guard and docstring clarifications but does not change the arithmetic.
 
 The runs must use a commit that meets two conditions:
@@ -86,7 +96,7 @@ The SHA of that commit is recorded by amendment before night 1.
 | **int4** | `w4g32a8` | int4 weights (symmetric, one scale per output channel per group of 32 inputs) and int8 inputs as above; same components |
 | fp32lin | `fp32lin` | descriptive control: the quantised layers' code path (float32 matmul of upcast weights) without any rounding |
 
-These choices were made from the module docstring and the checkpoint's weight shapes only. W3 did not look at
+These choices were made from the code, its docstring and the checkpoint's weight shapes only. W3 did not look at
 any fidelity or rollout result of any quantised arm and has not opened W2's fidelity outputs.
 
 - **int8 is `w8a8`, not weight-only `w8`.** An integer accelerator multiplies integer weights by integer
@@ -133,11 +143,12 @@ Seeds follow `run_sweep.py`: seed = `SEED_BASE` + layout (every run here has one
 | **D** | 0–39 | 42000–42039 (base 42000) | run here |
 | **E** (extension) | 0–39 | 43000–43039 (base 43000) | run here |
 
-Seed bases used before (every `run.json` under `~/vla-atlas-data/runs`):
+Seed bases used before:
 
-- 1000 (seeds 1000–8003), 4000 (4000–6019) and 10000 (10000–11019);
-- the fine-tune evaluation's 20000 (20020–20039);
-- W2's fidelity pilot, 50040–50041.
+- 1000 (seeds 1000–8003), 4000 (4000–6019) and 10000 (10000–11019), from every `run.json` under
+  `~/vla-atlas-data/runs`;
+- 20000 (20020–20039), the fine-tune evaluation's, from its waiter (`scripts/finetune/overnight.sh` at `f29cea0`);
+- 50040–50041, from W2's `quant_fidelity.py` and `quant_smoke.sh` (stock scene, layouts 40–41).
 
 Bases 40000–43000 have never been used.
 
@@ -168,18 +179,20 @@ All four share the machine, the versions, the policy path `~/vla-atlas-data/mode
 `n_action_steps` 1 and the 280-step limit.
 
 **Determinism across runs.** Wherever two runs recorded the same cell, the episodes are byte-identical in
-`poses.npy` (and identical in actions): 84 of 84 cells, across nights, commits and factor code paths.
+`poses.npy` (and identical in actions): 84 of 84 comparisons of a shared cell (68 distinct cells), across
+nights, commits and factor code paths.
 
 - `lighting2` and `lighting3` share 36 cells (layouts 0–3, ×0.15/1.0/1.6).
 - `lighting3` (×1.0) and `camera1` (0°) share 40.
 - `lighting2` (×1.0) and `camera1` (0°) share 8.
 
-`python scripts/analyze_quant.py --repro RUN_A RUN_B` reproduces these counts.
+`.venv/bin/python scripts/analyze_quant.py --repro RUN_A RUN_B` (from a checkout with the venv link) reproduces these
+counts.
 
 An episode is therefore a function of (layout, seed, level, weights, outcome code). Time of night, heat and load
 change only how long it takes: `camera2`'s first hours shared the machine with a training run, and failed
-episodes took up to 783 s instead of ~155 s. Two things are not verified yet, determinism under that kind of
-load and determinism of the quantised arms; both are checked in section 9.
+episodes took up to 783 s instead of ~155 s. Determinism of the quantised arms is not verified yet; it is
+checked in section 9. Determinism while another job loads the machine is not checked; the nights here run alone.
 
 **Verdict.**
 
@@ -188,8 +201,8 @@ load and determinism of the quantised arms; both are checked in section 9.
 - **None of them is the reference of any test here.**
   - Their results chose the hypothesis (the positive camera direction), so the reference drop on those cells
     was selected for being large: its chance component is negative on average.
-  - A quantised arm on the same seeds shares only part of that chance (two levels of one seed agree 14 points
-    more often than two seeds of one layout), so its drop regresses toward the true one.
+  - A quantised arm on the same seeds shares only part of that chance (two camera levels of one seed agree 13
+    points more often than two seeds of one layout), so its drop regresses toward the true one.
   - Δ would therefore be biased upward: against H1, and toward "the quantised arm lost less", which is the claim
     a null study is tempted to make.
   - Reusing `camera2`'s cells would save 120 reference episodes (about 3.7 h), not worth a biased test.
@@ -200,13 +213,19 @@ load and determinism of the quantised arms; both are checked in section 9.
     `220c220` only in the bookkeeping above, with the same venv and the same policy-path string.
   - Nobody has seen them: they run the night of 2026-12-07, after this commit.
   - Their `run.json` is checked before use (the waiter's environment cannot be read beforehand).
-  - **The reuse holds only if the reuse check passes** (section 9). This commit, unquantised, must reproduce 12
-    of their cells byte-identically in `poses.npy`: 6 from `camft-stock-a`, and 2 each from `camft-stock-b`,
-    `camft-render-a` and `camft-render-b`.
-  - If the check fails, block set A's reference is rerun here, first in the next night's queue: `qr-camA-ref`,
-    with `QUANT=fp32`, layouts 20–39, seed base 20000, levels 0 20 30 (60 episodes). `render` is rerun the same
-    way.
-  - The same runs fill any cells of block set A that the evaluation leaves unrecorded.
+  - **The reuse holds only if the reuse check passes** (section 9, first in the queue). This commit,
+    unquantised, must reproduce 12 of their cells byte-identically in `poses.npy`: 6 from `camft-stock-a`, and 2
+    each from `camft-stock-b`, `camft-render-a` and `camft-render-b`. The check is per policy (stock, `render`):
+    it fails for a policy if any shared cell of its two pairs differs. A pair with no shared cell (the `camft`
+    run was not recorded) does not fail the check; it leaves cells missing.
+  - **If the check fails for a policy**, that policy's `camft` runs leave every run list, and block set A's
+    reference for it is run here, first in the next night's queue: create the flag file
+    `~/vla-atlas-data/qr-flags/rerun-A-ref` (stock) or `rerun-A-render` (`render`). The runs are `qr-camA-ref`
+    and `qr-camA-render-ref`: `QUANT=fp32`, layouts 20–39, seed base 20000, levels 0 20 30 (60 episodes each).
+  - **If cells of block set A are missing** (a `camft` run unrecorded or cut short), the same flag fills them:
+    the rerun records the whole of block set A for that policy, and the cells it shares with the `camft` runs
+    must agree (section 11).
+  - Both rerun IDs are always in the analysis run lists (sections 5 and 6); a run never started is left out.
 
 ## 5. Primary test, exactly
 
@@ -224,6 +243,9 @@ For a compared arm q against a control arm f, on the camera factor, with stock 0
 6. **Interval**: a 95% percentile cluster bootstrap over layouts (10,000 resamples,
    `numpy.random.default_rng(0)`). It is approximate: it undercovers slightly at these sizes (about 93.5%).
 7. **Holm** over the two co-primary tests at α = 0.05.
+
+The size and coverage figures in this section and in "Logit scale" (93.5%, 0.057–0.063) come from a reviewer's
+simulations, which are not archived in the repo.
 
 **Logit scale.** A conditional logistic regression, stratified by block, with covariates quantised, shifted and
 quantised × shifted. Reported:
@@ -245,35 +267,42 @@ environment has no mixed-model library, and none is installed into it for this.
 - **"The quantised arm lost less"**: Holm p < 0.05, Δ̂ > 0, and the logit estimate agrees.
   - Exception, the floor flag: if the quantised arm's stock rate is at or below the control's shifted rate on the
     same blocks, the verdict is "floor, not read as robustness" instead.
-- **Note on scale**: whenever the arms also differ at the stock view (the descriptive stock-difference sign-flip
-  p is below 0.05), the result carries a note that its size in points depends on the scale.
+- **Note on scale**: whenever a significant result's arms also differ at the stock view (the descriptive
+  stock-difference sign-flip p is below 0.05), the result carries a note that its size in points depends on the
+  scale.
 - **Not significant**: everything else.
   - No equivalence ("no meaningful amplification") is claimed at any interval.
   - The report states which extra drops the interval excludes (section 13).
 
-Command. The run lists name every primary run, and runs never started are left out with `--allow-missing`.
-The script lists them in its output under `missing_runs`.
+Command, in bash, from the run checkout. The run lists name every primary run; runs never started, or that
+never wrote `run.json` (a crash while loading), are left out with `--allow-missing`, and the script lists them
+in its output under `missing_runs`. `RUNSHA` is the commit recorded by amendment before night 1.
 
 ```sh
+PY=.venv/bin/python
 G="B1 B2 B3 B4 C1 C2 C3 C4 D1 D2 D3 D4 E1 E2 E3 E4"
-REF=camft-stock-a,camft-stock-b$(for g in $G; do printf ',qr-cam%s-ref' $g; done)
+REF=camft-stock-a,camft-stock-b,qr-camA-ref$(for g in $G; do printf ',qr-cam%s-ref' $g; done)
 INT8=qr-camA-w8a8$(for g in $G; do printf ',qr-cam%s-w8a8' $g; done)
 INT4=qr-camA-w4g32a8$(for g in $G; do printf ',qr-cam%s-w4g32a8' $g; done)
 M=$HOME/vla-atlas-data/models/smolvla_libero
-ARMS="--arm ref=$REF --arm int8=$INT8 --arm int4=$INT4 --quant ref=fp32 --quant int8=w8a8 --quant int4=w4g32a8
-      --policy ref=$M --policy int8=$M --policy int4=$M --allow-missing"
-python scripts/analyze_quant.py $ARMS --test H1a=ref:int8:camera:20,30 --test H1b=ref:int4:camera:20,30 \
-  --out results/quant/primary.json
+"$PY" scripts/analyze_quant.py --arm ref=$REF --arm int8=$INT8 --arm int4=$INT4 \
+  --quant ref=fp32 --quant int8=w8a8 --quant int4=w4g32a8 --policy ref=$M --policy int8=$M --policy int4=$M \
+  --commit int8=$RUNSHA --commit int4=$RUNSHA --allow-missing \
+  --test H1a=ref:int8:camera:20,30 --test H1b=ref:int4:camera:20,30 --out results/quant/primary.json
 ```
+
+If the reuse check failed for the stock policy, `camft-stock-a,camft-stock-b` are removed from `REF`. If an arm
+was stopped by the floor stop (section 10), `--floor-stop int8` (or `int4`) is added; its tests then carry
+`floor_stop: true` next to the computed verdict.
 
 The script checks every run's `run.json` first, and refuses to run unless all of these hold:
 
-- each arm has one `quant` and one policy, as given;
+- each arm has one `quant` and one policy, as given, and the quantised arms ran at `RUNSHA` only;
 - no session ran with uncommitted outcome code;
-- every run has the same task settings, versions and machine.
+- every run has the same task settings, versions and machine record (model, chip, memory, macOS, Python).
 
-The reuse-check runs (`qr-repro-*`) are in no arm. If the reuse check failed, `qr-camA-ref` replaces
-`camft-stock-a,camft-stock-b` in `REF`.
+The reference arm mixes `f29cea0` (the `camft` runs) and `RUNSHA`; its commits are checked by hand from the
+output's `runs` summary. The reuse-check and determinism runs (`qr-repro-*`) are in no arm.
 
 ## 6. Secondary tests
 
@@ -284,19 +313,19 @@ secondary test with no data leaves the family (`--optional`), and the write-up n
 LREF=$REF,qr-lightB1-ref,qr-lightB2-ref,qr-lightA-ref        # lighting stock cells come from the camera runs
 LINT8=$INT8,qr-lightB1-w8a8,qr-lightB2-w8a8,qr-lightA-w8a8
 LINT4=$INT4,qr-lightB1-w4g32a8,qr-lightB2-w4g32a8,qr-lightA-w4g32a8
-python scripts/analyze_quant.py --arm ref=$LREF --arm int8=$LINT8 --arm int4=$LINT4 \
+"$PY" scripts/analyze_quant.py --arm ref=$LREF --arm int8=$LINT8 --arm int4=$LINT4 \
   --quant ref=fp32 --quant int8=w8a8 --quant int4=w4g32a8 --policy ref=$M --policy int8=$M --policy int4=$M \
-  --allow-missing --test H2a=ref:int8:lighting:0.15,1.6 --test H2b=ref:int4:lighting:0.15,1.6 \
+  --commit int8=$RUNSHA --commit int4=$RUNSHA --allow-missing --test H2a=ref:int8:lighting:0.15,1.6 --test H2b=ref:int4:lighting:0.15,1.6 \
   --test H2c=int8:int4:camera:20,30 --optional H2a --optional H2b --optional H2c --out results/quant/secondary.json
 ```
 
-The descriptive comparisons use this command; its Holm column is ignored:
+The descriptive comparisons use this command; its `p_holm` and `decision` fields are ignored:
 
 ```sh
 R=$HOME/vla-atlas-data/finetune/runs/render/policy
-python scripts/analyze_quant.py --arm render-ref=camft-render-a,camft-render-b \
+"$PY" scripts/analyze_quant.py --arm render-ref=camft-render-a,camft-render-b,qr-camA-render-ref \
   --arm render-int8=qr-camA-render-w8a8 --arm render-int4=qr-camA-render-w4g32a8 \
-  --arm ref=camft-stock-a,camft-stock-b --arm fp32lin=qr-camA-fp32lin --allow-missing \
+  --arm ref=camft-stock-a,camft-stock-b,qr-camA-ref --arm fp32lin=qr-camA-fp32lin --allow-missing \
   --quant render-ref=fp32 --quant render-int8=w8a8 --quant render-int4=w4g32a8 --quant ref=fp32 --quant fp32lin=fp32lin \
   --policy render-ref=$R --policy render-int8=$R --policy render-int4=$R --policy ref=$M --policy fp32lin=$M \
   --test D1=render-ref:render-int8:camera:20,30 --test D2=render-ref:render-int4:camera:20,30 \
@@ -306,7 +335,11 @@ python scripts/analyze_quant.py --arm render-ref=camft-render-a,camft-render-b \
 Also descriptive:
 
 - per-arm, per-level rates with Wilson intervals (in every output);
-- Δ at +20° and at +30° separately, on the same complete blocks (`--test X=ref:int8:camera:20` and `:30`);
+- Δ at +20° and at +30° separately, each on the blocks complete at 0° and that level, by a separate call (never
+  added to the primary call, whose Holm family it would change): the primary command with its two `--test`
+  replaced by `--test int8-20=ref:int8:camera:20 --test int8-30=ref:int8:camera:30 --test
+  int4-20=ref:int4:camera:20 --test int4-30=ref:int4:camera:30 --out results/quant/per-level.json`, its
+  `p_holm` and `decision` ignored;
 - the stock-view difference.
 
 ## 7. Power
@@ -368,9 +401,9 @@ whichever of the two arms is tested first, so read that column.
 - **The descriptive fine-tuned comparison** (20 × 1) has less power than the minimal design.
 
 **Size.** In every no-effect row, rejections in the H1 direction stay at or below 0.025 at α = 0.05, and
-two-sided rejections are 0.028–0.047.
+two-sided rejections are 0.029–0.047.
 
-**An independent check.** A reviewer built a separate model: a latent probit fitted to the same 80 blocks, with a
+**An independent check** (not archived in the repo). A reviewer built a separate model: a latent probit fitted to the same 80 blocks, with a
 coupling for each pair of levels. It gives, at α = 0.05 / 0.025:
 
 - 40 × 2: 0.52 / 0.41 at −17 and 0.79 / 0.69 at −22.5;
@@ -407,14 +440,15 @@ quantised arm that fails more often also runs longer.
 Windows are available Tue 2026-12-08, then Thu 2026-12-10 onwards. Mon Dec 7 belongs to the fine-tune
 evaluation and Wed Dec 9 to motion-diffusion.
 
-**The queue.** `scripts/qr_chain.sh` (section 9) holds 68 runs and 1,816 episodes, in priority order. Filled
+**The queue.** `scripts/qr_chain.sh` (section 9) holds 68 runs and 1,816 episodes, in priority order, plus two
+runs of 60 episodes (about 2 h each) that run only if the reuse check fails. Filled
 into the windows in order, the table gives the night after which each stage is complete (`power.json`,
 "budget"); the slowdown applies to quantised episodes only:
 
 | stage (cumulative) | 1.0× | 1.15× | 1.5× |
 | --- | --- | --- | --- |
-| camera 40 × 1 (block sets A + B) | night 1 (Tue Dec 8) | 2 | 2 |
-| reuse and determinism checks | 2 (Thu Dec 10) | 2 | 2 |
+| camera 40 × 1 (block sets A + B) | 2 (Thu Dec 10; see below) | 2 | 2 |
+| quantised determinism check | 2 | 2 | 2 |
 | camera 40 × 2 (+ C) | 3 (Fri Dec 11) | 3 | 3 |
 | camera 40 × 3 (+ D) | 4 (Sat Dec 12) | 4 | 5 |
 | lighting | 4 | 5 | 6 |
@@ -425,8 +459,13 @@ into the windows in order, the table gives the night after which each stage is c
 **Versions.**
 
 - **Minimal version (1 night, Tue Dec 8):** the primary test on what block sets A and B complete that night.
-  - At the reference's speed that is all 40 layouts × 1 block in expectation. A plan reviewer's simulation of
-    outcome randomness alone puts it at only about 3 nights in 4.
+  - The reuse check runs first (12 episodes, about 20 minutes), so block set A counts.
+  - At the reference's speed the night then ends, in expectation, inside block set B's last group: 40 layouts
+    for int4 and 39 for int8. At 1.15× it ends inside that group's reference run (35 layouts for both).
+  - If the reuse check is run from the frozen checkout in the daytime of Tue Dec 8 (12 episodes under
+    `nice -n 15`; the chain then skips it as complete), night 1 completes block sets A and B in expectation.
+    Outcome randomness alone makes that hold only about 3 nights in 4 (a plan reviewer's simulation, not
+    archived).
   - Block set B runs in groups of five layouts: reference first, then the two quantised arms in alternating
     order. A cut therefore leaves both quantised arms with nearly the same blocks.
   - Power is low (section 7): a one-night result is a pilot-sized answer.
@@ -469,32 +508,38 @@ nohup "$PY" -c 'import os,sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])
 echo $! > $HOME/vla-atlas-data/qr-chain.pid      # stop: kill -TERM -- -$(cat ~/vla-atlas-data/qr-chain.pid)
 ```
 
-The next nights use the same command with `"2026-12-10 22:00" "2026-12-11 07:30"`, `"2026-12-11 22:00"
+Run every command here in bash (`/bin/bash`), not zsh: zsh does not split `$G` and would build wrong run
+lists. The next nights use the same command with `"2026-12-10 22:00" "2026-12-11 07:30"`, `"2026-12-11 22:00"
 "2026-12-12 07:30"`, `"2026-12-12 22:00" "2026-12-13 07:30"` and `"2026-12-13 22:00" "2026-12-14 07:30"`
 (planned), and the same pattern for any added night. Launch each before its START, on the same evening.
 
 The queue, in order (run ID, factor, levels, layouts, seed base, `QUANT`):
 
+0. **Reuse check:** `qr-repro-stockA` (layouts 20 21 22, levels 0 30), `qr-repro-stockB` (30),
+   `qr-repro-renderA` (20, `render` policy) and `qr-repro-renderB` (30, `render`); all `QUANT=fp32`, base
+   20000. Then, only if flagged (section 4), `qr-camA-ref` and `qr-camA-render-ref`. The check is read with
+   `"$PY" scripts/analyze_quant.py --repro camft-stock-a qr-repro-stockA` (and the other three pairs), which
+   prints `"pass": true` when every shared cell is byte-identical in `poses.npy`.
 1. **Primary, block set A:** `qr-camA-w8a8` and `qr-camA-w4g32a8` (camera 0 20 30, layouts 20–39, base 20000).
 2. **Primary, block set B:** layouts 0–19, base 40000, in four groups of five (0–4, 5–9, 10–14, 15–19), runs
    `qr-camB1-…` to `qr-camB4-…`. Each group runs `-ref` first, then the quantised arms in alternating order.
-3. **Checks.**
-   - Reuse: `qr-repro-stockA` (layouts 20 21 22, levels 0 30), `qr-repro-stockB` (30), `qr-repro-renderA` (20,
-     `render` policy) and `qr-repro-renderB` (30, `render`); all `QUANT=fp32`, base 20000. It passes if
-     `python scripts/analyze_quant.py --repro camft-stock-a qr-repro-stockA` (and the other three pairs) prints
-     `"pass": true`: every shared cell byte-identical in `poses.npy`.
-   - Quantised determinism: `qr-repro-camA-w8a8` and `qr-repro-camA-w4g32a8` (layout 20, levels 0 30). A fresh
-     process must reproduce two cells of each quantised arm, checked the same way against `qr-camA-…`.
-4. **Primary, block sets C, D (and E, last):** bases 41000, 42000 (43000), each in four groups of ten layouts
-   (0–9, 10–19, 20–29, 30–39), in the same pattern.
+3. **Quantised determinism:** `qr-repro-camA-w8a8` and `qr-repro-camA-w4g32a8` (layout 20, levels 0 30). A
+   fresh process must reproduce two cells of each quantised arm, read the same way against `qr-camA-…`. A
+   failure is reported; the analysis is unchanged, because the sign-flip test does not assume determinism.
+4. **Primary, block sets C and D:** bases 41000 and 42000, each in four groups of ten layouts (0–9, 10–19,
+   20–29, 30–39), in the same pattern.
 5. **Secondary, lighting (×0.15, ×1.6):** `qr-lightB1-…` and `qr-lightB2-…` (layouts 0–9 and 10–19, base 40000),
    then `qr-lightA-…` (layouts 20–39, base 20000). In each, `-ref` runs first, then the quantised arms.
 6. **Descriptive:** `qr-camA-render-w8a8` and `qr-camA-render-w4g32a8` (the `render` policy, block set A), then
    `qr-camA-fp32lin`.
-7. **Extension:** block set E.
+7. **Extension:** block set E, base 43000, like C and D.
 
-While a night runs, no other command line on the machine may contain the text `scripts/run_sweep.py`.
-`overnight.sh` waits while one does, and that includes an agent's shell command that merely mentions it.
+While a night runs, no other command line on the machine may contain the text `scripts/run_sweep.py`,
+`lerobot_eval`, `lerobot-eval` or `scripts/quant_fidelity.py`. `overnight.sh` waits while one does, and that
+includes an agent's shell command that merely mentions it.
+
+`run_sweep.py` starts no episode within 240 s of the stop time, the same reserve for every arm. A quantised
+failure that runs slower than 240 s can end a few minutes after 07:30.
 
 ## 10. Stopping rules
 
@@ -506,22 +551,39 @@ While a night runs, no other command line on the machine may contain the text `s
   per-level success.
 - **Allowed looks:** episode counts, crashes, the reuse and determinism checks, and each quantised arm's
   stock-view success rate for the floor stop below.
-- **Summaries:** the chain writes them outside the repo, and nobody reads their rates before the analysis.
+- **How progress and crashes are checked:** only through `~/vla-atlas-data/qr-chain.log` (run starts and exit
+  codes), `grep -c . ~/vla-atlas-data/runs/RUN/episodes.jsonl`, and the run's `sweep.err`. Never through
+  `sweep.log` (one line per episode, with its outcome), `overnight.sh status` (which prints it),
+  `~/vla-atlas-data/qr-results/` or `~/vla-atlas-data/qr-viewer/`.
 
-**Floor stop.** After night 1, check each quantised arm's stock-view success over its recorded night-1 stock
-episodes (at least 20). If it is at or below 34% (the reference's shifted rate in the earlier runs, 54 of 160),
-the arm has little left to lose under the shift:
+**Floor stop.** After night 1, count each quantised arm's stock-view successes over its recorded night-1 stock
+episodes (at least 20), reading nothing else:
 
-- no further episodes are spent on it: its lines leave the queue by amendment, with the counts;
-- its tests run on what exists, and the decision carries the floor flag;
+```sh
+"$PY" -c 'import sys; sys.path.insert(0, "scripts"); import analyze_quant as Q
+e = [x for r in sys.argv[1:] for x in Q.read_episodes(Q.Path.home() / "vla-atlas-data/runs" / r) if Q.cell_level(x) == "stock"]
+print(sum(bool(x["success"]) for x in e), len(e))' qr-camA-w8a8 qr-camB1-w8a8 qr-camB2-w8a8 qr-camB3-w8a8 qr-camB4-w8a8
+```
+
+(and the same with `w4g32a8`; a run not yet started is skipped by leaving it off the list). If the rate is at or
+below 34% (the reference's shifted rate in the earlier runs, 54 of 160), the arm has little left to lose under
+the shift:
+
+- no further episodes are spent on it: every later queue line with its `QUANT` (block sets C, D and E, lighting,
+  the `render` arm, the determinism check) goes into `~/vla-atlas-data/qr-skip.txt`, recorded by amendment with
+  the counts;
+- its tests run on what exists, with `--floor-stop` (section 5): the output carries `floor_stop: true` next to
+  the computed verdict;
 - it stays in its Holm families.
 
 **Technical stops.**
 
-- A crash, non-finite actions or a dirty tree stops the run (`run_sweep.py` refuses uncommitted outcome code).
-  Nothing is recorded for the episode, and the next night resumes it.
-- If the same cell fails that way twice, the run leaves the queue and the problem goes to the coordinator. The
-  cell is missing, its block is incomplete, and the write-up lists it.
+- A crash or a dirty tree stops the run (`run_sweep.py` refuses uncommitted outcome code). Nothing is recorded
+  for the episode, and the next night resumes it.
+- Non-finite actions are not caught by the code. Episodes whose stored actions contain NaN or Inf are counted
+  and reported, and stay in as recorded.
+- If the same cell crashes twice, the run goes into `qr-skip.txt` (amendment) and the problem goes to the
+  coordinator. The cell is missing, its block is incomplete, and the write-up lists it.
 
 Nothing is stopped, extended or rerun because of an outcome, except as above.
 
@@ -535,8 +597,9 @@ Nothing is stopped, extended or rerun because of an outcome, except as above.
   - no session with uncommitted outcome code;
   - the same task settings, versions and machine everywhere.
 
-  A run that fails these is rerun, not analysed. The quantisation commit's SHA is recorded by amendment before
-  night 1, and every quantised run's commit must be that one.
+  A run that fails these is rerun under a new ID, added by amendment, and not analysed. The quantisation
+  commit's SHA (`RUNSHA`) is recorded by amendment before night 1; every quantised run's sessions must be at it
+  (`--commit`).
 - **Reuse check** (section 9, step 3): if it fails, block set A's reference (and `render`'s) is rerun here, and
   the fine-tune evaluation's runs are not used.
 - **Low-success arms:** the floor flag (section 5) and the floor stop (section 10) are the only special treatment
@@ -554,24 +617,29 @@ Nothing is stopped, extended or rerun because of an outcome, except as above.
   - The decision rule requires the logit-scale estimate to agree in sign, and flags any stock-view difference.
 - **Floor:** at +20°/+30° the reference succeeds ~34% of the time. A quantised arm can lose at most that much
   more, and layouts that always fail under the shift contribute nothing.
-- **Two changes in one arm:** quantised layers round, *and* they switch their matmul from bfloat16 to float32.
-  The `fp32lin` arm (descriptive, block set A) has the second change without the first.
+- **Two changes in one arm:** quantised layers round, *and* the bfloat16 ones switch their matmul to float32
+  (the few float32 layers already run in it). The `fp32lin` arm (descriptive, block set A) has the second change
+  without the first.
 - **What is and is not quantised:**
-  - Quantised: the weights and inputs of every Linear and Conv2d.
-  - Not quantised: the attention scores, softmax, the probability-value product, norms, embeddings, residuals
-    and the KV cache.
+  - Quantised: the weights and inputs of every Linear and Conv2d of the five components, except `lm_head`.
+  - Not quantised: `lm_head`, biases, the attention scores, softmax, the probability-value product, norms,
+    embeddings and residuals.
+  - The KV cache is not stored quantised, but in the action expert's cross-attention layers it passes through
+    quantised key/value projections, so it is rounded to int8 (per token) as their input there.
   - Activation scales are dynamic per token with no calibration, unlike a static-scale FPGA pipeline, and they
     partly normalise away a global change of brightness.
   - The quantisation is simulated in floating point on MPS, not run as integer arithmetic on an FPGA. The result
     is about the precision loss of this scheme.
-- **Time, heat and load:** outcomes are deterministic given the cell (84 of 84 shared cells byte-identical), so
+- **Time, heat and load:** outcomes are deterministic given the cell (84 of 84 shared-cell comparisons
+  byte-identical), so
   arms recorded at different hours or nights cannot differ for that reason; only durations change.
 - **Code, environment and checkpoint drift:**
   - Guards: the reuse check (12 cells of all four reused runs), the quantised determinism check, the `run.json`
     checks, the recorded checkpoint hashes, `HF_HUB_OFFLINE=1`, and `PYTHONPATH` set to the run checkout (the
     shared venv's editable install points `atlas` at another worktree).
   - The venv is shared by every worktree; nobody installs into it during the study.
-  - A macOS update between nights would show in `run.json` ("machine"), which is checked.
+  - A macOS update between nights shows in `run.json` ("machine", checked in full) for runs started after it;
+    a resumed run keeps its first session's record. `qr_chain.sh` logs the macOS version every night.
 - **Common random numbers:** arms share seeds, so their episodes may be correlated. The sign-flip over layout
   totals is valid either way; the correlation changes only power (section 7).
 - **Layouts 0–19 informed the camera hypothesis.** They return only with fresh seeds (bases 40000–43000), and the
@@ -581,7 +649,7 @@ Nothing is stopped, extended or rerun because of an outcome, except as above.
 
 Every test reports:
 
-- Δ̂ with its 95% interval, and both arms' drops with Wilson intervals;
+- Δ̂ with its 95% interval, both arms' per-level rates with Wilson intervals, and their drops;
 - the per-layout T_i, the permutation p and the Holm p;
 - the logit estimate, the decision and its flags;
 - the power this design had (section 7) at the sample actually recorded.
@@ -608,11 +676,19 @@ No outcome supports a claim about:
   `scripts/qr_chain.sh` and `scripts/analyze_quant.py`, and a `.venv` symlink.
 - **The fine-tune evaluation of 2026-12-07** must record `camft-stock-a/b` and `camft-render-a/b`. Anything left
   unrecorded in block set A is filled as in section 4.
+- **A smoke test of the frozen checkout**, by W2 or W4, not W3: one episode per arm (`w8a8`, `w4g32a8`,
+  `fp32lin`, and `fp32` on the `render` policy) with the chain's environment (`HF_HUB_OFFLINE=1`, `PYTHONPATH` set
+  to the checkout), under `nice -n 15`, on a cell outside the study (layout 45, lighting 1.0, seed base 50000),
+  reading only exit codes. W2's smoke runs do not cover `w4g32a8` or `fp32lin`.
+- **Optional, recommended:** the reuse check (queue step 0, 12 episodes) from the frozen checkout in the daytime
+  of Tue Dec 8 under `nice -n 15` (section 8).
 - **The coordinator** schedules the nights and fixes their number (section 8).
 
 ## Amendments
 
-**A0 (2026-12-07, with the pre-registration).** Full checkpoint hashes (sha256 of `model.safetensors`):
+**A0 (2026-12-07, with the pre-registration).** Checkpoint hashes: every file of both policy directories is in
+`checkpoints.sha256` here (`shasum -a 256 -c` from the home directory checks it). The weights
+(`model.safetensors`):
 
 - stock, `~/vla-atlas-data/models/smolvla_libero`:
   `71d9563c8295284acba8fc2d5c19de000d6fe9ba58a406832af7ef3d221ed52f`;

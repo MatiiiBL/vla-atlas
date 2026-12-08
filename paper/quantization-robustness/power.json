@@ -181,7 +181,7 @@
    "1x": {
     "hours_total": 53.90317431164717,
     "stage_complete_after_night": {
-     "camera 40 x 1 (A + B)": 1,
+     "camera 40 x 1 (A + B)": 2,
      "checks": 2,
      "camera 40 x 2 (+ C)": 3,
      "camera 40 x 3 (+ D)": 4,
@@ -190,7 +190,7 @@
      "extension: camera 40 x 4 (+ E)": 6
     },
     "stage_complete_on": {
-     "camera 40 x 1 (A + B)": "Tue Dec 8",
+     "camera 40 x 1 (A + B)": "Thu Dec 10",
      "checks": "Thu Dec 10",
      "camera 40 x 2 (+ C)": "Fri Dec 11",
      "camera 40 x 3 (+ D)": "Sat Dec 12",

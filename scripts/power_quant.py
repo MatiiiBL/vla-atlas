@@ -9,16 +9,20 @@ Generative model (fixed before any quantised episode exists):
   lighting3-3x20x3, lighting2-5x4x8; a cell recorded by two runs counts once: they are identical) give a
   Beta posterior under a Beta prior fitted to all 20 layouts at that level (maximum marginal likelihood).
   A simulated layout is one of the 20 drawn with replacement, with its propensities drawn from those posteriors.
-- Seed coupling. Episodes of one (layout, seed) block share a uniform with probability c each (so two episodes
-  share it with probability c^2) and otherwise draw their own; success = uniform < propensity. c is the value
-  (grid 0, 0.05, .., 1) whose simulated excess agreement (two levels on the same seed vs on different seeds of
-  the same layout) matches camera1's and camera2's (stock, +20, +30); rows with c = 0.5 show the sensitivity to
-  it. The quantised episode of a cell reuses the fp32 episode's uniform with extra probability cq (cq = 0:
-  quantisation decorrelates a rollout as much as a change of level does; cq near 1: it barely changes it).
+- Chance shared within an arm. Each level of a (layout, seed) block shares the arm's block uniform with
+  probability c and otherwise draws its own; success = uniform < propensity. c is the value (grid 0, 0.05, .., 1)
+  whose simulated within-layout, between-seed variance of g = sum over shifted levels - k x stock matches the
+  recorded fp32 blocks (camera1 + camera2 for the camera contrast, lighting3 for lighting); no model is needed
+  for the observed value.
+- Chance shared between arms. The quantised arm's block uniform is the reference's with probability rho and its
+  own otherwise; at the same level a quantised episode copies its reference twin's uniform with probability cq.
+  rho = cq = 0 (no shared chance) is the planning row; more sharing raises power.
 - Quantisation effect. logit p_q = logit p_f + gamma (all levels) + delta (shift levels only). delta is the
   interaction on the logit scale; every row also reports the implied interaction in success-rate points.
-The test is the primary statistic of scripts/analyze_quant.py; the sign-flip p uses 2,000 random sign vectors per
-simulated experiment (checked against 100,000 on a subset).
+The test is the primary statistic of scripts/analyze_quant.py (exact sign-flip p by convolution); a rejection
+counts as power only when the estimate is negative.
+The budget fills scripts/qr_chain.sh's queue (its dry run, without the runs it marks "only if flagged") into the
+night windows, from the measured time per success and per failure.
 """
 from __future__ import annotations
 
@@ -208,7 +212,7 @@ def chain_queue() -> list[dict]:
                          capture_output=True, text=True, env=os.environ | {"QR_DRY": "1"}, check=True).stdout
     queue = []
     for line in out.splitlines():
-        if not line.startswith("qr-"):
+        if not line.startswith("qr-") or line.endswith("(only if flagged)"):
             continue
         head, layouts = line.split(" episodes  layouts ")
         f = head.split()

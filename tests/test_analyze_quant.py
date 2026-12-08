@@ -279,7 +279,8 @@ def write_run(root: Path, name: str, eps: list[dict], actions=None, poses=None, 
     header = {"config": {"run_id": name, "suite": "libero_spatial", "task_id": 0, "repeat_seed_stride": 1000,
                          "device": "mps", "n_action_steps": None, "observation_size": 360, "max_steps": None,
                          "policy_path": policy},
-              "versions": versions or VERSIONS, "machine": {"model": "Mac16,12"},
+              "versions": versions or VERSIONS,
+              "machine": {"model": "Mac16,12", "chip": "Apple M4", "memory_gb": "16", "os": "macOS 27.2.1"},
               "sessions": [{"git": {"commit": "abc1234567", "dirty_code": dirty}}]}
     if quant:
         header["quant"] = quant
@@ -335,9 +336,20 @@ def test_main_missing_runs(tmp_path):
         Q.main(args)
     Q.main(args + ["--allow-missing"])
     assert json.loads((tmp_path / "o.json").read_text())["missing_runs"] == {"ref": ["ref-later"]}
-    with pytest.raises(SystemExit, match="no run of arm"):
-        Q.main(["--arm", "ref=ref", "--arm", "q=q-typo", "--test", "H=ref:q:camera:20,30", "--allow-missing",
+    # a run directory without run.json (a crash while loading) counts as missing; an empty arm has no blocks,
+    # which is an error unless the test is optional
+    (tmp_path / "q-crashed").mkdir()
+    (tmp_path / "q-crashed" / "sweep.log").write_text("loading\n")
+    with pytest.raises(SystemExit, match="no complete block"):
+        Q.main(["--arm", "ref=ref", "--arm", "q=q-crashed", "--test", "H=ref:q:camera:20,30", "--allow-missing",
                 "--runs-dir", str(tmp_path)])
+    Q.main(["--arm", "ref=ref", "--arm", "q=q-crashed,q", "--test", "H=ref:q:camera:20,30", "--allow-missing",
+            "--floor-stop", "q", "--runs-dir", str(tmp_path), "--out", str(tmp_path / "o2.json")])
+    o2 = json.loads((tmp_path / "o2.json").read_text())
+    assert o2["missing_runs"] == {"q": ["q-crashed"]} and o2["tests"]["H"]["decision"]["floor_stop"]
+    Q.main(["--arm", "ref=ref", "--arm", "q=q-crashed", "--test", "H=ref:q:camera:20,30", "--allow-missing",
+            "--optional", "H", "--runs-dir", str(tmp_path), "--out", str(tmp_path / "o3.json")])
+    assert json.loads((tmp_path / "o3.json").read_text())["tests"]["H"]["decision"]["verdict"] == "no data"
 
 
 def test_family_rejects_duplicates_and_empty_tests():
@@ -417,6 +429,18 @@ def test_check_runs_accepts_a_clean_design(tmp_path):
 def test_check_runs_rejects(tmp_path, extra, arm, msg):
     with pytest.raises(SystemExit, match=msg):
         Q.check_runs(check(tmp_path, r2=(arm, extra)))
+
+
+def test_check_runs_commit_and_machine(tmp_path):
+    runs = check(tmp_path)
+    Q.check_runs(runs, expect_commit={"int8": "abc1234"})
+    with pytest.raises(SystemExit, match="expected 9c68041"):
+        Q.check_runs(runs, expect_commit={"int8": "9c68041"})
+    h = json.loads((runs["int8"][0] / "run.json").read_text())
+    h["machine"]["os"] = "macOS 27.3"
+    (runs["int8"][0] / "run.json").write_text(json.dumps(h))
+    with pytest.raises(SystemExit, match="machine differ"):
+        Q.check_runs(runs)
 
 
 def test_check_runs_expected_quant(tmp_path):

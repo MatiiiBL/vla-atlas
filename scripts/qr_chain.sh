@@ -12,8 +12,14 @@
 #
 # <checkout> is a clean worktree at the frozen quantisation commit, with .venv (a symlink to the project venv);
 # the chain runs from the checkout it lives in. `QR_DRY=1` prints the queue instead of running it.
-# While a night runs, no other command line on the machine may contain the text scripts/run_sweep.py
-# (overnight.sh's process check would wait on it).
+# While a night runs, no other command line on the machine may contain the text scripts/run_sweep.py,
+# lerobot_eval, lerobot-eval or scripts/quant_fidelity.py (overnight.sh's process check would wait on it).
+#
+# The queue never changes by a commit (the runs' commit is frozen). The contingencies of PREREG.md sections 4, 10
+# and 11 act through files outside the repo, each recorded by an amendment before the night it affects:
+#   ~/vla-atlas-data/qr-skip.txt            run IDs, one per line, that leave the queue (floor stop, technical stop)
+#   ~/vla-atlas-data/qr-flags/rerun-A-ref    run block set A's reference here (reuse check failed, or cells missing)
+#   ~/vla-atlas-data/qr-flags/rerun-A-render the same for the fine-tuned policy
 set -uo pipefail
 [ $# -eq 2 ] || { echo "usage: $0 'YYYY-MM-DD HH:MM' 'YYYY-MM-DD HH:MM'  (start, stop)"; exit 2; }
 CK=$(cd "$(dirname "$0")/.." && pwd)
@@ -38,7 +44,7 @@ if [ "$DRY" != 1 ]; then
 fi
 export STOP_BY="$2" REPEATS=1 PYTHONPATH=$CK HF_HUB_OFFLINE=1 \
   VIEWER_DIR=$DATA/qr-viewer RESULTS_DIR=$DATA/qr-results   # summaries out of the repo (PREREG section 10)
-echo "$(date '+%F %T') qr_chain: $CK at $(git rev-parse --short HEAD), window $1 -> $2"
+echo "$(date '+%F %T') qr_chain: $CK at $(git rev-parse --short HEAD), macOS $(sw_vers -productVersion), window $1 -> $2"
 [ "$DRY" = 1 ] || while [ "$(date +%s)" -lt "$START" ]; do sleep 30; done
 
 L0_4="0 1 2 3 4"; L5_9="5 6 7 8 9"; L10_14="10 11 12 13 14"; L15_19="15 16 17 18 19"
@@ -50,15 +56,26 @@ q() {  # RUN_ID FACTOR LEVELS INITS SEED_BASE QUANT [POLICY_PATH]
   [ -n "$3" ] && [ -n "$4" ] && [ -n "$5" ] && [ -n "$6" ] || { echo "$1: empty setting"; exit 2; }
   local f=$DATA/runs/$1/episodes.jsonl n
   n=$(( $(echo $3 | wc -w) * $(echo $4 | wc -w) ))
-  if [ "$DRY" = 1 ]; then printf '%-24s %-8s %-9s seeds %-5s %-8s %3d episodes  layouts %s %s\n' "$1" "$2" "$3" "$5" "$6" "$n" "$4" "${7:+policy $7}"; return 0; fi
+  if grep -qxF "$1" "$DATA/qr-skip.txt" 2>/dev/null; then echo "$(date '+%F %T') $1: skipped (qr-skip.txt)"; return 0; fi
+  if [ "$DRY" = 1 ]; then printf '%-24s %-8s %-9s seeds %-5s %-8s %3d episodes  layouts %s %s\n' "$1" "$2" "$3" "$5" "$6" "$n" "$4" "${7:+policy $7}${IFFLAG:+ (only if flagged)}"; return 0; fi
   if [ -s "$f" ] && [ "$(grep -c . "$f")" -ge "$n" ]; then return 0; fi
   if [ $(( $(date +%s) + 600 )) -ge "$STOP" ]; then echo "$(date '+%F %T') $1: under 10 min left, not started"; return 0; fi
   echo "$(date '+%F %T') $1: start"
+  local rc
   RUN_ID=$1 VIEWER_RUNS=$1 FACTOR=$2 LEVELS=$3 INITS=$4 SEED_BASE=$5 QUANT=$6 POLICY_PATH=${7:-} \
     scripts/overnight.sh run now
-  echo "$(date '+%F %T') $1: exit $?"
+  rc=$?
+  echo "$(date '+%F %T') $1: exit $rc"
 }
 
+# 0. the reuse check: this commit, unquantised, must reproduce cells of all four fine-tune evaluation runs;
+#    then, only if flagged (PREREG section 4), block set A's reference run here
+q qr-repro-stockA camera "0 30" "20 21 22" 20000 fp32
+q qr-repro-stockB camera "0 30" "30"       20000 fp32
+q qr-repro-renderA camera "0 30" "20"      20000 fp32 "$R"
+q qr-repro-renderB camera "0 30" "30"      20000 fp32 "$R"
+if [ -f "$DATA/qr-flags/rerun-A-ref" ] || [ "$DRY" = 1 ]; then IFFLAG=1 q qr-camA-ref camera "$C" "$L20_39" 20000 fp32; fi
+if [ -f "$DATA/qr-flags/rerun-A-render" ] || [ "$DRY" = 1 ]; then IFFLAG=1 q qr-camA-render-ref camera "$C" "$L20_39" 20000 fp32 "$R"; fi
 # 1. primary, block set A (reference = the fine-tune evaluation's camft-stock-a/b)
 q qr-camA-$Q8 camera "$C" "$L20_39" 20000 $Q8
 q qr-camA-$Q4 camera "$C" "$L20_39" 20000 $Q4
@@ -67,12 +84,7 @@ q qr-camB1-ref camera "$C" "$L0_4"   40000 fp32; q qr-camB1-$Q8 camera "$C" "$L0
 q qr-camB2-ref camera "$C" "$L5_9"   40000 fp32; q qr-camB2-$Q4 camera "$C" "$L5_9"   40000 $Q4; q qr-camB2-$Q8 camera "$C" "$L5_9"   40000 $Q8
 q qr-camB3-ref camera "$C" "$L10_14" 40000 fp32; q qr-camB3-$Q8 camera "$C" "$L10_14" 40000 $Q8; q qr-camB3-$Q4 camera "$C" "$L10_14" 40000 $Q4
 q qr-camB4-ref camera "$C" "$L15_19" 40000 fp32; q qr-camB4-$Q4 camera "$C" "$L15_19" 40000 $Q4; q qr-camB4-$Q8 camera "$C" "$L15_19" 40000 $Q8
-# 3. the reuse check: this commit, unquantised, must reproduce cells of all four fine-tune evaluation runs;
-#    then quantised determinism: a fresh process must reproduce two cells of each quantised arm
-q qr-repro-stockA camera "0 30" "20 21 22" 20000 fp32
-q qr-repro-stockB camera "0 30" "30"       20000 fp32
-q qr-repro-renderA camera "0 30" "20"      20000 fp32 "$R"
-q qr-repro-renderB camera "0 30" "30"      20000 fp32 "$R"
+# 3. quantised determinism: a fresh process must reproduce two cells of each quantised arm
 q qr-repro-camA-$Q8 camera "0 30" "20" 20000 $Q8
 q qr-repro-camA-$Q4 camera "0 30" "20" 20000 $Q4
 # 4. primary, block set C (second block for every layout)

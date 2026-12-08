@@ -314,11 +314,12 @@ SAME_CONFIG = ("suite", "task_id", "repeat_seed_stride", "device", "n_action_ste
 
 
 def check_runs(arm_runs: dict[str, list[Path]], expect_quant: dict[str, str] | None = None,
-               expect_policy: dict[str, str] | None = None) -> dict:
+               expect_policy: dict[str, str] | None = None, expect_commit: dict[str, str] | None = None) -> dict:
     """Every run: a run.json; every session with no uncommitted outcome code. Within an arm: one quantisation arm
     (run.json "quant", absent = fp32: W2's runs record it only when quantised) and one policy path. Across all
-    runs: the same task settings, package versions and machine. Returns a summary; raises SystemExit listing every
-    violation."""
+    runs: the same task settings, package versions and machine record (model, chip, memory, OS, Python). With
+    expect_commit, every session of every run of that arm ran at a commit starting with the given SHA. Returns a
+    summary; raises SystemExit listing every violation."""
     errors, summary, ref = [], {}, None
     for arm, runs in arm_runs.items():
         seen = set()
@@ -335,13 +336,16 @@ def check_runs(arm_runs: dict[str, list[Path]], expect_quant: dict[str, str] | N
             if any(sess["git"].get("dirty_code") for sess in sessions):
                 errors.append(f"{arm}: {r.name}: a session ran with uncommitted outcome code")
             commits = sorted({sess["git"]["commit"][:10] for sess in sessions})
-            key = ({k: cfg.get(k) for k in SAME_CONFIG}, h.get("versions"), (h.get("machine") or {}).get("model"))
+            key = ({k: cfg.get(k) for k in SAME_CONFIG}, h.get("versions"), h.get("machine"))
             if ref is None:
                 ref = (r.name, key)
             elif key != ref[1]:
                 errors.append(f"{arm}: {r.name}: task settings, versions or machine differ from {ref[0]}")
             if expect_quant and arm in expect_quant and q != expect_quant[arm]:
                 errors.append(f"{arm}: {r.name}: quant {q}, expected {expect_quant[arm]}")
+            if expect_commit and arm in expect_commit and any(
+                    not sess["git"]["commit"].startswith(expect_commit[arm]) for sess in sessions):
+                errors.append(f"{arm}: {r.name}: commits {commits}, expected {expect_commit[arm]}")
             if expect_policy and arm in expect_policy and Path(pol) != Path(expect_policy[arm]).expanduser():
                 errors.append(f"{arm}: {r.name}: policy {pol}, expected {expect_policy[arm]}")
             summary[r.name] = {"arm": arm, "quant": q, "policy_path": pol, "commits": commits,
@@ -424,13 +428,16 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--arm", action="append", default=[], help="NAME=RUN_ID[,RUN_ID...]")
     ap.add_argument("--quant", action="append", default=[], help="NAME=ARM: every run of NAME must have this quant")
     ap.add_argument("--policy", action="append", default=[], help="NAME=PATH: every run of NAME used this policy")
+    ap.add_argument("--commit", action="append", default=[], help="NAME=SHA: every session of NAME ran at this commit")
+    ap.add_argument("--floor-stop", action="append", default=[],
+                    help="ARM stopped early by the floor stop (PREREG section 10): its tests are marked floor_stop")
     ap.add_argument("--test", action="append", default=[],
                     help="LABEL=CONTROL:ARM:FACTOR:S1[,S2..]; Holm runs over every --test of one call")
     ap.add_argument("--optional", action="append", default=[],
                     help="LABEL of a test allowed to have no data (it then leaves the Holm family)")
     ap.add_argument("--allow-missing", action="store_true",
-                    help="leave out named runs that were never started (no directory); they are listed in the "
-                         "output under missing_runs. An arm left with no run is an error")
+                    help="leave out named runs that were never started or never wrote run.json; they are listed in "
+                         "the output under missing_runs. An arm left with no run has no blocks (see --optional)")
     ap.add_argument("--runs-dir", type=Path, default=Path.home() / "vla-atlas-data" / "runs")
     ap.add_argument("--repro", nargs=2, metavar=("RUN_A", "RUN_B"))
     ap.add_argument("--out", type=Path)
@@ -447,19 +454,16 @@ def main(argv: list[str] | None = None) -> None:
         if name in arm_runs:
             raise SystemExit(f"--arm {name} given twice")
         arm_runs[name] = [a.runs_dir / rid for rid in runs.split(",")]
-    missing = {name: [r.name for r in runs if not r.is_dir()] for name, runs in arm_runs.items()}
+    missing = {name: [r.name for r in runs if not (r / "run.json").exists()] for name, runs in arm_runs.items()}
     missing = {k: v for k, v in missing.items() if v}
     if missing:
         if not a.allow_missing:
             raise SystemExit(f"runs not found: {missing}")
-        print(f"left out, never started: {missing}", file=sys.stderr)
-        arm_runs = {k: [r for r in v if r.is_dir()] for k, v in arm_runs.items()}
-        empty = [k for k, v in arm_runs.items() if not v]
-        if empty:
-            raise SystemExit(f"no run of arm(s) {empty} exists")
+        print(f"left out, never started or never wrote run.json: {missing}", file=sys.stderr)
+        arm_runs = {k: [r for r in v if (r / "run.json").exists()] for k, v in arm_runs.items()}
     expect_quant = dict(x.split("=", 1) for x in a.quant)
     expect_policy = dict(x.split("=", 1) for x in a.policy)
-    checked = check_runs(arm_runs, expect_quant, expect_policy)
+    checked = check_runs(arm_runs, expect_quant, expect_policy, dict(x.split("=", 1) for x in a.commit))
     arms = {name: load_arm([r.name for r in runs], a.runs_dir, name) for name, runs in arm_runs.items()}
     tests = [parse_test(t) for t in a.test]
     if not tests:
@@ -470,6 +474,8 @@ def main(argv: list[str] | None = None) -> None:
         if factor not in FACTORS:
             raise SystemExit(f"unknown factor {factor}")
     out = run_family(arms, tests, optional=set(a.optional)) | {"runs": checked, "missing_runs": missing}
+    for r in out["tests"].values():
+        r["decision"]["floor_stop"] = r.get("arm") in a.floor_stop or r.get("control_arm") in a.floor_stop
     text = json.dumps(out, indent=2)
     if a.out:
         a.out.parent.mkdir(parents=True, exist_ok=True)
