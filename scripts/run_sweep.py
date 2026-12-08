@@ -38,6 +38,8 @@ ap.add_argument("--shield-mode", choices=["shield", "monitor"], default=None,
 ap.add_argument("--shield-margin", type=float, default=0.02, help="metres")
 ap.add_argument("--shield-gamma", type=float, default=0.2)
 ap.add_argument("--shield-fit", default="sphere")
+ap.add_argument("--shield-gain", type=float, default=None,
+                help="plant tracking gain k in (0, 1] (atlas/safety/shield.py); omitted = 1, the pilot-1 model")
 ap.add_argument("--allow-dirty", action="store_true", help="run from a tree with uncommitted changes")
 ap.add_argument("--resume", action="store_true", help="continue a run with the same settings")
 ap.add_argument("--stop-by", help="HH:MM today (or YYYY-MM-DD HH:MM): start no episode that might end after it; "
@@ -54,7 +56,8 @@ cfg = SweepConfig(
     init_states=a.init_states, repeats=a.repeats, seed_base=a.seed_base, policy_path=a.policy_path,
     device=a.device, n_action_steps=a.n_action_steps, max_steps=a.max_steps,
     shield=None if a.shield_mode is None else {"mode": a.shield_mode, "margin": a.shield_margin,
-                                               "gamma": a.shield_gamma, "fit": a.shield_fit},
+                                               "gamma": a.shield_gamma, "fit": a.shield_fit,
+                                               **({} if a.shield_gain is None else {"gain": a.shield_gain})},
 )
 if (a.shield_mode is not None) != (a.factor == "extrinsic_error"):
     raise SystemExit("--shield-mode and --factor extrinsic_error go together")

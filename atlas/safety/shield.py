@@ -10,6 +10,9 @@ filtered; rotation and gripper pass through.
 Caveat: OSC is an impedance controller, not a perfect integrator. The real displacement per step is a lagged,
 usually smaller fraction of the commanded offset, so the single-integrator guarantee of cbf.py holds for the
 commanded set-point, not exactly for the measured position. A closed-loop run has to measure that gap.
+`gain` = k models it to first order: the plant moves k * u, so the condition a . (k u) >= -gamma h is
+imposed, i.e. gamma / k on the commanded offset. gain = 1 is the pure set-point model (pilot 2026-12-08,
+where the measured median k was 0.22, p90 0.27, so gamma = 0.2 acted like 0.044-0.054 on real motion).
 
 The filtered offset is also kept inside the controller's box (|u_i| <= 0.05 m), as extra constraints, so the
 controller's own clipping cannot undo the filter.
@@ -35,12 +38,20 @@ class Shield:
     margin: float = 0.0  # metres; the calibrated margin goes here
     gamma: float = 0.5
     scale: float = OSC_POS_SCALE
+    gain: float = 1.0  # plant tracking gain k: realised displacement = k * commanded (first-order model)
+
+    def __post_init__(self):
+        if not 0 < self.gain <= 1:
+            raise ValueError(f"gain must be in (0, 1], not {self.gain}")
+        if not 0 < self.gamma / self.gain <= 1:
+            raise ValueError(f"gamma / gain must be in (0, 1] (discrete CBF), not {self.gamma / self.gain}")
 
     def __call__(self, action: np.ndarray, eef_pos: np.ndarray,
                  obstacles: list[Sphere]) -> tuple[np.ndarray, FilterResult]:
         action = np.asarray(action, float)
         u_ref = np.clip(action[:3], -1, 1) * self.scale
-        res = cbf_filter(eef_pos, u_ref, obstacles, self.margin, self.gamma, extra=box_rows(self.scale))
+        res = cbf_filter(eef_pos, u_ref, obstacles, self.margin, self.gamma / self.gain,
+                         extra=box_rows(self.scale))
         out = action.copy()
         out[:3] = np.clip(res.u / self.scale, -1, 1)  # clip only removes round-off; the box is a constraint
         return out, res

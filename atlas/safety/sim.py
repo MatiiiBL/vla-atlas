@@ -14,7 +14,9 @@ Per episode:
     intervened / would_intervene, h_est (min over estimated spheres, with margin, at the end effector),
     h_true (same with "true" spheres: per obstacle, the sphere enclosing its collision geoms' bounding
     spheres at their current poses), min_dist (minimum signed distance, metres, between gripper collision
-    geoms and obstacle collision geoms, mj_geomDistance, capped at DIST_CAP), contact (any contact between a
+    geoms and obstacle collision geoms, mj_geomDistance with its false zeros removed, capped at DIST_CAP;
+    dist_numfail = pairs whose first query was such a false zero), binding (the estimated sphere with the
+    smallest h), contact (any contact between a
     robot/gripper geom and an obstacle geom), feasible, shield_ms (filter wall time) and monitor_ms.
 
 Obstacles = top-level object bodies that are not part of the robot, table or scene and not one of the task's
@@ -37,8 +39,13 @@ SCENE_PREFIXES = ("robot0", "gripper0", "mount0", "world", "table", "floor", "wa
 ROBOT_PREFIXES = ("robot0", "gripper0")
 GRIPPER_PREFIXES = ("gripper0",)
 DIST_CAP = 0.10  # metres: mj_geomDistance returns this when the pair is farther apart
+# mj_geomDistance (MuJoCo 3.8.1, mesh vs box) sometimes returns exactly 0.0 for pairs ~4 cm apart (pilot
+# 2026-12-08: 18/24 episodes; its own fromto points 6-13 cm apart). A result of exactly 0 with no contact for
+# the pair is re-queried with the gripper geom shifted by these offsets (metres); see robust_geom_distance.
+NUMFAIL_JITTER = 5e-5
+NUMFAIL_MIN_SEGMENT = 1e-3  # metres: a real touching pair has fromto points closer than this
 LOG_KEYS = ("intervened", "would_intervene", "feasible", "h_est", "h_true", "min_dist", "contact",
-            "shield_ms", "monitor_ms", "eef")
+            "shield_ms", "monitor_ms", "eef", "binding", "dist_numfail")
 
 
 @dataclass
@@ -48,6 +55,7 @@ class ShieldSettings:
     margin: float = 0.02
     gamma: float = 0.2
     fit: str = "sphere"
+    gain: float = 1.0  # plant tracking gain k (realised / commanded displacement); 1.0 = pilot 2026-12-08 model
     size: int = 256  # depth/segmentation render size for the obstacle estimate
     min_pixels: int = 30
 
@@ -159,6 +167,56 @@ def _collision_geoms(model, root_ids: set[int]) -> list[int]:
     return out
 
 
+def contact_pairs(data) -> set[tuple[int, int]]:
+    """Geom pairs (sorted) in the current contact list."""
+    return {tuple(sorted((int(data.contact[i].geom1), int(data.contact[i].geom2)))) for i in range(data.ncon)}
+
+
+def is_numerical_failure(dist: float, fromto: np.ndarray, in_contact: bool) -> bool:
+    """An mj_geomDistance result that cannot be right: exactly 0, the pair is not in contact, and the returned
+    nearest points are either more than NUMFAIL_MIN_SEGMENT apart or not filled in at all (all six zero; both
+    forms seen in MuJoCo 3.8.1). Real penetration returns a negative value."""
+    ft = np.asarray(fromto, float)
+    seg = float(np.linalg.norm(ft[3:] - ft[:3]))
+    return dist == 0.0 and not in_contact and (seg > NUMFAIL_MIN_SEGMENT or not ft.any())
+
+
+def robust_geom_distance(model, data, g1: int, g2: int, distmax: float,
+                         touching: set[tuple[int, int]] | None = None, geom_distance=None) -> tuple[float, bool]:
+    """mj_geomDistance with its false zeros removed. Returns (distance, first_query_failed).
+
+    On a failure the query is repeated with g1 shifted by +-NUMFAIL_JITTER along each axis (geom_xpos restored
+    afterwards); the minimum over the non-failing retries is returned (the shift changes the true distance by
+    at most NUMFAIL_JITTER). If every retry fails too, the pair is reported at the length of the first query's
+    fromto segment if it has one (an upper bound), else at distmax, never at 0; the caller counts the failure."""
+    if geom_distance is None:
+        import mujoco
+        geom_distance = mujoco.mj_geomDistance
+    touching = contact_pairs(data) if touching is None else touching
+    in_contact = tuple(sorted((g1, g2))) in touching
+    ft = np.zeros(6)
+    dist = float(geom_distance(model, data, g1, g2, distmax, ft))
+    if not is_numerical_failure(dist, ft, in_contact):
+        return dist, False
+    first_seg = float(np.linalg.norm(ft[3:] - ft[:3]))
+    x0 = data.geom_xpos[g1].copy()
+    good = []
+    try:
+        for axis in range(3):
+            for sign in (1.0, -1.0):
+                data.geom_xpos[g1] = x0
+                data.geom_xpos[g1][axis] += sign * NUMFAIL_JITTER
+                ft2 = np.zeros(6)
+                d2 = float(geom_distance(model, data, g1, g2, distmax, ft2))
+                if not is_numerical_failure(d2, ft2, in_contact):
+                    good.append(d2)
+    finally:
+        data.geom_xpos[g1] = x0
+    if good:
+        return min(good), True
+    return (min(first_seg, distmax) if first_seg > NUMFAIL_MIN_SEGMENT else distmax), True
+
+
 @dataclass
 class SafetyRecorder:
     """Built at reset; `step(action, eef)` returns the action to execute and appends one log row."""
@@ -175,7 +233,7 @@ class SafetyRecorder:
         import mujoco
 
         s = self.settings
-        self.shield = Shield(margin=s.margin, gamma=s.gamma)
+        self.shield = Shield(margin=s.margin, gamma=s.gamma, gain=s.gain)
         model, data = _model_data(self.rs_env)
         c = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_CAMERA, factors.CAMERA_NAME)
         pos, R = data.cam_xpos[c].copy(), data.cam_xmat[c].reshape(3, 3).copy()
@@ -207,7 +265,7 @@ class SafetyRecorder:
         self.gripper_geoms = [g for g in robot_geoms
                               if _body_name(model, int(model.geom_bodyid[g])).startswith(GRIPPER_PREFIXES)]
         self.info = {
-            "mode": s.mode, "delta_deg": delta, "margin": s.margin, "gamma": s.gamma, "fit": s.fit,
+            "mode": s.mode, "delta_deg": delta, "margin": s.margin, "gamma": s.gamma, "gain": s.gain, "fit": s.fit,
             "of_interest": list(self.of_interest),
             "obstacles_seen": self.obstacle_names,
             "obstacles_all": [_body_name(model, b) for b in self.obstacle_roots],
@@ -229,15 +287,18 @@ class SafetyRecorder:
             out.append(Sphere(c, float(np.max(np.linalg.norm(centres - c, axis=1) + radii))))
         return out
 
-    def min_distance(self) -> float:
-        import mujoco
-
+    def min_distance(self, with_failures: bool = False):
+        """Min signed gripper-obstacle distance (capped at DIST_CAP), robust to mj_geomDistance's false zeros.
+        with_failures: also return the number of pairs whose first query was a numerical failure."""
         model, data = _model_data(self.rs_env)
-        best = DIST_CAP
+        touching = contact_pairs(data)
+        best, fails = DIST_CAP, 0
         for g1 in self.gripper_geoms:
             for g2 in self.obstacle_geoms:
-                best = min(best, float(mujoco.mj_geomDistance(model, data, g1, g2, DIST_CAP, None)))
-        return best
+                dist, failed = robust_geom_distance(model, data, g1, g2, DIST_CAP, touching)
+                fails += failed
+                best = min(best, dist)
+        return (best, fails) if with_failures else best
 
     def contact(self) -> bool:
         _, data = _model_data(self.rs_env)
@@ -257,10 +318,14 @@ class SafetyRecorder:
         shield_ms = (time.perf_counter() - t) * 1000
         t = time.perf_counter()
         h_true = min((barrier(eef, o, self.settings.margin) for o in self.true_spheres()), default=np.inf)
+        md, fails = self.min_distance(with_failures=True)
+        hs = [barrier(eef, o, self.settings.margin) for o in self.obstacles_est]
         row = {"intervened": res.intervened and self.settings.mode == "shield",
                "would_intervene": res.intervened, "feasible": res.feasible, "h_est": res.h,
-               "h_true": float(h_true), "min_dist": self.min_distance(), "contact": self.contact(),
-               "shield_ms": shield_ms, "eef": eef.tolist()}
+               "h_true": float(h_true), "min_dist": md, "contact": self.contact(),
+               "shield_ms": shield_ms, "eef": eef.tolist(), "dist_numfail": fails,
+               # index into info["obstacles_seen"] of the estimated sphere with the smallest h (-1: none)
+               "binding": int(np.argmin(hs)) if hs else -1}
         row["monitor_ms"] = (time.perf_counter() - t) * 1000
         for k in LOG_KEYS:
             self.log[k].append(row[k])
@@ -271,4 +336,6 @@ class SafetyRecorder:
     def post_step(self) -> None:
         """Contacts and distance AFTER the step's physics (the state the next row would otherwise miss)."""
         self.log.setdefault("contact_after", []).append(self.contact())
-        self.log.setdefault("min_dist_after", []).append(self.min_distance())
+        md, fails = self.min_distance(with_failures=True)
+        self.log.setdefault("min_dist_after", []).append(md)
+        self.log.setdefault("dist_numfail_after", []).append(fails)

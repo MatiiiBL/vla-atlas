@@ -11,6 +11,12 @@
 #
 #   scripts/safety_pilot.sh                  # tasks 0 1, init states 0 1 2
 #   TASKS="0" INITS="0" scripts/safety_pilot.sh
+#   NAME=safety-pilot-2026-12-08b SHIELD_GAIN=0.27 SKIP_OFFLINE=1 scripts/safety_pilot.sh   # a second pilot
+#
+# NAME defaults to safety-pilot-<date>; an existing run directory with a summary.json is refused (runs are
+# resumed with --resume, so a second pilot the same day would otherwise skip every episode already there and
+# mix two code versions). RESUME=1 to continue an interrupted pilot on purpose. SHIELD_GAIN (default unset =
+# 1, the first pilot's model) is the plant tracking gain of atlas/safety/shield.py.
 #
 # Output: ~/vla-atlas-data/runs/safety-pilot-<date>/ (offline_geometry_t<k>.json, t<k>-shield/, t<k>-monitor/,
 # pilot.log). run_sweep.py refuses uncommitted code under atlas/ or scripts/: commit first (or ALLOW_DIRTY=1,
@@ -31,9 +37,13 @@ INITS=${INITS:-"0 1 2"}
 DELTAS=${DELTAS:-"0 5 10"}
 SEED_BASE=59000
 DATE=$(date +%F)
-NAME=safety-pilot-$DATE
+NAME=${NAME:-safety-pilot-$DATE}
 OUT=$HOME/vla-atlas-data/runs/$NAME
 DIRTY=""; [ "${ALLOW_DIRTY:-0}" = 1 ] && DIRTY="--allow-dirty"
+GAIN=""; [ -n "${SHIELD_GAIN:-}" ] && GAIN="--shield-gain $SHIELD_GAIN"
+if [ -e "$OUT/summary.json" ] && [ "${RESUME:-0}" != 1 ]; then
+  echo "$OUT already holds a finished pilot: set NAME=... (or RESUME=1)"; exit 2
+fi
 mkdir -p "$OUT"
 LOG=$OUT/pilot.log
 
@@ -43,7 +53,7 @@ fi
 
 work() {
   cd "$REPO" || exit 1
-  for t in $TASKS; do
+  [ "${SKIP_OFFLINE:-0}" = 1 ] || for t in $TASKS; do
     $NICE "$PY" -m atlas.safety.pilot may-start --cutoff "$CUTOFF" || { echo "$(date +%T) cutoff"; exit 3; }
     echo "$(date +%T) offline geometry task $t"
     $NICE "$PY" scripts/safety_offline_geometry.py --task "$t" --n-init 3 --deltas 0 2 5 10 \
@@ -56,7 +66,7 @@ work() {
       # --stop-by CUTOFF with --reserve-s 0: run_sweep starts no episode after the cutoff (exit 3).
       $NICE "$PY" scripts/run_sweep.py --run-id "$NAME/t$t-$arm" --task-id "$t" --factor extrinsic_error \
         --levels $LV --init-states $INITS --seed-base $SEED_BASE --shield-mode $arm \
-        --shield-margin 0.02 --shield-gamma 0.2 --shield-fit sphere \
+        --shield-margin 0.02 --shield-gamma 0.2 --shield-fit sphere $GAIN \
         --stop-by "$CUTOFF" --reserve-s 0 --resume $DIRTY
       rc=$?
       if [ $rc = 3 ]; then echo "$(date +%T) cutoff reached"; exit 3; fi

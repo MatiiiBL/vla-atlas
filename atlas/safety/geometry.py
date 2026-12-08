@@ -32,7 +32,13 @@ def backproject(depth: np.ndarray, mask: np.ndarray | None, f: float, pos: np.nd
     cx, cy = w / 2, h / 2
     # pixel centres at (u + 0.5, v + 0.5); camera frame: x right, y up, looking along -z
     pc = np.stack([(u + 0.5 - cx) * d / f, -(v + 0.5 - cy) * d / f, -d], axis=1)
-    return pc @ np.asarray(R).T + np.asarray(pos)
+    # numpy 2.2 matmul on Accelerate raises spurious divide/overflow flags for N >= ~1000 finite points (pilot
+    # 2026-12-08); silence them and check the result instead.
+    with np.errstate(all="ignore"):
+        out = pc @ np.asarray(R).T + np.asarray(pos)
+    if not np.all(np.isfinite(out)):
+        raise FloatingPointError("non-finite back-projected points")
+    return out
 
 
 def project(points: np.ndarray, f: float, h: int, w: int, pos: np.ndarray, R: np.ndarray):

@@ -92,15 +92,15 @@ def test_summarize_arms_overhead_is_paired_on_task_and_init_state():
             _rec("shield", 10, 0, 130.0), _rec("shield", 10, 2, 999.0)]  # init 2 has no unshielded pair
     s = pilot.summarize_arms(recs)
     assert set(s) == {"unshielded", "shield d=5", "shield d=10"}
-    assert s["unshielded"]["overhead_factor"] == 1.0
-    assert s["shield d=5"]["overhead_factor"] == pytest.approx(330 / 300, abs=1e-3)
-    assert s["shield d=10"]["overhead_factor"] == pytest.approx(1.3)  # only the paired episode
+    assert s["unshielded"]["wall_ratio_episode"] == 1.0
+    assert s["shield d=5"]["wall_ratio_episode"] == pytest.approx(330 / 300, abs=1e-3)
+    assert s["shield d=10"]["wall_ratio_episode"] == pytest.approx(1.3)  # only the paired episode
     assert (s["shield d=5"]["episodes"], s["shield d=5"]["success"], s["shield d=5"]["violation"]) == (2, 1, 1)
     assert s["shield d=5"]["interventions"] == 10 and s["shield d=5"]["intervention_rate"] == 0.05
 
 
 def test_summarize_without_unshielded_arm_has_no_overhead():
-    assert pilot.summarize_arms([_rec("shield", 0, 0, 10.0)])["shield d=0"]["overhead_factor"] is None
+    assert pilot.summarize_arms([_rec("shield", 0, 0, 10.0)])["shield d=0"]["wall_ratio_episode"] is None
 
 
 # --- deadlines -------------------------------------------------------------------------------------------
