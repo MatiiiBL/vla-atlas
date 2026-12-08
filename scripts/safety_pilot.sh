@@ -79,6 +79,7 @@ work() {
   done
   ARMS="monitor shield"
   [ -n "$OBSTACLE" ] && [ "$STOCK_ARM" = 1 ] && ARMS="monitor-stock monitor shield"
+  [ -n "${ONLY_ARMS:-}" ] && ARMS="$ONLY_ARMS"   # e.g. ONLY_ARMS=shield for a shield-only gate pilot
   for t in $TASKS; do
     for arm in $ARMS; do
       mode=${arm%-stock}; ob=$OBST; sfx=$SUFFIX
