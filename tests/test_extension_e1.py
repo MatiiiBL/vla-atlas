@@ -68,3 +68,19 @@ def test_empty_family_test_is_an_error(tmp_path):
     run(tmp_path, "q4", lambda lv, i, s: "success", quant="w4g32a8", inits=range(20, 25))  # no shared block
     with pytest.raises(SystemExit, match="no complete block"):
         E.main(args(tmp_path))
+
+
+def test_validation_sample_is_balanced_blind_and_reproducible(tmp_path, capsys):
+    import e1_validation_sample as V
+    write_run(tmp_path, "old", lambda lv, i, s: "lift_no_place" if lv > 0 and i < 6 else
+              "grasp_miss" if i % 2 else "success")
+    V.main(["old", "--runs-dir", str(tmp_path), "--n", "5", "--key", str(tmp_path / "key.json")])
+    lines = capsys.readouterr().out.splitlines()
+    key = json.loads((tmp_path / "key.json").read_text())
+    assert len(lines) == 10 and [ln.split()[1] for ln in lines] == [e["episode_id"] for e in key]
+    assert sorted(e["phase"] for e in key) == ["lift_no_place"] * 5 + ["no_lift"] * 5
+    assert not any("lift" in ln or "miss" in ln for ln in lines)
+    V.main(["old", "--runs-dir", str(tmp_path), "--n", "5", "--key", str(tmp_path / "key2.json")])
+    assert (tmp_path / "key2.json").read_text() == (tmp_path / "key.json").read_text()
+    with pytest.raises(SystemExit, match="needed"):
+        V.main(["old", "--runs-dir", str(tmp_path), "--n", "999", "--key", str(tmp_path / "k3.json")])
