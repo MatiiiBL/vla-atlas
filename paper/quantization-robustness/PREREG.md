@@ -367,8 +367,8 @@ whichever of the two arms is tested first, so read that column.
   (SE 9.7). Its family has three tests, so its threshold is lower still.
 - **The descriptive fine-tuned comparison** (20 × 1) has less power than the minimal design.
 
-**Size.** In every no-effect row, rejections in the H1 direction stay at or below 0.02 at α = 0.05, and
-two-sided rejections are 0.029–0.047.
+**Size.** In every no-effect row, rejections in the H1 direction stay at or below 0.025 at α = 0.05, and
+two-sided rejections are 0.028–0.047.
 
 **An independent check.** A reviewer built a separate model: a latent probit fitted to the same 80 blocks, with a
 coupling for each pair of levels. It gives, at α = 0.05 / 0.025:
