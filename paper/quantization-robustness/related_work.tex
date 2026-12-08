@@ -47,8 +47,8 @@ unseen views, and VISTA~\cite{tian2024view} learns viewpoint-invariant policies 
 with novel-view-synthesis augmentation. Hsu et al.~\cite{hsu2022visionbased} find that a hand-centric camera
 improves out-of-distribution generalisation over a third-person view when it gives sufficient observability. For
 another public SmolVLA checkpoint, \texttt{lerobot/smolvla\_libero}, an unreviewed graded single-axis stress test in a GitHub
-repository, without quantisation, reports success declining gradually with camera angle (halved around
-40$^\circ$) but collapsing past sharp thresholds for lighting~\cite{azouaoui2026stresstest}. SmolVLA-LIBERO sees both a wrist and a third-person camera;
+repository, without quantisation, reports success declining gradually with camera angle when pooled over tasks (halved around
+40$^\circ$) but collapsing past sharp thresholds as light is removed~\cite{azouaoui2026stresstest}. SmolVLA-LIBERO sees both a wrist and a third-person camera;
 our camera shift moves only the third-person camera, while our lighting shift scales every light in the scene and
 so changes both images.
 
@@ -95,7 +95,7 @@ and the vision-language model under a separate low-bit PTQ, matches FP16 on unpe
 (97.3\% against 97.1\%) but not for GR00T N1.6 (91.5\% against 98.0\%). VLAQuantBench~\cite{xu2026vlaquantbench} studies round-to-nearest (RTN)
 quantisation across layer scopes and formats in 94,574 episodes, without a visual-shift axis.
 
-Three studies run our checkpoint on LIBERO-Spatial, none with visual shift. Huang et al.~\cite{huang2026inference}
+Two papers and one unreviewed public repository run our checkpoint on LIBERO-Spatial, none with visual shift. Huang et al.~\cite{huang2026inference}
 apply INT8 weight-only PTQ to the text transformer or to the vision encoder, connector and text transformer, or
 mixed 4/8-bit PTQ, with the action expert in FP16, and report success rates whose Wilson intervals overlap (50 episodes per configuration).
 An unreviewed public repository~\cite{lokesh2026smolvlaquant} reports 71/100 successes with TorchAO INT8 weight-only
@@ -104,8 +104,7 @@ Islam~\cite{islam2026when} finds that ONNX exports requested as FP16 and INT8 lo
 70.0\% (PyTorch with AMP) to 41.0\% and 40.0\% (100 episodes per suite; LIBERO-Object success did not fall),
 although both exports were the same unquantised FP32 graph, and widening the export's static 16-token language
 input to 24 tokens recovered much of the drop (75.0\%). On \texttt{lerobot/smolvla\_libero}, an unreviewed public repository reports
-per-component weight quantisation with no significant change by its own tests for 8-bit weights in every
-component or 4-bit weights in the vision encoder or the action expert, and success falling from 82.0\% to 36.0\%
+per-component weight quantisation with no significant change by its own tests for 8-bit weights in all components at once or 4-bit weights in the vision encoder or the action expert, and success falling from 82.0\% to 36.0\%
 with 4-bit language-model weights, over 200 paired episodes~\cite{mzui2026vlalite}. Likewise, vla.cpp~\cite{nguyen2026vlacpp} raises SmolVLA's success on
 LIBERO-Object task 0 from 2/10 to 9/10 by computing its positional indices at the reference half precision. The
 closed-loop success of this model therefore depends on deployment details other than bit width, which a
@@ -205,11 +204,10 @@ Closest in design to ours, an unreviewed course project released on GitHub~\cite
 checkpoint in BF16 and with simulated RTN weight quantisation on clean LIBERO and on LIBERO-Plus lighting,
 background and layout shifts, on matched seeded episodes, and tests a difference-in-differences ``quantization
 robustness penalty'' against a decision rule fixed before its core runs; a positive penalty means a larger loss
-under shift (the opposite sign to our $\Delta$). For 4-bit vision-encoder weights it reports no penalty detected by that rule (pooled $+0.9$ points, 95\% interval
-$-1.4$ to $+3.2$; lighting $+1.2$, $-1.0$ to $+3.3$); it reports whole-model 4-bit weights as inconclusive ($+2.6$,
-$-1.1$ to $+6.1$) and 8-bit weights as behaving like a control ($-0.2$). It has no camera shift. VLAQuantShift~\cite{kim2026vlaquantshift} provides tooling for the same
-four-cell design (released and quantised precision, clean and shifted, per task, initial state and seed), so far
-checked only on a synthetic controller. Closest to our model, Park et al.~\cite{park2026recovering} include SmolVLA
+under shift (the opposite sign to our $\Delta$). For 4-bit vision-encoder weights it reports no penalty detected by that rule (pooled $+0.9$ points, 95\% interval $-1.4$ to $+3.2$; per shift, lighting $+1.2$, $-1.0$ to $+3.3$); it reports whole-model 4-bit weights as inconclusive ($+2.6$,
+$-1.1$ to $+6.1$) and whole-model 8-bit weights as behaving like a control ($-0.2$). It has no camera shift. An unreviewed GitHub repository, VLAQuantShift~\cite{kim2026vlaquantshift}, provides tooling for the same
+four-cell design (released and quantised precision, clean and shifted, per task, initial state and seed), which it
+reports checking so far only on a synthetic controller. Closest to our model, Park et al.~\cite{park2026recovering} include SmolVLA
 among five task-trained VLAs tested on a real ViperX arm with INT4 (W4A16) quantisation of the language-model
 weights only, by RTN post-training quantisation and by QAT, with 10 trials per
 out-of-distribution task--condition pair. Their visual shifts are appearance, illumination (reduced image
@@ -238,7 +236,7 @@ and training in fixed point on a PCIe FPGA accelerator card, with the environmen
 PULP-DroNet~\cite{palossi2019dnn} flies a nano-drone closed loop with a 16-bit fixed-point (Q4.12) visuomotor CNN
 at 64\,mW. For VLAs, EdgeDAE~\cite{chen2026edgedae} places Octo's diffusion action expert on a KR260 FPGA with INT8
 or mixed NF4/INT8 weights and fixed-point arithmetic, measuring accuracy offline on Bridge data (for Octo-Small,
-INT8 83.74\% against FP32 84.06\% on its thresholded metric). A GitHub repository reports a fine-tuned SmolVLA running on a KR260 in a 16-bit
+INT8 83.74\% against FP32 84.06\% on its thresholded metric). An unreviewed GitHub repository reports a fine-tuned SmolVLA running on a KR260 in a 16-bit
 integer FPGA engine at 250\,MHz, taking 0.752\,s per 50-action chunk and staying
 within 0.0017 normalised action
 units of PyTorch FP32; it drives a real arm, but no success rate is reported~\cite{elamaran2026smolvlakr260}. Geens
@@ -266,8 +264,8 @@ action models ($\pi_{0.5}$, GR00T, OpenVLA-OFT, UniVLA, Fast-WAM, Cosmos-Policy)
 LIBERO-Plus~\cite{bukhari2026loopq,ruan2026think,chen2026quantizing,guo2026lose}; from SimplerEnv's pooled variants
 and RoboTwin's domain randomisation~\cite{xu2026daptq,lee2026sacq,hyun2026chase,akbari2026actquant}; from light intensity on a QAT OpenVLA~\cite{park2025saliency}; and from SmolVLA on a real robot under four visual
 shifts, one of them a single illumination condition, with only its language-model weights
-quantised~\cite{park2026recovering}. An unreviewed course project on $\pi_0$ adds a difference-in-differences test
-fixed in advance and reports no detected penalty for 4-bit vision-encoder weights~\cite{akhtar2026pi0quant}. Several of these
+quantised~\cite{park2026recovering}. Separately, an unreviewed course project on $\pi_0$ reports a difference-in-differences test fixed in
+advance and no detected penalty for 4-bit vision-encoder weights~\cite{akhtar2026pi0quant}. Several of these
 papers use shifted benchmarks to compare quantisers rather than to ask our question. Apart from the unreviewed $\pi_0$ course project, which tests the
 difference-in-differences directly but has no camera shift, LoopQ comes closest to asking it, and at scale (PIVOT-Q asks it too, but on 560 LIBERO-Plus
 episodes per seed, without paired tests, as the motivation for a recovery method): each
@@ -276,11 +274,11 @@ LIBERO reported alongside, and losses appear under perturbation that LIBERO miss
 underestimates~\cite{bukhari2026loopq}. Our primary test extends that comparison rather than posing a new question. What it adds is:
 \begin{itemize}
   \item the public checkpoint \texttt{HuggingFaceVLA/smolvla\_libero} quantised and evaluated under visual shift in
-  simulation, on one LIBERO-Spatial task. The earlier simulation studies of this checkpoint had no visual
-  shift~\cite{huang2026inference,islam2026when,lokesh2026smolvlaquant}, and neither had a community report that runs a GGUF conversion of it~\cite{vrfai2026smolvlaliberogguf},
+  simulation, on one LIBERO-Spatial task. The earlier simulation studies of this checkpoint~\cite{huang2026inference,islam2026when} and an unreviewed public
+  repository~\cite{lokesh2026smolvlaquant} had no visual shift, and neither had a community report that runs a GGUF conversion of it~\cite{vrfai2026smolvlaliberogguf},
   including 8-bit variants, on vla.cpp~\cite{hientran2026vlacppissue}, nor Arm's INT4 guide, which quantises the eligible
   linear weights of the same checkpoint and compares only output error and latency~\cite{wu2026armonnx}; for the other public checkpoint,
-  \texttt{lerobot/smolvla\_libero}, quantisation and visual shift have been studied only
+  \texttt{lerobot/smolvla\_libero}, two unreviewed public repositories study quantisation and visual shift only
   separately~\cite{mzui2026vlalite,azouaoui2026stresstest};
   \item a camera-viewpoint shift for a quantised VLA as a single-parameter orbit of the third-person camera at fixed
   magnitudes (+20$^\circ$ and +30$^\circ$ about the vertical, in the one direction in which the unquantised policy
@@ -291,8 +289,8 @@ underestimates~\cite{bukhari2026loopq}. Our primary test extends that comparison
   checkpoint as released (bfloat16 apart from a few float32 heads and projections) as the control. The quantised
   arms also run their matrix multiplications in float32, a change that a descriptive control arm isolates. LoopQ
   tests each quantised policy against its baseline within the perturbed tasks and reports the
-clean comparison on LIBERO separately. The unreviewed $\pi_0$ course project is the only precedent for a test fixed in advance, and it has no
-camera shift.
+clean comparison on LIBERO separately. The unreviewed $\pi_0$ course project is the only precedent we found that reports fixing its test in
+advance, and it has no camera shift.
 \end{itemize}
 Our quantised arms give every Linear and Conv2d layer that runs at inference in all five components (vision encoder, connector, language
 model, action expert and heads) int8 inputs and int8 weights, or int4 weights in groups of 32. Attention arithmetic,
@@ -307,7 +305,7 @@ scaling can partly normalise away a global change of brightness. Quantising acti
 itself: LoopQ, PIVOT-Q, DA-PTQ and Guo et al.\ run W8A8, W4A8 or W4A4 formats. The closest formats to our arms are
 LoopQ's $\pi_{0.5}$ W8A8-dyn and W4A8-dyn configurations on llama.cpp's int8 kernels, which LoopQ labels only in
 its standard-LIBERO results; its runs under shift labelled as quantising activations are ActQuant, 3-bit RTN and
-the simulated QuantVLA. In these configurations, RTN weights (Q8\_0 at W8A8-dyn, Q4\_0 at W4A8-dyn) are stored in
+the simulated QuantVLA. In the W8A8-dyn and W4A8-dyn configurations, RTN weights (Q8\_0 at W8A8-dyn, Q4\_0 at W4A8-dyn) are stored in
 llama.cpp blocks of 32 values, and the W4A8-dyn AWQ and GPTQ weights are quantised in groups of 128 and re-encoded
 losslessly for llama.cpp (ours: one scale per output channel at int8, groups of 32 at int4); activations get a
 scale per call for each block of 32 values rather than per token; and, like all LoopQ's $\pi_{0.5}$
@@ -322,7 +320,8 @@ under the camera shift, and an extra drop below about 10 points is beyond it. A 
 rule out only large amplification and could corroborate neither LoopQ's verdict nor the $\pi_0$ report. In ViT-B, with static calibrated PTQ whose
 quantiser changes with the bit width, the clean-to-corruption gap barely changes at W8A8 and grows at W6A6 and
 below~\cite{deng2025testtime,cha2026testtime}. Two unreviewed public repositories report large losses of clean success with 4-bit weights on SmolVLA LIBERO
-checkpoints (NF4 throughout, 73 to 27 of 100; per-channel 4-bit language-model weights, 82.0\% to
+checkpoints (NF4 on all linear layers except the output head and the small state, action and time
+projections, 73 to 27 of 100; per-channel 4-bit language-model weights, 82.0\% to
 36.0\%)~\cite{lokesh2026smolvlaquant,mzui2026vlalite}; if our scheme behaves similarly, our int4 arm may start from
 a lower clean success rate.
 Of the ten works cited in the first sentence of the Positioning paragraph, only SQIL (ICCV 2025) and ActQuant
