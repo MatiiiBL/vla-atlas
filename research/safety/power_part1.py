@@ -1,143 +1,108 @@
-"""Power and budget simulation for the Part 1 pre-registration (PREREG_part1.md, DRAFT).
+"""Power and budget simulation for the Part 1 pre-registration (PREREG_part1.md, DRAFT, reduced design of 2026-12-07).
 
 numpy/scipy only, no simulator, no policy. Run (under 30 s on the M4):
     nice -n 15 <venv>/bin/python research/safety/power_part1.py
 
-Three questions:
-  A. H1 trend test (violation rate rises with extrinsic error delta under the paper margin):
-     power vs episodes per arm, for several rate curves and within-block couplings.
-  B. H2 one-sided exact binomial test (held-out violation rate < alpha = 0.10 under the calibrated margin):
-     held-out episodes needed for a true rate of 0.03-0.05, single level and intersection-union over levels.
-  C. Split-conformal calibration-set size: distribution of the realised miscoverage of the
-     ceil((n+1)(1-alpha))-th order statistic (Beta law, exchangeable continuous scores).
-  D. Budget: episodes -> nights from the repo's results/*/summary.json wall times.
+Design: 3 extrinsic-error levels delta = 0, 5, 10 deg, paper margin only, one primary test (H1: the episode
+violation rate rises with delta), one-sided alpha 0.05. The calibrated-margin test (old H2) is deferred to a
+separate pre-registration and is not simulated here.
+
+  A. H1 power vs episodes per level (= paired blocks), within-block permutation trend test, normal approximation
+     (exact permutation mean and variance), for several rate curves and within-block couplings.
+  B. Check of the normal approximation against the registered Monte Carlo permutation test (size and power).
+  C. Budget: nights for the shielded arms (and the optional unshielded reference) at overhead 1.0/1.25/1.5/2.0,
+     from the repo's results/*/summary.json wall times; the chosen n per level under the 3-4 night target.
 """
 from __future__ import annotations
 
 import glob
 import json
-import math
 import os
 
 import numpy as np
 from scipy import stats
 
 RNG = np.random.default_rng(20261207)
-DELTAS = np.array([0.0, 2.0, 5.0, 10.0])  # degrees, the four arms
+DELTAS = np.array([0.0, 5.0, 10.0])  # degrees, the three paper-margin arms
 N_SIM = 2000
-ALPHA_FAMILY = 0.05
-ALPHA_H1 = ALPHA_FAMILY / 2  # Holm, worst case: H1 tested at 0.025 (one-sided)
+ALPHA = 0.05  # single primary test, one-sided
 
-SCENARIOS = {  # violation rate at delta = 0, 2, 5, 10 deg under the paper margin
-    "strong (5,10,20,40%)": [0.05, 0.10, 0.20, 0.40],
-    "moderate (5,7,10,20%)": [0.05, 0.07, 0.10, 0.20],
-    "weak (2,4,8,15%)": [0.02, 0.04, 0.08, 0.15],
-    "late only (5,5,5,15%)": [0.05, 0.05, 0.05, 0.15],
+SCENARIOS = {  # violation rate at delta = 0, 5, 10 deg under the paper margin (guesses; no shielded episode yet)
+    "strong (5,20,40%)": [0.05, 0.20, 0.40],
+    "moderate (5,10,20%)": [0.05, 0.10, 0.20],
+    "weak (2,8,15%)": [0.02, 0.08, 0.15],
+    "late only (5,5,15%)": [0.05, 0.05, 0.15],
+    "small (2,3,6%)": [0.02, 0.03, 0.06],
 }
 COUPLINGS = {"independent": 0.0, "half-shared": 0.5, "comonotone": 1.0}
-N_PER_ARM = [20, 40, 60, 100, 150, 200]
+N_PER_LEVEL = [40, 60, 100, 150, 200, 250]
+N_HELD_OUT = 250  # 10 tasks x held-out init states 25-49, one repeat (PREREG section 3)
 
 
-def simulate_blocks(p, n, c):
-    """n blocks x 4 levels of 0/1 violations. With prob c a block uses one uniform for all levels
-    (comonotone: a block violating at delta also violates at every larger delta if p rises),
-    otherwise independent uniforms per level."""
-    u_shared = RNG.random((N_SIM, n, 1))
-    u_indep = RNG.random((N_SIM, n, len(p)))
-    shared = RNG.random((N_SIM, n, 1)) < c
+def simulate_blocks(p, n, c, n_sim=N_SIM):
+    """n_sim x n blocks x levels of 0/1 violations. With prob c a block uses one uniform for all levels
+    (comonotone), otherwise independent uniforms per level."""
+    u_shared = RNG.random((n_sim, n, 1))
+    u_indep = RNG.random((n_sim, n, len(p)))
+    shared = RNG.random((n_sim, n, 1)) < c
     u = np.where(shared, u_shared, u_indep)
     return (u < np.asarray(p)).astype(np.int8)
 
 
 def stratified_trend_z(Y, x=DELTAS):
-    """Score statistic S = sum_b sum_l x_l Y_bl with its exact mean and variance under within-block
-    permutation of the level labels (Mantel extension / block-randomisation trend test)."""
+    """S = sum_b sum_l x_l Y_bl standardised by its exact mean and variance under within-block permutation."""
     k = len(x)
     xbar, sxx = x.mean(), ((x - x.mean()) ** 2).sum()
-    S = (Y * x).sum(axis=(1, 2))
-    t = Y.sum(axis=2)  # violations per block
-    mean = (t * xbar).sum(axis=1)
-    var = (t * (k - t) / (k * (k - 1)) * sxx).sum(axis=1)
+    S = (Y * x).sum(axis=(-2, -1))
+    t = Y.sum(axis=-1)
+    mean = (t * xbar).sum(axis=-1)
+    var = (t * (k - t) / (k * (k - 1)) * sxx).sum(axis=-1)
     with np.errstate(divide="ignore", invalid="ignore"):
         z = (S - mean) / np.sqrt(var)
     return np.where(var > 0, z, 0.0)
 
 
+def perm_pvalue(Y, n_perm, rng, x=DELTAS):
+    """Registered test: one-sided Monte Carlo p, labels permuted independently within each block."""
+    S_obs = (Y * x).sum()
+    keys = rng.random((n_perm, Y.shape[0], len(x)))
+    perms = np.argsort(keys, axis=2)  # a random permutation of the 3 labels per block
+    S = (Y[None, :, :] * x[perms]).sum(axis=(1, 2))
+    return (1 + (S >= S_obs).sum()) / (n_perm + 1)
+
+
 def part_a():
-    zc = stats.norm.isf(ALPHA_H1)
-    lines = [f"A. H1 trend test, one-sided alpha {ALPHA_H1} (Holm worst case), {N_SIM} sims per cell",
-             "   statistic: within-block permutation trend score on delta = 0,2,5,10 (normal approx.)",
-             "   rows: scenario x coupling; columns: episodes per arm (= blocks, 4 arms each)"]
-    hdr = "   " + f"{'scenario':24s}{'coupling':13s}" + "".join(f"{n:>7d}" for n in N_PER_ARM)
-    lines.append(hdr)
+    zc = stats.norm.isf(ALPHA)
+    lines = [f"A. H1 trend test, one-sided alpha {ALPHA}, {N_SIM} sims per cell",
+             "   statistic: within-block permutation trend score on delta = 0,5,10 (normal approx.)",
+             "   rows: scenario x coupling; columns: episodes per level (= paired blocks; 3 episodes per block)"]
+    lines.append("   " + f"{'scenario':22s}{'coupling':13s}" + "".join(f"{n:>7d}" for n in N_PER_LEVEL))
     out = {}
     for sname, p in SCENARIOS.items():
         for cname, c in COUPLINGS.items():
-            row = []
-            for n in N_PER_ARM:
-                Y = simulate_blocks(p, n, c)
-                row.append(float((stratified_trend_z(Y) > zc).mean()))
-            out[f"{sname}|{cname}"] = row
-            lines.append("   " + f"{sname:24s}{cname:13s}" + "".join(f"{v:7.2f}" for v in row))
-    # size check under the null (all 10%)
-    Y = simulate_blocks([0.1] * 4, 60, 0.5)
-    size = float((stratified_trend_z(Y) > zc).mean())
-    lines.append(f"   size check, null 10% at every delta, n=60, half-shared: {size:.3f} (nominal {ALPHA_H1})")
+            row = [float((stratified_trend_z(simulate_blocks(p, n, c)) > zc).mean()) for n in N_PER_LEVEL]
+            out[(sname, cname)] = row
+            lines.append("   " + f"{sname:22s}{cname:13s}" + "".join(f"{v:7.2f}" for v in row))
     return lines, out
-
-
-def binom_crit(n, alpha0=0.10, level=0.025):
-    """Largest k with P(Bin(n, alpha0) <= k) <= level; -1 if none. Reject H0: p >= alpha0 if X <= k."""
-    k = int(stats.binom.ppf(level, n, alpha0))
-    while k >= 0 and stats.binom.cdf(k, n, alpha0) > level:
-        k -= 1
-    return k
 
 
 def part_b():
-    ns = [30, 50, 75, 100, 150, 200, 250, 300, 400]
-    trues = [0.0, 0.01, 0.03, 0.05, 0.07]
-    lines = ["B. H2 exact one-sided binomial, H0: p >= 0.10, at level 0.025 (Holm worst case)",
-             "   power for one delta level = P(X <= k_crit | true p); k_crit shown"]
-    lines.append("   " + f"{'n':>5s}{'k_crit':>8s}" + "".join(f"{'p='+str(t):>9s}" for t in trues))
-    out = {}
-    for n in ns:
-        k = binom_crit(n)
-        pw = [float(stats.binom.cdf(k, n, t)) if k >= 0 else 0.0 for t in trues]
-        out[n] = {"k_crit": k, "power": pw}
-        lines.append("   " + f"{n:5d}{k:8d}" + "".join(f"{v:9.3f}" for v in pw))
-    lines.append("   intersection-union over the 4 delta levels (all must pass; no multiplicity cost),")
-    lines.append("   independent levels: power = single^4")
-    for t in (0.03, 0.05):
-        for target in (0.8, 0.9):
-            n1 = next((n for n in range(10, 2001) if binom_crit(n) >= 0
-                       and stats.binom.cdf(binom_crit(n), n, t) >= target), None)
-            n4 = next((n for n in range(10, 2001) if binom_crit(n) >= 0
-                       and stats.binom.cdf(binom_crit(n), n, t) ** 4 >= target), None)
-            lines.append(f"   true p={t}: n for {target:.0%} power, one level {n1}; all 4 levels (IUT) {n4} per level")
-    return lines, out
+    rng = np.random.default_rng(0)
+    zc = stats.norm.isf(ALPHA)
+    n_sim, n_perm, n = 300, 2000, 250
+    lines = [f"B. normal approximation vs Monte Carlo permutation test ({n_perm} perms, {n_sim} sims, n={n}, half-shared)"]
+    for label, p in (("null 10% at every delta", [0.10] * 3), ("late only (5,5,15%)", [0.05, 0.05, 0.15]),
+                     ("small (2,3,6%)", [0.02, 0.03, 0.06])):
+        Y = simulate_blocks(p, n, 0.5, n_sim=n_sim)
+        rej_norm = float((stratified_trend_z(Y) > zc).mean())
+        rej_perm = float(np.mean([perm_pvalue(y, n_perm, rng) <= ALPHA for y in Y]))
+        lines.append(f"   {label:26s} reject rate: normal {rej_norm:.3f}, permutation {rej_perm:.3f}")
+    Y = simulate_blocks([0.10] * 3, n, 0.5, n_sim=N_SIM)
+    lines.append(f"   size, normal approx., {N_SIM} sims: {float((stratified_trend_z(Y) > zc).mean()):.3f} (nominal {ALPHA})")
+    return lines
 
 
 def part_c():
-    alpha = 0.10
-    lines = ["C. split conformal, alpha 0.10: realised miscoverage of m_alpha (the ceil((n+1)(1-alpha))-th",
-             "   smallest of n calibration scores) is Beta(n+1-k, k) distributed, k = ceil((n+1)(1-alpha))",
-             f"   {'n':>5s}{'k':>6s}{'E[miss]':>9s}{'P(miss>0.10)':>14s}{'P(miss>0.15)':>14s}{'95th pct miss':>15s}"]
-    out = {}
-    for n in [9, 19, 29, 49, 99, 199, 499]:
-        k = math.ceil((n + 1) * (1 - alpha))
-        if k > n:
-            lines.append(f"   {n:5d}  k={k} > n: m_alpha is infinite")
-            continue
-        miss = stats.beta(n + 1 - k, k)
-        row = [miss.mean(), miss.sf(0.10), miss.sf(0.15), miss.ppf(0.95)]
-        out[n] = row
-        lines.append(f"   {n:5d}{k:6d}{row[0]:9.3f}{row[1]:14.3f}{row[2]:14.3f}{row[3]:15.3f}")
-    lines.append("   n < 9 gives no finite margin at alpha 0.10 ((n+1)*0.9 > n).")
-    return lines, out
-
-
-def part_d(n_held_out, n_cal):
     here = os.path.dirname(os.path.abspath(__file__))
     rows = []
     for f in sorted(glob.glob(os.path.join(here, "..", "..", "results", "*", "summary.json"))):
@@ -145,35 +110,40 @@ def part_d(n_held_out, n_cal):
         t, n = d.get("timing", {}), d.get("n_episodes")
         if n and t.get("total_wall_min") and n >= 100:
             rows.append((d["run_id"], n, t["episode_wall_s_median"], 60 * t["total_wall_min"] / n))
-    lines = ["D. budget from results/*/summary.json (runs with >= 100 episodes; SmolVLA, M4, one process)",
+    lines = ["C. budget from results/*/summary.json (runs with >= 100 episodes; SmolVLA, M4, one process)",
              f"   {'run':24s}{'n':>6s}{'median ep s':>13s}{'mean ep s (total/n)':>21s}"]
     for r in rows:
         lines.append(f"   {r[0]:24s}{r[1]:6d}{r[2]:13.1f}{r[3]:21.1f}")
     mean_s = float(np.mean([r[3] for r in rows]))
-    overhead = 1.25  # assumed: depth+seg render and shield per step; to be measured by the smoke run
     night_s = 8.5 * 3600  # 22:00-06:30 usable
-    per_night = int(night_s / (mean_s * overhead))
-    lines.append(f"   mean {mean_s:.1f} s/episode; x{overhead} assumed shield/render overhead;"
-                 f" {night_s/3600:.1f} h night -> {per_night} episodes/night")
-    plan = {"H1 arms (4 deltas x paper margin)": 4 * 100,
-            "H2 arms (4 deltas x calibrated margin, held-out)": 4 * n_held_out,
-            "calibration (localisation only, no rollout needed if static obstacles)": 0}
-    tot = sum(plan.values())
-    for k, v in plan.items():
-        lines.append(f"   {k}: {v} episodes")
-    lines.append(f"   total {tot} episodes -> {tot/per_night:.1f} nights;"
-                 f" calibration scores: {n_cal} scenes (task x init state) x deltas, reset+render only (seconds each)")
+    max_nights = 4.0
+    lines.append(f"   mean {mean_s:.1f} s/episode (unshielded); {night_s/3600:.1f} h night; shield overhead PROVISIONAL"
+                 " until the Dec 8 pilot")
+    lines.append(f"   shielded arms 3 x n; unshielded reference {N_HELD_OUT} episodes at overhead 1.0 (no shield)")
+    lines.append(f"   {'overhead':>9s}{'s/ep':>7s}{'eps/night':>10s}{'n=150':>8s}{'n=200':>8s}{'n=250':>8s}"
+                 f"{'ref':>6s}{'n=250+ref':>11s}{'n fit 4 nights':>16s}")
+    ref_nights = N_HELD_OUT * mean_s / night_s
+    choice = {}
+    for oh in (1.0, 1.25, 1.5, 2.0):
+        s = mean_s * oh
+        per_night = night_s / s
+        nights = {n: 3 * n / per_night for n in (150, 200, 250)}
+        n_fit = min(N_HELD_OUT, int(max_nights * per_night / 3))
+        with_ref = nights[250] + ref_nights
+        choice[oh] = (n_fit, with_ref <= max_nights and n_fit == N_HELD_OUT)
+        lines.append(f"   {oh:9.2f}{s:7.1f}{per_night:10.0f}{nights[150]:8.2f}{nights[200]:8.2f}{nights[250]:8.2f}"
+                     f"{ref_nights:6.2f}{with_ref:11.2f}{n_fit:16d}")
+    lines.append(f"   rule: n = min({N_HELD_OUT}, largest n with 3n shielded episodes <= {max_nights:.0f} nights);"
+                 " reference only if n = 250 and shielded + reference <= 4 nights")
+    for oh, (n_fit, ref) in choice.items():
+        lines.append(f"     overhead {oh:4.2f}: n = {n_fit} per level, reference {'included' if ref else 'dropped'}")
     return lines
 
 
 def main():
+    a, out = part_a()
     blocks = []
-    a, _ = part_a()
-    b, bout = part_b()
-    c, _ = part_c()
-    n_held = next(n for n in sorted(bout) if bout[n]["power"][3] >= 0.8)  # true 0.05, single level
-    d = part_d(n_held_out=n_held, n_cal=250)  # 10 tasks x 25 calibration init states (PREREG section 3)
-    for x in (a, b, c, d):
+    for x in (a, part_b(), part_c()):
         blocks += x + [""]
     print("\n".join(blocks))
 

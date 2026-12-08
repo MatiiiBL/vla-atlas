@@ -9,12 +9,12 @@ Each citation's audit status is in `notes/citation_audit.md`. Per-part notes are
 Runtime safety shields for vision-language-action (VLA) policies need obstacle positions, which in camera-based pipelines depend on the camera extrinsics. Examples of such safety layers are AEGIS, KNOWS, VLPSA and Multi-Link; we have read their abstracts, not their full texts, so how each one obtains obstacle geometry (and whether it assumes exact extrinsics) is still to be checked per paper. In the abstracts and pages we checked (web search and arXiv, mostly abstracts), no paper measures what happens to the shield's collision guarantee when those extrinsics are wrong. None calibrates a margin that restores a stated violation rate either.
 
 The programme has four parts:
-1. **(Core)** A dose-response curve of shield violation rate against extrinsic error on LIBERO/SafeLIBERO, plus a split-conformal measurement-robust margin.
+1. **(Core)** A dose-response curve of shield violation rate against extrinsic error on stock LIBERO-Spatial (first pre-registration: δ ∈ {0, 5, 10}°, one trend test); a split-conformal measurement-robust margin follows in a separate pre-registration.
 2. Label-free, training-free correction of SmolVLA image tokens after a camera shift, scored on safety as well as success.
 3. Whether quantisation makes SmolVLA physically less safe, beyond less successful.
 4. The shield and a failure alarm in fixed point, using HLS C-simulation and hls4ml csim, linked to JdeRobot FPGA-Robotics.
 
-The margin method alone is not new: Yang et al. (CDC 2023) already combine conformal bounds with an MR-CBF (CDC 2023 venue not re-verified). The contribution is the measurement in the VLA/extrinsic setting, together with a calibrated-margin evaluation.
+The margin method alone is not new: Yang et al. (CDC 2023) already combine conformal bounds with an MR-CBF (CDC 2023 venue not re-verified). The contribution is the measurement in the VLA/extrinsic setting; the calibrated-margin evaluation is a later, separate pre-registration.
 
 ## 2. Motivation
 
@@ -143,27 +143,27 @@ Reuse the verified keys in `qr-related-work/.../refs.bib` where possible.
 
 ## 4. The four parts
 
-### Part 1 (core): shield guarantee under extrinsic error, and a calibrated margin
+### Part 1 (core): shield guarantee under extrinsic error (calibrated margin deferred)
 
-- **Question:** As the shield's assumed camera extrinsics deviate from the truth by δ (rotation and translation), how fast does its collision-avoidance guarantee degrade? Does a split-conformal margin restore a stated violation rate α?
-- **Gap:** No measurement of shield degradation against extrinsic error, and no margin calibrated to extrinsic error and checked against a target α (see `notes/p1-shield.md`).
+- **Question:** As the shield's assumed camera extrinsics deviate from the truth by δ (rotation and translation), how fast does its collision-avoidance guarantee degrade? (Whether a split-conformal margin restores a stated violation rate α is a later, separate pre-registration.)
+- **Gap:** No measurement of shield degradation against extrinsic error (the first pre-registration's only confirmatory test), and no margin calibrated to extrinsic error and checked against a target α (deferred to the later pre-registration; see `notes/p1-shield.md`).
 - **Hypotheses:**
   The binding hypotheses, arms, counts and tests are those of `PREREG_part1.md` (draft); this section summarises it and must not diverge from it.
-  - **H1 (primary):** At a fixed paper margin (draft 2 cm), the episode violation rate increases with δ ∈ {0, 2, 5, 10}° (shield-only yaw about the `apply_camera` axis; sign random per episode). One-sided within-block permutation trend test, Holm with H2 at family α = 0.05. No minimum effect size is claimed.
-  - **H2 (primary):** With a split-conformal margin m_α(δ), α = 0.10, the held-out violation rate is < 0.10 at every δ (exact binomial per level, intersection-union).
-  - **Secondary:** success and clearance cost of the calibrated margin.
-  - **Offline geometry (expectation, not a test):** under the orbit, an obstacle at horizontal distance r from the pivot axis moves by 2·r·sin(δ/2) (0.35-0.7 cm at 2°, 1.7-3.5 cm at 10° for r = 0.1-0.2 m; tested in `tests/test_safety_cbf.py`). An in-place pointing error uses the camera-obstacle distance instead and is far larger; translation is exploratory.
+  - **H1 (single primary):** At a fixed paper margin of 2 cm (γ = 0.2, sphere fit; drafts kept pending the pilot), the episode violation rate increases with δ ∈ {0, 5, 10}° (shield-only yaw about the `apply_camera` axis; sign random per episode). One-sided within-block permutation trend test at α = 0.05; one confirmatory test, so no multiplicity correction. No minimum effect size is claimed.
+  - **Deferred (separate pre-registration later):** the calibrated-margin test (split-conformal m_α(δ), α = 0.10, held-out violation rate < 0.10 at every δ). Its definitions are kept in `PREREG_part1.md` section 13.
+  - **Secondary (descriptive):** success, minimum clearance, interventions and infeasible steps by δ.
+  - **Offline geometry (expectation, not a test):** under the orbit, an obstacle at horizontal distance r from the pivot axis moves by 2·r·sin(δ/2) (0.9-1.7 cm at 5°, at or below the 2 cm margin; 1.7-3.5 cm at 10°, at or beyond it, for r = 0.1-0.2 m; 2°, 0.35-0.7 cm, is predicted null and dropped; tested in `tests/test_safety_cbf.py`). An in-place pointing error uses the camera-obstacle distance instead and is far larger; translation is exploratory.
 - **Metrics:**
-  - Episode violation (MuJoCo contact or negative signed distance between gripper/EE geoms and obstacle geoms; `PREREG_part1.md` section 2), with Wilson and Clopper-Pearson CIs. The SafeLIBERO collision-avoidance definition applies only if scene S2 is chosen.
+  - Episode violation (MuJoCo contact or negative signed distance between gripper/EE geoms and obstacle geoms; `PREREG_part1.md` section 2), with Wilson CIs. Scene: stock LIBERO-Spatial with non-target objects as obstacles (decided 2026-12-07).
   - Success and safe-success.
   - Minimum clearance (from `poses.npy`).
   - Ellipsoid centre and Hausdorff error against simulator ground truth.
-  - Empirical violation rate against α.
   - QP latency, p50 and p99.
 - **Minimal experiment:**
-  1. **Offline:** seconds to minutes per run, no policy. Run `scripts/safety_offline_geometry.py` on stock LIBERO init states (and later SafeLIBERO init states). It sweeps yaw (in place and as an orbit) and translation, fits the conformal margin on half the states, and checks coverage on the other half.
-  2. **Closed loop:** only on free nights. Frozen SmolVLA sees the stock images, and the shield gets perturbed extrinsics. Design (draft, `PREREG_part1.md`): LIBERO-Spatial tasks 0-9, init states 0-24 for calibration (no rollout) and 25-49 held out; 4 δ × paper margin × 100 blocks + 4 δ × calibrated margin × 250 blocks = 1,400 shielded episodes, plus a 40-episode unshielded pilot, a 20-episode shielded tracking-gap pilot and a 250-episode unshielded reference: about 7 nights. (An earlier 320-episode design was dropped: the power analysis shows H2 needs about 230-350 held-out blocks per δ level at a true rate of 0.05.)
-- **Kill criterion:** Besides the pre-registered floor rule (0 violations in the first 40 δ = 10° paper-margin blocks: switch to S2), stop Part 1 and write a short negative note if all three hold:
+  1. **Offline:** seconds to minutes per run, no policy. Run `scripts/safety_offline_geometry.py` on stock LIBERO init states (and later SafeLIBERO init states). It sweeps yaw (in place and as an orbit) and translation. Approved as a daytime run on Dec 8 2026 (`nice -n 15`, finished by 21:30).
+  2. **Pilot (approved):** daytime Dec 8 2026, `nice -n 15`, finished by 21:30 (before the 22:00 quantisation run). A short closed-loop run on init states 0-24 only (shielded at δ = 0 and 10°, a few unshielded), excluded from the confirmatory analysis. It measures the real shield/render overhead per episode, the OSC tracking gap, and checks contact logging.
+  3. **Closed loop:** only on free nights. Frozen SmolVLA sees the stock images, and the shield gets perturbed extrinsics. Design (draft, `PREREG_part1.md`): LIBERO-Spatial tasks 0-9, init states 25-49 held out (250 scenes); 3 δ × paper margin × n blocks, n = 250 if the measured overhead is at most 1.5 (750 shielded episodes: 2.3 / 2.9 / 3.4 nights at overhead 1.0 / 1.25 / 1.5), otherwise the largest n within 4 nights (218 at overhead 2.0). Power at n = 250: >= 0.99 for every assumed rate curve except the smallest (2, 3, 6%: 0.77-1.00 depending on within-block coupling). The 250-episode unshielded reference (0.76 night) is run only if the total stays within 4 nights (overhead up to 1.25). n and the nights are fixed from the pilot before freezing.
+- **Kill criterion:** Besides the pre-registered floor rule (0 violations in the first 40 δ = 10° blocks: stop and record; a scene with obstacles on the path would need its own pre-registration), stop Part 1 and write a short negative note if all three hold:
   - at the default margin, δ = 10° stays within about 3 pp of δ = 0;
   - the CIs overlap;
   - offline error at 10° is below the default margin.
@@ -243,7 +243,8 @@ Reuse the verified keys in `qr-related-work/.../refs.bib` where possible.
   - Cycle and resource estimates only if synthesis on Linux becomes available.
 - **Minimal experiment:** No rollouts. Replay logged states through float64, a numpy fixed-point emulation, and header-only `ap_fixed` C++. Check that the C++ is bit-exact with the emulation. Run the hls4ml `compile()` csim. If clang headers break on macOS, use plain `ap_fixed` C++ or a Linux container.
 - **Kill criterion:** If float32 and 16-bit fixed point agree on every decision and the h error is under 1% of the Part 1 margin, write it up as an engineering note, not a paper.
-- **JdeRobot tie-in:** Their stack is Verilog/Icestudio on open toolchains, not Vitis HLS. The tie-in is a hand-written fixed-point barrier block for ULX3S or Alhambra II, simulated with Verilator. That is extra work and needs a decision.
+- **Toolchain (decided 2026-12-07):** Vitis HLS, targeting the Kria KR260. Plan only: nothing is installed without asking Matías first (Vitis needs Linux; csim and `ap_fixed` header work can start on the Mac).
+- **JdeRobot tie-in:** Their stack is Verilog/Icestudio on open toolchains, not Vitis HLS. A hand-written Verilog barrier block (ULX3S or Alhambra II, Verilator) would be extra work and is not planned.
 
 ## 5. Shared infrastructure (as built and tested)
 
@@ -306,17 +307,18 @@ Reuse the verified keys in `qr-related-work/.../refs.bib` where possible.
 - Dec 10-13: quantisation queue.
 - Dec 14 onward: quantisation extension E2/E3 nights (E2 1-3 nights, E3(b) 1-2 nights; end date not fixed).
 
-No Part 1 night (including the 40-episode pilot that decides the scene) is available before the E2/E3 nights end.
+No Part 1 night is available before the E2/E3 nights end. The Part 1 pilot runs in the daytime on Dec 8 (approved; finished by 21:30).
 
 Daytime work is limited to small `nice -n 15` runs, with no SmolVLA and no rollouts while those jobs own the machine.
 
 | When | Work |
 |---|---|
-| Dec 2026 (days) | Part 1 offline geometry smoke run (seconds), and a full offline sweep if under ~30 s per chunk. `PREREG_part1.md` drafted with power (done 2026-12-07; freeze after the decisions in its section 12). Part 3 clause extractor on fp `poses.npy` (no rollouts). Write and timestamp `PREREG_SAFETY.md` before the quantisation single analysis. Part 4 numpy fixed-point emulation on synthetic and logged states. |
-| Late Dec - Jan 2027 | After the quantisation queue and E2/E3 nights free the machine: Part 1 pilots (unshielded 40 + shielded 20, about 1 night), then freeze the PREREG. per-suite SmolVLA smoke tests, then port SafeLIBERO or define LIBERO obstacles. Shield hook and violation definition. Measure the OSC tracking gap. |
-| Jan - Feb 2027 | Part 1 closed loop: about 1,650 episodes over about 6-7 nights (`PREREG_part1.md` section 9). Analyse and write. Part 3 analysis runs after prereg-v1's analysis. |
+| Dec 8 2026 (day) | Part 1 offline geometry run and short closed-loop pilot (approved; `nice -n 15`, finished by 21:30). Measure the shield overhead; fix n and nights; then finalise `PREREG_part1.md` and propose a PR (no push before). |
+| Dec 2026 (days) | Closed-loop runner and `scripts/analyze_safety.py` on synthetic data. `PREREG_part1.md` reduced design drafted with power (2026-12-07; freeze after the pilot and the open items in its section 12). Part 3 clause extractor on fp `poses.npy` (no rollouts). Write and timestamp `PREREG_SAFETY.md` before the quantisation single analysis. Part 4 numpy fixed-point emulation on synthetic and logged states. |
+| Late Dec 2026 - Jan 2027 | After the quantisation queue and E2/E3 nights free the machine: Part 1 closed loop, 750 shielded episodes (+ 250 unshielded reference if it fits) over about 3-4 nights (`PREREG_part1.md` section 9). Analyse and write. Later: the calibrated-margin pre-registration. |
+| Jan - Feb 2027 | Part 1 write-up. Part 3 analysis runs after prereg-v1's analysis. |
 | Feb - Mar 2027 | Part 1 paper to IROS 2027 or RA-L (deadline unverified). Part 2 offline screen (daytime). |
-| Mar - May 2027 | Part 2 closed-loop night if H0 and H1 pass. Part 4 `ap_fixed` C++ and hls4ml csim. Choose between JdeRobot Verilog and Vitis. |
+| Mar - May 2027 | Part 2 closed-loop night if H0 and H1 pass. Part 4 `ap_fixed` C++ and hls4ml csim. Vitis HLS (KR260) setup, after asking before any install. |
 | May - Jun 2027 | Part 3 write-up as a section of the quantisation paper or a workshop paper. Part 2 workshop paper or negative result. |
 | Jun - Sep 2027 | Part 4 write-up (FPL/FPT/FCCM or a workshop). Consolidate Parts 1 and 4 into a journal version with the combined camera-plus-fixed-point margin. |
 
@@ -324,12 +326,12 @@ Daytime work is limited to small `nice -n 15` runs, with no SmolVLA and no rollo
 
 | Part | Offline | Closed loop | Nights |
 |---|---|---|---|
-| 1 | Geometry sweep and calibration scores (250 scenes): env reset and render only, seconds to minutes | about 1,710 episodes (1,400 shielded + 250 unshielded reference + 60 pilot), plus smoke episodes | about 7 |
+| 1 | Geometry sweep: env reset and render only, seconds to minutes. Pilot: daytime Dec 8, a few dozen episodes at most | 750 shielded (3 δ × 250) + 250 unshielded reference only if it fits | about 3-4 (shielded 2.3 / 2.9 / 3.4 nights at overhead 1.0 / 1.25 / 1.5 with n = 250; 4.0 at 2.0 with n = 218; provisional) |
 | 2 | Token caching and map fitting on 40 states, daytime, loads SmolVLA | about 240 episodes, only if H0 and H1 pass | 1 |
 | 3 | Extractor over existing `poses.npy` | 0 new; reuses quantisation-queue episodes. The optional matched-noise arm needs nights (TBD) | 0 (+ optional) |
-| 4 | Fixed-point emulation, C++ csim, hls4ml csim | 0 | 0 |
+| 4 | Fixed-point emulation, C++ csim, hls4ml csim; Vitis HLS for KR260 later (no install without asking) | 0 | 0 |
 
-The per-night episode capacity has not been re-measured for the shield-plus-render path. Measure it in the smoke run before booking nights.
+The per-night episode capacity has not been re-measured for the shield-plus-render path. The Dec 8 pilot measures it before nights are booked; the nights above assume 93.4 s/episode times an overhead factor of 1.0-2.0.
 
 ## 8. Risks
 
@@ -341,10 +343,10 @@ The per-night episode capacity has not been re-measured for the shield-plus-rend
   - For Part 3: Bysani, and SafeVLA-Bench adding quantised entries.
   - For Part 4: the EdgeDAE group and the explicit-CBF authors.
   - Overall race risk for Part 1: moderate to high within about 6 months.
-- **Schedule.** Part 1 needs about 7 nights, none available before the quantisation E2/E3 nights end (Dec 14 onward, end date open). An IROS 2027 submission (deadline unverified, typically early March) leaves little slack for a rerun.
-- **Shield geometry under-covers at δ = 0.** `bounding_sphere` encloses only visible surface points, so a zero-error camera still under-estimates the body; without a fit-error term the calibrated margin at δ = 0 is 0, smaller than the paper margin. Pre-registration decision.
-- **Centre coverage is not violation coverage.** The conformal bound covers obstacle-centre error only; radius error, the OSC tracking gap and the policy's approach behaviour all affect violations. H2 tests violations directly, so H2 can fail even when the margin covers the localisation error.
-- **Clustered blocks.** 250 held-out blocks share 10 tasks; the binomial test's independence assumption holds only up to task-level correlation.
+- **Schedule.** Part 1 needs about 3-4 nights, none available before the quantisation E2/E3 nights end (Dec 14 onward, end date open). An IROS 2027 submission (deadline unverified, typically early March) leaves little slack for a rerun.
+- **Shield geometry under-covers at δ = 0.** `bounding_sphere` encloses only visible surface points, so a zero-error camera still under-estimates the body; without a fit-error term the calibrated margin at δ = 0 is 0, smaller than the paper margin. Matters only for the deferred calibrated-margin pre-registration.
+- **Centre coverage is not violation coverage.** The conformal bound covers obstacle-centre error only; radius error, the OSC tracking gap and the policy's approach behaviour all affect violations. The deferred test checks violations directly, so it can fail even when the margin covers the localisation error.
+- **Clustered blocks.** 250 held-out blocks share 10 tasks; the H1 permutation test needs only within-block exchangeability, and a task-cluster bootstrap is reported as sensitivity.
 - **Weak method novelty.** Yang et al. (CDC 2023), ATOM-CBF and X-Safe mean the contribution has to rest on measurement.
 - **Camera1 non-replication (p = 0.117).** This does not affect Part 1, because only the shield's extrinsics are perturbed and the policy sees stock images. It weakens Parts 2 and 3d.
 - **A possible trivial result.** At LIBERO table distances, a few degrees of rotation may give errors below the default margin, and translation may dominate. The offline step answers this cheaply before any closed-loop run.
@@ -374,9 +376,9 @@ The per-night episode capacity has not been re-measured for the shield-plus-rend
 ## 10. Decisions needed from Matías
 
 1. **Approve Part 1 as the core paper and the target venue** (IROS 2027 or RA-L). Then verify the deadlines.
-2. **Night allocation:** about 7 nights for Part 1 closed loop and pilots, or a smaller design after the quantisation queue (dates?), and later 1 night for Part 2.
-3. **SafeLIBERO:** port its scenes into the vla-atlas env, or define LIBERO-native obstacles first (faster, less comparable).
+2. **Night allocation:** decided 2026-12-07: reduced design, about 3-4 nights for Part 1 after the quantisation queue (dates still open), and later 1 night for Part 2.
+3. **Scene:** decided 2026-12-07: stock LIBERO-Spatial, non-target objects as obstacles.
 4. **Part 3 form:** a separate `PREREG_SAFETY.md` (family F-S) committed and publicly timestamped before the quantisation single analysis. Also, whether to add the matched-noise arm, which needs nights.
-5. **Part 4 toolchain:** Vitis HLS / hls4ml csim (Linux container?), or JdeRobot-style Verilog on open toolchains, or both. Is a Linux machine available for synthesis?
+5. **Part 4 toolchain:** decided 2026-12-07: Vitis HLS targeting KR260, plan only; no install without asking. Open: which Linux machine runs it.
 6. **Commits:** permission to commit the prototype, tests, script and these documents locally on `MatiiiBL/vla-safety-camera`.
-7. **Daytime smoke run:** whether to run the offline geometry smoke run (seconds; it builds a LIBERO env but loads no policy) on a day when no night job conflicts.
+7. **Daytime runs:** decided 2026-12-07: offline geometry run and short closed-loop pilot on Dec 8, `nice -n 15`, finished by 21:30.
