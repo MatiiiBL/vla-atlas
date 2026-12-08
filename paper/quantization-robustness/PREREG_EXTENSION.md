@@ -1,6 +1,6 @@
-# Proposed extension to the quantisation × shift pre-registration
+# Extension to the quantisation × shift pre-registration
 
-**Status: PROPOSED, not adopted.** Drafted 2026-12-07 (Monday evening) by W3 and revised the same evening after
+**Status: ADOPTED (E1, E2 and E3) by Matías on 2026-12-07; see Approval at the end.** Originally proposed: Drafted 2026-12-07 (Monday evening) by W3 and revised the same evening after
 an adversarial review (revision notes at the end). Nothing here is part of the study until Matías approves it.
 The approval, with its date, is recorded at the end. Until then, nobody runs any of it on the study's data.
 
@@ -525,4 +525,6 @@ agree on all five confident cases. Its descriptive labels differ on two:
 
 ## Approval
 
-(empty: PROPOSED)
+Adopted by Matías on Monday 2026-12-07 (about 21:30 EST), before any study episode: E1, E2 and E3 as written above.
+E2 and E3 run on nights from Dec 14 onward, after the five planned nights of `PREREG.md`. `PREREG.md` itself is unchanged.
+The pre-registration (this file and `PREREG.md`) is timestamped by the annotated git tag `prereg-v1`, pushed to origin.
