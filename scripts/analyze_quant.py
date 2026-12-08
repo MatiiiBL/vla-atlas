@@ -16,9 +16,10 @@ Primary statistic (PREREG.md, "Primary test"), for a quantised arm q against the
   T_i  = sum of d_b over the blocks of layout i
   estimate  Delta = sum_b d_b / (k * n_blocks): how much more (negative) or less (positive) success the quantised
             arm loses under the shift than the control, in success-rate units
-  p         two-sided sign-flip permutation over layouts: P(|sum_i e_i T_i| >= |sum_i T_i|), e_i = +-1;
-            exact enumeration up to 20 layouts, otherwise 10^6 random sign vectors (seeded), p = (1 + hits) / (1 + N)
-  interval  95% cluster bootstrap over layouts (10,000 draws, seeded), percentile.
+  p         two-sided sign-flip permutation over layouts: P(|sum_i e_i T_i| >= |sum_i T_i|), e_i = +-1, exact
+            (the distribution of the signed sum by convolution, any number of layouts)
+  interval  95% cluster bootstrap over layouts (10,000 draws, seeded), percentile; approximate (it undercovers
+            slightly at these sizes).
   Holm      over every --test of one call (one call per pre-registered family).
 Sensitivity (logit scale): conditional logistic regression stratified by block, covariates quant, shift,
 quant x shift; Wald test of the interaction with a layout-clustered sandwich variance.
@@ -42,8 +43,6 @@ if str(REPO) not in sys.path:
 from atlas.factors import FACTORS  # noqa: E402
 
 STOCK = "stock"
-EXACT_MAX_LAYOUTS = 20
-MC_FLIPS = 1_000_000
 BOOT = 10_000
 Z = 1.959963984540054
 
@@ -113,32 +112,23 @@ def block_contrasts(ctrl: dict, arm: dict, skeys: list[tuple]) -> dict[int, list
     return dict(out)
 
 
-def signflip_p(t: np.ndarray, rng: np.random.Generator, exact_max: int = EXACT_MAX_LAYOUTS,
-               mc: int = MC_FLIPS) -> tuple[float, str]:
-    """Two-sided sign-flip p for integer cluster totals t."""
-    t = np.asarray(t, np.int64)
-    n, obs = len(t), abs(int(t.sum()))
-    if n == 0:
-        return 1.0, "none"
-    if n <= exact_max:
-        hits, total, chunk = 0, 2 ** n, 1 << 16
-        bits = np.arange(n)
-        for start in range(0, total, chunk):
-            idx = np.arange(start, min(start + chunk, total))[:, None]
-            signs = 1 - 2 * ((idx >> bits) & 1)
-            hits += int((np.abs(signs @ t) >= obs).sum())
-        return hits / total, "exact"
-    hits, done, chunk = 0, 0, 100_000
-    while done < mc:
-        m = min(chunk, mc - done)
-        signs = rng.choice(np.array([-1, 1], np.int64), size=(m, n))
-        hits += int((np.abs(signs @ t) >= obs).sum())
-        done += m
-    return (1 + hits) / (1 + mc), f"monte carlo ({mc} sign vectors)"
+def signflip_p(t) -> tuple[float, str]:
+    """Exact two-sided sign-flip p for integer cluster totals t: P(|sum e_i t_i| >= |sum t_i|) over all 2^n sign
+    vectors, computed by convolving the two-point distributions of e_i t_i (exact for any number of layouts)."""
+    obs = abs(sum(int(v) for v in t))
+    t = [abs(int(v)) for v in t if int(v) != 0]
+    if not t:
+        return 1.0, "exact"
+    total = sum(t)
+    dist = np.zeros(2 * total + 1)  # index = value + total; probabilities, exact in binary for n <= 52
+    dist[total] = 1.0
+    for v in t:
+        dist = 0.5 * (np.roll(dist, v) + np.roll(dist, -v))  # no wrap: |partial sums| <= total
+    vals = np.arange(-total, total + 1)
+    return float(min(1.0, dist[np.abs(vals) >= obs].sum())), "exact"
 
 
-def interaction(ctrl: dict, arm: dict, factor: str, shift: list[float], seed: int = 0,
-                exact_max: int = EXACT_MAX_LAYOUTS, mc: int = MC_FLIPS, boot: int = BOOT) -> dict:
+def interaction(ctrl: dict, arm: dict, factor: str, shift: list[float], seed: int = 0, boot: int = BOOT) -> dict:
     rng = np.random.default_rng(seed)
     skeys = shift_keys(factor, shift)
     k = len(skeys)
@@ -149,7 +139,7 @@ def interaction(ctrl: dict, arm: dict, factor: str, shift: list[float], seed: in
         return {"blocks": 0, "layouts": 0}
     t = np.array([sum(by_layout[i]) for i in layouts], np.int64)
     nb = np.array([len(by_layout[i]) for i in layouts], np.int64)
-    p, method = signflip_p(t, rng, exact_max, mc)
+    p, method = signflip_p(t)
     draws = rng.integers(0, len(layouts), size=(boot, len(layouts)))
     bs = t[draws].sum(1) / (k * nb[draws].sum(1))
 
@@ -167,7 +157,7 @@ def interaction(ctrl: dict, arm: dict, factor: str, shift: list[float], seed: in
     # descriptive: the quantised arm's main effect at the stock view, same clustering
     ts = np.array([sum(int(arm[(STOCK, i, s)]) - int(ctrl[(STOCK, i, s)]) for (i2, s) in used if i2 == i)
                    for i in layouts], np.int64)
-    p_stock, _ = signflip_p(ts, rng, exact_max, mc)
+    p_stock, _ = signflip_p(ts)
     return {
         "factor": factor, "shift": [float(s) for s in shift], "blocks": int(n_blocks), "layouts": len(layouts),
         "stock_difference": {"diff": float(ts.sum() / n_blocks), "p_signflip_layouts": float(p_stock),
@@ -361,12 +351,52 @@ def check_runs(arm_runs: dict[str, list[Path]], expect_quant: dict[str, str] | N
 
 
 # --- the pre-registered tables -----------------------------------------------------------------------------
-def run_family(arms: dict[str, dict], tests: list[tuple[str, str, str, str, list[float]]], seed: int = 0) -> dict:
-    """tests: (label, control arm, compared arm, factor, shift levels). One Holm family over all of them; a test
-    with no complete block leaves the family (and is listed with blocks = 0)."""
+def decide(r: dict, alpha: float = 0.05) -> dict:
+    """The pre-registered reading of one test (PREREG.md section 5), computed, not left to hand work."""
+    if not r.get("blocks"):
+        return {"verdict": "no data"}
+    ls = r.get("logit_sensitivity", {})
+    b = ls.get("log_ratio_of_odds_ratios") if ls.get("estimable") else None
+    sign = (r["delta"] > 0) - (r["delta"] < 0)
+    flags = {
+        "significant": bool(r.get("p_holm", 1.0) < alpha),
+        "logit_sign_agrees": b is not None and sign != 0 and ((b > 0) - (b < 0)) == sign,
+        "logit_estimable": b is not None,
+        # the quantised arm already succeeds at the stock view no more often than the control does under the shift
+        "floor": bool(r["quantised"]["stock"]["rate"] <= np.mean([v["rate"] for k, v in r["control"].items()
+                                                                  if k not in ("stock", "drop")])),
+        "differs_at_stock": bool(r["stock_difference"]["p_signflip_layouts"] < alpha),
+    }
+    if not flags["significant"] or sign == 0:
+        verdict = "not significant"
+    elif not flags["logit_sign_agrees"]:
+        verdict = "significant in points, but the logit-scale estimate disagrees in sign or is not estimable: " \
+                  "the direction depends on the scale; no claim"
+    elif sign < 0:
+        verdict = "supported: the compared arm loses more under the shift than its control"
+    elif flags["floor"]:
+        verdict = "floor: the compared arm loses less, but it has little left to lose; not read as robustness"
+    else:
+        verdict = "opposite: the compared arm loses less under the shift than its control"
+    if flags["differs_at_stock"] and flags["significant"]:
+        verdict += " (the arms also differ at the stock view, so the size in points depends on the scale)"
+    lo, hi = r["delta_ci95_cluster_bootstrap"]
+    return flags | {"verdict": verdict, "extra_drop_excluded_beyond_pts": 100 * lo, "ci95_pts": [100 * lo, 100 * hi]}
+
+
+def run_family(arms: dict[str, dict], tests: list[tuple[str, str, str, str, list[float]]], seed: int = 0,
+               optional: set[str] = frozenset()) -> dict:
+    """tests: (label, control arm, compared arm, factor, shift levels). One Holm family over all of them. A test
+    with no complete block is an error unless its label is in `optional` (then it leaves the family and is listed
+    with blocks = 0), so a typo cannot quietly shrink the family."""
+    labels = [t[0] for t in tests]
+    if len(set(labels)) != len(labels):
+        raise SystemExit(f"duplicate test labels: {labels}")
     rows = {}
     for label, ctrl, arm, factor, shift in tests:
         r = interaction(arms[ctrl], arms[arm], factor, shift, seed=seed)
+        if not r.get("blocks") and label not in optional:
+            raise SystemExit(f"{label}: no complete block for {ctrl} -> {arm} on {factor} {shift}")
         r.update({"control_arm": ctrl, "arm": arm})
         if r.get("blocks"):
             r["logit_sensitivity"] = logit_interaction(arms[ctrl], arms[arm], factor, shift)
@@ -374,6 +404,8 @@ def run_family(arms: dict[str, dict], tests: list[tuple[str, str, str, str, list
     named = [n for n in rows if rows[n].get("blocks")]
     for n, p in zip(named, holm([rows[n]["p_signflip_layouts"] for n in named])):
         rows[n]["p_holm"] = p
+    for n in rows:
+        rows[n]["decision"] = decide(rows[n])
     return {"family": list(rows), "holm_over": named, "tests": rows}
 
 
@@ -391,6 +423,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--policy", action="append", default=[], help="NAME=PATH: every run of NAME used this policy")
     ap.add_argument("--test", action="append", default=[],
                     help="LABEL=CONTROL:ARM:FACTOR:S1[,S2..]; Holm runs over every --test of one call")
+    ap.add_argument("--optional", action="append", default=[],
+                    help="LABEL of a test allowed to have no data (it then leaves the Holm family)")
     ap.add_argument("--runs-dir", type=Path, default=Path.home() / "vla-atlas-data" / "runs")
     ap.add_argument("--repro", nargs=2, metavar=("RUN_A", "RUN_B"))
     ap.add_argument("--out", type=Path)
@@ -404,6 +438,8 @@ def main(argv: list[str] | None = None) -> None:
     arm_runs = {}
     for spec in a.arm:
         name, runs = spec.split("=", 1)
+        if name in arm_runs:
+            raise SystemExit(f"--arm {name} given twice")
         arm_runs[name] = [a.runs_dir / rid for rid in runs.split(",")]
     expect_quant = dict(x.split("=", 1) for x in a.quant)
     expect_policy = dict(x.split("=", 1) for x in a.policy)
@@ -417,7 +453,7 @@ def main(argv: list[str] | None = None) -> None:
             raise SystemExit(f"--test names an arm without --arm: {ctrl} or {arm}")
         if factor not in FACTORS:
             raise SystemExit(f"unknown factor {factor}")
-    out = run_family(arms, tests) | {"runs": checked}
+    out = run_family(arms, tests, optional=set(a.optional)) | {"runs": checked}
     text = json.dumps(out, indent=2)
     if a.out:
         a.out.parent.mkdir(parents=True, exist_ok=True)

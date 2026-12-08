@@ -50,26 +50,28 @@ def ref_signflip_p(values) -> float:
 
 
 # --- the sign-flip p --------------------------------------------------------------------------------------------
-@pytest.mark.parametrize("t", [[3, -1, 2, 0, 1], [0, 0, 0], [-2, -2, -1, -4, 0, 1, -3], [1], [5, -5]])
+@pytest.mark.parametrize("t", [[3, -1, 2, 0, 1], [0, 0, 0], [-2, -2, -1, -4, 0, 1, -3], [1], [5, -5],
+                               [4, -3, 2, 2, -1, 0, 3, 1, -2, 4, 2, 1]])
 def test_signflip_exact_matches_enumeration(t):
-    p, method = Q.signflip_p(np.array(t), np.random.default_rng(0))
+    p, method = Q.signflip_p(np.array(t))
     assert method == "exact"
     assert p == pytest.approx(ref_signflip_p(t), abs=1e-12)
 
 
-def test_signflip_monte_carlo_close_to_exact():
-    t = np.array([2, -1, 3, 1, 0, 2, -2, 4, 1, 1, -1, 2])
-    exact, _ = Q.signflip_p(t, np.random.default_rng(0))
-    mc, method = Q.signflip_p(t, np.random.default_rng(1), exact_max=5, mc=200_000)
-    assert method.startswith("monte carlo")
-    assert abs(mc - exact) < 0.005
-    assert mc > 0  # (1 + hits) / (1 + N) is never zero
+def test_signflip_forty_layouts_close_to_monte_carlo():
+    rng = np.random.default_rng(1)
+    t = rng.integers(-4, 3, size=40)
+    exact, _ = Q.signflip_p(t)
+    signs = rng.choice([-1, 1], size=(400_000, 40))
+    mc = np.mean(np.abs(signs @ t) >= abs(t.sum()))
+    assert abs(mc - exact) < 0.003
 
 
 def test_signflip_smallest_p_with_n_layouts():
     # all layouts the same sign: p = 2 / 2^n, so 5 layouts cannot reach .05 and 6 can
-    assert Q.signflip_p(np.array([-1] * 5), np.random.default_rng(0))[0] == pytest.approx(2 / 32)
-    assert Q.signflip_p(np.array([-1] * 6), np.random.default_rng(0))[0] == pytest.approx(2 / 64)
+    assert Q.signflip_p(np.array([-1] * 5))[0] == pytest.approx(2 / 32)
+    assert Q.signflip_p(np.array([-1] * 6))[0] == pytest.approx(2 / 64)
+    assert Q.signflip_p(np.array([-1] * 40))[0] == pytest.approx(2 / 2 ** 40)
 
 
 # --- the contrast ---------------------------------------------------------------------------------------------
@@ -315,10 +317,44 @@ def test_family_holm_and_missing_tests():
     empty = arm_from(grid(lambda lv, i, s: True, inits=range(8), seeds=(9,)))  # no seed shared with f
     out = Q.run_family({"fp32": f, "int8": q8, "int4": q4, "render": empty},
                        [("a", "fp32", "int8", "camera", [20.0, 30.0]), ("b", "fp32", "int4", "camera", [20.0, 30.0]),
-                        ("c", "fp32", "render", "camera", [20.0, 30.0])])
+                        ("c", "fp32", "render", "camera", [20.0, 30.0])], optional={"c"})
     assert out["holm_over"] == ["a", "b"] and out["tests"]["c"]["blocks"] == 0
     ps = [out["tests"][k]["p_signflip_layouts"] for k in ("a", "b")]
     assert [out["tests"][k]["p_holm"] for k in ("a", "b")] == pytest.approx(Q.holm(ps))
+
+
+def test_family_rejects_duplicates_and_empty_tests():
+    f = arm_from(grid(lambda lv, i, s: True, inits=range(6)))
+    q = arm_from(grid(lambda lv, i, s: lv == 0.0, inits=range(6)))
+    with pytest.raises(SystemExit, match="duplicate"):
+        Q.run_family({"f": f, "q": q}, [("H1", "f", "q", "camera", [20.0, 30.0]), ("H1", "f", "q", "camera", [20.0])])
+    with pytest.raises(SystemExit, match="no complete block"):  # a typo: 3 instead of 30
+        Q.run_family({"f": f, "q": q}, [("H1a", "f", "q", "camera", [20.0, 3.0])])
+    out = Q.run_family({"f": f, "q": q}, [("H1a", "f", "q", "camera", [20.0, 30.0]),
+                                          ("H2d", "f", "q", "camera", [20.0, 3.0])], optional={"H2d"})
+    assert out["holm_over"] == ["H1a"] and out["tests"]["H2d"]["decision"] == {"verdict": "no data"}
+
+
+def test_decisions():
+    # strong, consistent extra drop on 8 layouts: supported, logit not estimable here (complete separation)
+    f = arm_from(grid(lambda lv, i, s: True, inits=range(8), seeds=(0, 1)))
+    q = arm_from(grid(lambda lv, i, s: lv == 0.0, inits=range(8), seeds=(0, 1)))
+    d = Q.run_family({"f": f, "q": q}, [("t", "f", "q", "camera", [20.0, 30.0])])["tests"]["t"]["decision"]
+    assert d["significant"] and not d["logit_estimable"] and "no claim" in d["verdict"]
+    # noisy data with an extra drop: logit estimable and agreeing in sign
+    rng = np.random.default_rng(11)
+    f = arm_from(grid(lambda lv, i, s: rng.random() < 0.7, inits=range(30), seeds=(0, 1)))
+    q = arm_from(grid(lambda lv, i, s: rng.random() < (0.7 if lv == 0.0 else 0.15), inits=range(30), seeds=(0, 1)))
+    r = Q.run_family({"f": f, "q": q}, [("t", "f", "q", "camera", [20.0, 30.0])])["tests"]["t"]
+    assert r["decision"]["significant"] and r["decision"]["logit_sign_agrees"]
+    assert r["decision"]["verdict"].startswith("supported")
+    assert r["decision"]["extra_drop_excluded_beyond_pts"] == pytest.approx(100 * r["delta_ci95_cluster_bootstrap"][0])
+    # floor: the compared arm fails nearly everywhere; it "loses less" only because it has nothing to lose
+    q0 = arm_from(grid(lambda lv, i, s: rng.random() < 0.05, inits=range(30), seeds=(0, 1)))
+    f2 = arm_from(grid(lambda lv, i, s: rng.random() < (0.9 if lv == 0.0 else 0.5), inits=range(30), seeds=(0, 1)))
+    d = Q.run_family({"f": f2, "q": q0}, [("t", "f", "q", "camera", [20.0, 30.0])])["tests"]["t"]["decision"]
+    assert d["floor"] and d["differs_at_stock"]
+    assert not d["verdict"].startswith(("supported", "opposite"))
 
 
 def test_parse_test():
