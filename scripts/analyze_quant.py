@@ -26,6 +26,7 @@ quant x shift; Wald test of the interaction with a layout-clustered sandwich var
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import sys
@@ -163,8 +164,14 @@ def interaction(ctrl: dict, arm: dict, factor: str, shift: list[float], seed: in
         r["drop"] = float(np.mean([np.mean([cs[(lv, *b)] for lv in skeys]) - cs[(STOCK, *b)] for b in used]))
         return r
 
+    # descriptive: the quantised arm's main effect at the stock view, same clustering
+    ts = np.array([sum(int(arm[(STOCK, i, s)]) - int(ctrl[(STOCK, i, s)]) for (i2, s) in used if i2 == i)
+                   for i in layouts], np.int64)
+    p_stock, _ = signflip_p(ts, rng, exact_max, mc)
     return {
         "factor": factor, "shift": [float(s) for s in shift], "blocks": int(n_blocks), "layouts": len(layouts),
+        "stock_difference": {"diff": float(ts.sum() / n_blocks), "p_signflip_layouts": float(p_stock),
+                             "note": "descriptive: quantised minus control at the stock view"},
         "control": rates(ctrl), "quantised": rates(arm),
         "delta": float(t.sum() / (k * n_blocks)),
         "delta_ci95_cluster_bootstrap": np.percentile(bs, [2.5, 97.5]).tolist(),
@@ -285,22 +292,72 @@ def logit_interaction(ctrl: dict, arm: dict, factor: str, shift: list[float]) ->
 
 # --- the reuse check ---------------------------------------------------------------------------------------
 def repro(run_a: Path, run_b: Path) -> dict:
-    """Cells both runs recorded: same success, same n_steps, identical stored actions (meta.json)?"""
+    """Cells both runs recorded: same success and n_steps, identical stored actions (meta.json, 4 decimals), and
+    byte-identical poses.npy (every body's pose after every step, float32). The reuse check passes only if every
+    shared cell is identical in poses.npy."""
     a = cells(read_episodes(run_a), str(run_a))
     b = cells(read_episodes(run_b), str(run_b))
     shared = sorted(set(a) & set(b), key=str)
-    out = {"shared": len(shared), "same_outcome": 0, "identical_actions": 0, "differ": []}
+    out = {"shared": len(shared), "same_outcome": 0, "identical_actions": 0, "identical_poses": 0, "differ": []}
     for k in shared:
         ea, eb = a[k], b[k]
+        da, db = (r / "episodes" / e["episode_id"] for r, e in ((run_a, ea), (run_b, eb)))
         same = bool(ea["success"]) == bool(eb["success"]) and ea["n_steps"] == eb["n_steps"]
-        acts = [json.loads((r / "episodes" / e["episode_id"] / "meta.json").read_text())["actions"]
-                for r, e in ((run_a, ea), (run_b, eb))]
-        ident = acts[0] == acts[1]
+        acts = [json.loads((d / "meta.json").read_text())["actions"] for d in (da, db)]
+        poses = [hashlib.sha256((d / "poses.npy").read_bytes()).hexdigest() if (d / "poses.npy").exists() else None
+                 for d in (da, db)]
         out["same_outcome"] += same
-        out["identical_actions"] += ident
+        out["identical_actions"] += acts[0] == acts[1]
+        ident = poses[0] is not None and poses[0] == poses[1]
+        out["identical_poses"] += ident
         if not ident:
             out["differ"].append(str(k))
+    out["pass"] = out["shared"] > 0 and out["identical_poses"] == out["shared"]
     return out
+
+
+# --- run.json checks (PREREG.md section 11) -----------------------------------------------------------------
+SAME_CONFIG = ("suite", "task_id", "repeat_seed_stride", "device", "n_action_steps", "observation_size", "max_steps")
+
+
+def check_runs(arm_runs: dict[str, list[Path]], expect_quant: dict[str, str] | None = None,
+               expect_policy: dict[str, str] | None = None) -> dict:
+    """Every run: a run.json; every session with no uncommitted outcome code. Within an arm: one quantisation arm
+    (run.json "quant", absent = fp32: W2's runs record it only when quantised) and one policy path. Across all
+    runs: the same task settings, package versions and machine. Returns a summary; raises SystemExit listing every
+    violation."""
+    errors, summary, ref = [], {}, None
+    for arm, runs in arm_runs.items():
+        seen = set()
+        for r in runs:
+            hp = r / "run.json"
+            if not hp.exists():
+                errors.append(f"{arm}: {r.name}: no run.json")
+                continue
+            h = json.loads(hp.read_text())
+            cfg = h["config"]
+            q, pol = h.get("quant", "fp32"), cfg["policy_path"]
+            seen.add((q, pol))
+            sessions = h.get("sessions", [])
+            if any(sess["git"].get("dirty_code") for sess in sessions):
+                errors.append(f"{arm}: {r.name}: a session ran with uncommitted outcome code")
+            commits = sorted({sess["git"]["commit"][:10] for sess in sessions})
+            key = ({k: cfg.get(k) for k in SAME_CONFIG}, h.get("versions"), (h.get("machine") or {}).get("model"))
+            if ref is None:
+                ref = (r.name, key)
+            elif key != ref[1]:
+                errors.append(f"{arm}: {r.name}: task settings, versions or machine differ from {ref[0]}")
+            if expect_quant and arm in expect_quant and q != expect_quant[arm]:
+                errors.append(f"{arm}: {r.name}: quant {q}, expected {expect_quant[arm]}")
+            if expect_policy and arm in expect_policy and Path(pol) != Path(expect_policy[arm]).expanduser():
+                errors.append(f"{arm}: {r.name}: policy {pol}, expected {expect_policy[arm]}")
+            summary[r.name] = {"arm": arm, "quant": q, "policy_path": pol, "commits": commits,
+                               "sessions": len(sessions)}
+        if len(seen) > 1:
+            errors.append(f"{arm}: runs disagree on (quant, policy): {sorted(seen)}")
+    if errors:
+        raise SystemExit("run.json checks failed:\n  " + "\n  ".join(errors))
+    return summary
 
 
 # --- the pre-registered tables -----------------------------------------------------------------------------
@@ -330,6 +387,8 @@ def parse_test(spec: str) -> tuple[str, str, str, str, list[float]]:
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--arm", action="append", default=[], help="NAME=RUN_ID[,RUN_ID...]")
+    ap.add_argument("--quant", action="append", default=[], help="NAME=ARM: every run of NAME must have this quant")
+    ap.add_argument("--policy", action="append", default=[], help="NAME=PATH: every run of NAME used this policy")
     ap.add_argument("--test", action="append", default=[],
                     help="LABEL=CONTROL:ARM:FACTOR:S1[,S2..]; Holm runs over every --test of one call")
     ap.add_argument("--runs-dir", type=Path, default=Path.home() / "vla-atlas-data" / "runs")
@@ -337,12 +396,19 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--out", type=Path)
     a = ap.parse_args(argv)
     if a.repro:
-        print(json.dumps(repro(a.runs_dir / a.repro[0], a.runs_dir / a.repro[1]), indent=2))
+        r = repro(a.runs_dir / a.repro[0], a.runs_dir / a.repro[1])
+        print(json.dumps(r, indent=2))
+        if not r["pass"]:
+            raise SystemExit(1)
         return
-    arms = {}
+    arm_runs = {}
     for spec in a.arm:
         name, runs = spec.split("=", 1)
-        arms[name] = load_arm(runs.split(","), a.runs_dir, name)
+        arm_runs[name] = [a.runs_dir / rid for rid in runs.split(",")]
+    expect_quant = dict(x.split("=", 1) for x in a.quant)
+    expect_policy = dict(x.split("=", 1) for x in a.policy)
+    checked = check_runs(arm_runs, expect_quant, expect_policy)
+    arms = {name: load_arm([r.name for r in runs], a.runs_dir, name) for name, runs in arm_runs.items()}
     tests = [parse_test(t) for t in a.test]
     if not tests:
         raise SystemExit("give at least one --test")
@@ -351,7 +417,7 @@ def main(argv: list[str] | None = None) -> None:
             raise SystemExit(f"--test names an arm without --arm: {ctrl} or {arm}")
         if factor not in FACTORS:
             raise SystemExit(f"unknown factor {factor}")
-    out = run_family(arms, tests)
+    out = run_family(arms, tests) | {"runs": checked}
     text = json.dumps(out, indent=2)
     if a.out:
         a.out.parent.mkdir(parents=True, exist_ok=True)

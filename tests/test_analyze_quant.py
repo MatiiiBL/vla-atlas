@@ -257,7 +257,11 @@ def test_clogit_reports_separation():
 
 
 # --- files and the command line -------------------------------------------------------------------------------
-def write_run(root: Path, name: str, eps: list[dict], actions=None):
+VERSIONS = {"lerobot": "0.7.0", "torch": "2.15.0"}
+
+
+def write_run(root: Path, name: str, eps: list[dict], actions=None, poses=None, quant=None, dirty=False,
+              policy="/models/smolvla_libero", versions=None):
     d = root / name
     (d / "episodes").mkdir(parents=True)
     (d / "episodes.jsonl").write_text("".join(json.dumps(e) + "\n" for e in eps))
@@ -266,6 +270,16 @@ def write_run(root: Path, name: str, eps: list[dict], actions=None):
         m.mkdir()
         acts = actions(e) if actions else [[0.0] * 7] * e["n_steps"]
         (m / "meta.json").write_text(json.dumps(e | {"actions": acts}))
+        arr = poses(e) if poses else np.full((e["n_steps"] + 1, 3, 7), e["init_state"], np.float32)
+        np.save(m / "poses.npy", arr)
+    header = {"config": {"run_id": name, "suite": "libero_spatial", "task_id": 0, "repeat_seed_stride": 1000,
+                         "device": "mps", "n_action_steps": None, "observation_size": 360, "max_steps": None,
+                         "policy_path": policy},
+              "versions": versions or VERSIONS, "machine": {"model": "Mac16,12"},
+              "sessions": [{"git": {"commit": "abc1234567", "dirty_code": dirty}}]}
+    if quant:
+        header["quant"] = quant
+    (d / "run.json").write_text(json.dumps(header))
     return d
 
 
@@ -278,10 +292,10 @@ def test_main_end_to_end(tmp_path):
     q8 = [dict(e, n_steps=80 if e["success"] else 280) for e in q8]
     write_run(tmp_path, "qr-fp32-a", f[: len(f) // 2])
     write_run(tmp_path, "qr-fp32-b", f[len(f) // 2:])
-    write_run(tmp_path, "qr-int8", q8)
+    write_run(tmp_path, "qr-int8", q8, quant="w8a8")
     out = tmp_path / "out.json"
-    Q.main(["--arm", "fp32=qr-fp32-a,qr-fp32-b", "--arm", "int8=qr-int8", "--test", "H1a=fp32:int8:camera:20,30",
-            "--runs-dir", str(tmp_path), "--out", str(out)])
+    Q.main(["--arm", "fp32=qr-fp32-a,qr-fp32-b", "--arm", "int8=qr-int8", "--quant", "fp32=fp32", "--quant",
+            "int8=w8a8", "--test", "H1a=fp32:int8:camera:20,30", "--runs-dir", str(tmp_path), "--out", str(out)])
     res = json.loads(out.read_text())
     r = res["tests"]["H1a"]
     assert r["blocks"] == 16 and r["layouts"] == 8
@@ -289,6 +303,8 @@ def test_main_end_to_end(tmp_path):
     assert r["p_holm"] == r["p_signflip_layouts"]  # one test: Holm changes nothing
     assert r["control"]["stock"]["n"] == 16
     assert "logit_sensitivity" in r
+    assert r["stock_difference"]["diff"] == 0  # the quantised arm was built to match the control at stock
+    assert res["runs"]["qr-int8"]["quant"] == "w8a8" and res["runs"]["qr-fp32-a"]["quant"] == "fp32"
 
 
 def test_family_holm_and_missing_tests():
@@ -316,4 +332,36 @@ def test_repro_check(tmp_path):
                   else [[0.001] * 7] * e["n_steps"])
     r = Q.repro(a, b)
     assert r["shared"] == 5 and r["same_outcome"] == 5
-    assert r["identical_actions"] == 4 and len(r["differ"]) == 1
+    assert r["identical_actions"] == 4 and r["identical_poses"] == 5 and r["pass"]
+    c = write_run(tmp_path, "c", eps[:3], poses=lambda e: np.full((e["n_steps"] + 1, 3, 7), 0.5, np.float32))
+    r = Q.repro(a, c)
+    assert r["identical_poses"] < 3 and not r["pass"]
+
+
+def check(tmp_path, **kw):
+    eps = [ep("camera", lv, i, 40000 + i, True) for lv in (0.0, 20.0, 30.0) for i in range(3)]
+    runs = {"ref": [write_run(tmp_path, "r1", eps)], "int8": [write_run(tmp_path, "q1", eps, quant="w8a8")]}
+    for name, (arm, extra) in kw.items():
+        runs.setdefault(arm, []).append(write_run(tmp_path, name, eps, **extra))
+    return runs
+
+
+def test_check_runs_accepts_a_clean_design(tmp_path):
+    s = Q.check_runs(check(tmp_path), {"ref": "fp32", "int8": "w8a8"}, {"ref": "/models/smolvla_libero"})
+    assert s["r1"]["quant"] == "fp32" and s["q1"]["quant"] == "w8a8"
+
+
+@pytest.mark.parametrize("extra, arm, msg", [
+    ({"dirty": True}, "ref", "uncommitted"),
+    ({"quant": "w4a8"}, "int8", "disagree"),
+    ({"policy": "/elsewhere"}, "ref", "disagree"),
+    ({"versions": {"lerobot": "0.7.0", "torch": "2.16.0"}}, "ref", "versions"),
+])
+def test_check_runs_rejects(tmp_path, extra, arm, msg):
+    with pytest.raises(SystemExit, match=msg):
+        Q.check_runs(check(tmp_path, r2=(arm, extra)))
+
+
+def test_check_runs_expected_quant(tmp_path):
+    with pytest.raises(SystemExit, match="expected w4g32a8"):
+        Q.check_runs(check(tmp_path), {"int8": "w4g32a8"})
