@@ -13,7 +13,8 @@ Arms (`--quant` in scripts/run_sweep.py, QUANT in scripts/overnight.sh):
   fp32     the reference: the checkpoint exactly as lerobot loads it; `quantize_policy` returns without
            touching the policy. "fp32" names the unquantised arm, not a dtype: SmolVLA-LIBERO's VLM
            (vision encoder, connector, LLM) and action expert are stored and run in bfloat16; only the
-           five small heads and the expert's 16 cross-attention k/v projections are float32.
+           five small heads and the expert's 32 cross-attention k/v projections (16 layers x k, v) are
+           float32.
   w8       int8 weights, activations unchanged (weight-only)
   w4       int4 weights, activations unchanged (weight-only)
   w8a8     int8 weights and int8 inputs to every quantised layer
@@ -22,7 +23,9 @@ Arms (`--quant` in scripts/run_sweep.py, QUANT in scripts/overnight.sh):
   Variants (same grammar, for the fidelity check and ablations):
   fp32lin  control: the quantised layers' code path (float32 matmul of the upcast weights) with no
            rounding at all, which separates "bf16 matmul -> float32 matmul" from quantisation
-  ...gN    weights in groups of N input channels, one scale per (output channel, group): w4g32
+  ...gN    weights in groups of N inputs, one scale per (output channel, group): w4g32. For a Linear a
+           group is N consecutive input features; for the patch Conv2d, N consecutive entries of the
+           flattened (input channel, kernel row, kernel column) axis
   ...a8t   one activation scale per tensor instead of per token: w8a8t
   ...p2    power-of-two scales (fixed point: a shift instead of a multiply): w8a8p2
   ...:c+c  quantise only these components (vision, connector, llm, expert, heads): w4:expert
@@ -281,10 +284,15 @@ def quantize_policy(policy: nn.Module, arm: str | QuantSpec) -> dict:
             n_in = mod.weight.numel() // mod.weight.shape[0]
             if n_in % spec.w_group:
                 raise ValueError(f"group size {spec.w_group} does not divide the {n_in} inputs of {name}")
+    for name, mod, _ in found:
+        if "forward" in mod.__dict__:  # e.g. an accelerate/offload hook: replacing it would drop it silently
+            raise RuntimeError(f"{name} already has its own forward ({mod.forward!r}); atlas/quantize.py would "
+                               "replace it")
     quantised = {name: mod for name, mod, _ in found}
     kept = _kept_as_loaded(policy, quantised)  # raises on a parameter it cannot place, before anything changes
     storage = _storage_mb(policy, quantised, spec)
     per_comp = {c: {"modules": 0, "weights": 0, "dtypes": []} for c in spec.components}
+    policy._qr_spec = spec  # set first: a policy left half-done by an exception below still refuses a second arm
     for name, mod, comp in found:
         pc = per_comp[comp]
         pc["modules"] += 1
@@ -292,7 +300,6 @@ def quantize_policy(policy: nn.Module, arm: str | QuantSpec) -> dict:
         if str(mod.weight.dtype) not in pc["dtypes"]:
             pc["dtypes"].append(str(mod.weight.dtype))
         _quantize_module(mod, spec)
-    policy._qr_spec = spec
     return {
         "arm": spec.name,
         "spec": asdict(spec),

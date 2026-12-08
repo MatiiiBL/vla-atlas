@@ -101,6 +101,10 @@ def summarize(run_id: str, results_dir: Path) -> dict:
         "git": header["git"],
         "started": header["started"],
     }
+    if "quant" in header:  # a quantised run (atlas/quantize.py); fp32 runs have neither key, as before
+        summary["what"] += f", quantised: {header['quant']}"
+        summary["quant"] = header["quant"]
+        summary["quantization"] = header.get("quantization")
     out = results_dir / run_id
     out.mkdir(parents=True, exist_ok=True)
     (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")

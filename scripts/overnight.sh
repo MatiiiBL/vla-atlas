@@ -65,7 +65,7 @@ run() {  # foreground body, already under caffeinate -i
     while [ "$(date +%s)" -lt "$target" ]; do sleep 30; done
   fi
   # one sweep at a time on 16 GB: wait for any other policy process to finish
-  while pgrep -f "scripts/run_sweep.py|lerobot_eval|lerobot-eval" > /dev/null; do
+  while pgrep -f "scripts/run_sweep.py|lerobot_eval|lerobot-eval|scripts/quant_fidelity.py" > /dev/null; do
     say "another policy process is running (pgrep): waiting 5 min"; sleep 300
   done
   local q=; [ "$QUANT" != fp32 ] && q=$QUANT  # fp32: the command line and the log are what they were

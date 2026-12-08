@@ -371,3 +371,13 @@ def test_quantisation_is_deterministic():
     lb = b.model.vlm_with_expert.vlm.model.text_model.layers[0].mlp.down_proj
     x2 = torch.randn(2, 3, 2 * D).to(torch.bfloat16)
     assert torch.equal(la(x2), lb(x2))
+
+
+def test_refuses_a_module_with_its_own_forward():
+    p = toy_policy()
+    lin = p.model.vlm_with_expert.lm_expert.layers[0].mlp.up_proj
+    lin.forward = lambda x: x  # stands in for an accelerate hook
+    before = snapshot(p)
+    with pytest.raises(RuntimeError, match="already has its own forward"):
+        Q.quantize_policy(p, "w8")
+    assert same_state(before, snapshot(p)) and not hasattr(p, "_qr_spec")
