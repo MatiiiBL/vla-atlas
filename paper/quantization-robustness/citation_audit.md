@@ -190,7 +190,7 @@ survey and Benchmarking the Robustness of Quantized Models.
   test "pre-registered". A public timestamp before the first quantised episode would make that verifiable: a
   pushed tag, OSF or Zenodo. This needs Matías's approval. The π0 precedent tagged its design freeze publicly.
 - **Risk that the int4 arm starts at the floor.** Two public SmolVLA studies show 4-bit weights collapsing
-  success without any shift. Ours is finer (groups of 32) but adds int8 activations. PREREG §11's floor stop
+  success without any shift. Ours is finer (groups of 32) but adds int8 activations. PREREG §10's floor stop
   covers this. W2's fidelity numbers should be read with this in mind.
 - **Interaction scale.** Already handled: PREREG §5 requires the logit-scale estimate to agree in sign. The text
   says so.
