@@ -89,7 +89,9 @@ def test_grasp_miss_near_target():
 
 
 def test_grasp_miss_requires_reach():
-    far = np.array(OBJ[F.TARGET]) + [0.0, 0.13, 0.0]  # 13 cm: outside REACH_XY, and nearer no other object
+    near_miss = np.array(OBJ[F.TARGET]) + [0.0, 0.12, 0.0]  # 12 cm: a near miss is still a grasp miss
+    assert cls(trajectory(reach_then(near_miss), close_at(70))) == "grasp_miss"
+    far = np.array(OBJ[F.TARGET]) + [0.15, 0.15, 0.0]  # 21 cm from the target, >= 18 cm from every other object
     p = trajectory(reach_then(far), close_at(70))
     assert F.classify(p, B, False)["first_close_near"] is None
     assert cls(p) == "freeze"  # it then sits still for the rest of the episode
@@ -100,6 +102,28 @@ def test_lift_threshold():
     assert cls(p) == "grasp_miss"  # a 1.8 cm nudge is not a lift
     p = trajectory(reach_then(OBJ[F.TARGET]), close_at(70), lifts={F.TARGET: (80, F.LIFT_M * 1.1)})
     assert cls(p) == "lift_no_place"
+
+
+def test_a_tipped_bowl_is_not_a_lift():
+    p = trajectory(reach_then(OBJ[F.TARGET]), close_at(70), lifts={F.TARGET: (80, 0.05)})
+    p[80 + F.LIFT_STEPS - 1:, IX[F.TARGET], 2] -= 0.05  # up for LIFT_STEPS - 1 steps, then back down
+    r = F.classify(p, B, False)
+    assert r["lift"][F.TARGET] >= F.LIFT_M and not r["lifted"][F.TARGET] and r["category"] == "grasp_miss"
+    p = trajectory(reach_then(OBJ[F.TARGET]), close_at(70), lifts={F.TARGET: (80, 0.05)})
+    p[80 + F.LIFT_STEPS:, IX[F.TARGET], 2] -= 0.05  # up for exactly LIFT_STEPS steps
+    assert cls(p) == "lift_no_place"
+
+
+def test_lift_outcome_and_phase():
+    held = F.classify(trajectory(reach_then(OBJ[F.TARGET]), close_at(70), lifts={F.TARGET: (80, 0.08)}), B, False)
+    assert held["lift_outcome"] == "held" and held["phase"] == "lift_no_place"
+    p = trajectory(reach_then(OBJ[F.TARGET]), close_at(70), lifts={F.TARGET: (80, 0.08)})
+    p[200:, IX[F.TARGET], :3] = np.array(OBJ["plate_1_main"]) + [0.05, 0.0, 0.0]  # set down 5 cm off-centre
+    assert F.classify(p, B, False)["lift_outcome"] == "on_plate"
+    p[200:, IX[F.TARGET], :3] = np.array(OBJ["plate_1_main"]) + [0.30, 0.0, 0.0]
+    assert F.classify(p, B, False)["lift_outcome"] == "elsewhere"
+    miss = F.classify(trajectory(reach_then(np.array(OBJ[F.TARGET]) + [0.07, 0, 0]), close_at(70)), B, False)
+    assert miss["phase"] == "no_lift" and miss["lift_outcome"] is None
 
 
 def test_freeze_and_drift():

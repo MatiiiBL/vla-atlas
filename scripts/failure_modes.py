@@ -10,22 +10,30 @@ Signals:
   eef(t)       position of body gripper0_eef
   width(t)     distance between gripper0_finger_joint1_tip and gripper0_finger_joint2_tip (open ~0.097 m,
                closed ~0.018-0.024 m)
-  lift(o)      max over t of z_o(t) - z_o(0), for an object body o
+  lifted(o)    o's origin stays >= LIFT_M above its height at reset for >= LIFT_STEPS consecutive steps (a carry,
+               not a bowl tipped or bumped for a moment)
   close event  a step t with width(t) < CLOSED_W and width(t-1) >= CLOSED_W
   reach(o, t)  horizontal distance eef(t) to o's origin <= REACH_XY and REACH_DZ_LO <= eef_z(t) - z_o(t) <= REACH_DZ_HI
 
 Category of a failed episode, first rule that applies:
-  lift_no_place  the target bowl (akita_black_bowl_1) was lifted >= LIFT_M (and the task did not succeed)
-  wrong_object   a non-target movable object (the other bowl, the ramekin, the cookies) was lifted >= LIFT_M,
-                 or the first close event in reach of any movable object is nearest a non-target one
+  lift_no_place  the target bowl (akita_black_bowl_1) was lifted (and the task did not succeed): a failure after
+                 the lift, in transport or placement. Split, descriptively, by where the bowl is at the end:
+                 held (still >= LIFT_M up), on_plate (resting within PLATE_XY of the plate's origin, but not
+                 meeting LIBERO's On, which needs it within 3 cm of the plate's centre), elsewhere
+  wrong_object   a non-target movable object (the other bowl, the ramekin, the cookies) was lifted, or the first
+                 close event in reach of any movable object is nearest a non-target one
   grasp_miss     some close event is in reach of the target bowl
   freeze         over the last FREEZE_STEPS steps the end effector stays within FREEZE_M of its mean position
   drift          everything else (the arm keeps moving and never closes in reach of the target)
-A successful episode is "success". `stalled` (the freeze condition) is also reported for every failure.
+The last four are failures before any lift of the target ("no_lift"). A successful episode is "success".
+`stalled` (the freeze condition) is also reported for every failure.
 
-The thresholds were set from scene geometry and from the stock policy's camera1-5x20x2 episodes (already analysed,
-in no test of the study), before any episode of the study was recorded: successful grasps close 0.035-0.089 m from
-the bowl's origin and 0.004-0.048 m above it; a fully closed gripper is 0.018 m wide.
+The thresholds come from scene geometry and from the stock policy's earlier runs (camera1-5x20x2,
+camera2-7x20x2-fresh, lighting2-5x4x8, lighting3-3x20x3; already analysed, in no test of the study), set before
+any episode of the study was recorded: successful grasps close 0.035-0.089 m from the bowl's origin and
+0.004-0.048 m above it, and lift it at least 0.037 m; near-miss closures of failed grasps fall up to 0.132 m from
+the origin; a fully closed gripper is 0.018 m wide. Version 2 (after review): REACH_XY 0.10 -> 0.14 (near misses
+had been labelled drift or freeze) and LIFT_STEPS added (tipped bowls had been labelled lift_no_place).
 """
 from __future__ import annotations
 
@@ -45,8 +53,10 @@ EEF, TIP1, TIP2 = "gripper0_eef", "gripper0_finger_joint1_tip", "gripper0_finger
 CATEGORIES = ("lift_no_place", "wrong_object", "grasp_miss", "freeze", "drift")
 
 LIFT_M = 0.02
+LIFT_STEPS = 10
 CLOSED_W = 0.06
-REACH_XY = 0.10
+REACH_XY = 0.14
+PLATE_XY = 0.10
 REACH_DZ_LO, REACH_DZ_HI = -0.03, 0.10
 FREEZE_STEPS, FREEZE_M = 100, 0.04
 
@@ -63,8 +73,8 @@ DEFAULT_BODIES = [
 
 
 def classify(poses: np.ndarray, bodies: list[str], success: bool) -> dict:
-    """poses: (T+1, nbody, 7). Returns {"category", "stalled", "close_events", "first_close_near",
-    "lift": {object: metres}}."""
+    """poses: (T+1, nbody, 7). Returns {"category", "phase", "lift_outcome", "stalled", "close_events",
+    "first_close_near", "lift": {object: metres of the highest rise}, "lifted": {object: bool}}."""
     if poses.ndim != 3 or poses.shape[1] != len(bodies) or poses.shape[2] != 7:
         raise ValueError(f"poses shape {poses.shape} does not match {len(bodies)} bodies")
     ix = {n: i for i, n in enumerate(bodies)}
@@ -73,6 +83,16 @@ def classify(poses: np.ndarray, bodies: list[str], success: bool) -> dict:
     width = np.linalg.norm(pos[:, ix[TIP1]] - pos[:, ix[TIP2]], axis=1)
     movable = (TARGET, *DISTRACTORS)
     lift = {o: float(np.max(pos[:, ix[o], 2] - pos[0, ix[o], 2])) for o in movable}
+
+    def sustained(o: str) -> bool:
+        up = (pos[:, ix[o], 2] - pos[0, ix[o], 2]) >= LIFT_M
+        run = best = 0
+        for u in up:
+            run = run + 1 if u else 0
+            best = max(best, run)
+        return best >= LIFT_STEPS
+
+    lifted = {o: sustained(o) for o in movable}
     closes = [int(t) for t in np.nonzero((width[1:] < CLOSED_W) & (width[:-1] >= CLOSED_W))[0] + 1]
 
     def in_reach(o: str, t: int) -> float | None:
@@ -91,9 +111,9 @@ def classify(poses: np.ndarray, bodies: list[str], success: bool) -> dict:
     stalled = bool(len(eef) > FREEZE_STEPS and np.max(np.linalg.norm(tail - tail.mean(0), axis=1)) <= FREEZE_M)
     if success:
         cat = "success"
-    elif lift[TARGET] >= LIFT_M:
+    elif lifted[TARGET]:
         cat = "lift_no_place"
-    elif any(lift[o] >= LIFT_M for o in DISTRACTORS) or (first_near is not None and first_near != TARGET):
+    elif any(lifted[o] for o in DISTRACTORS) or (first_near is not None and first_near != TARGET):
         cat = "wrong_object"
     elif any(in_reach(TARGET, t) is not None for t in closes):
         cat = "grasp_miss"
@@ -101,8 +121,19 @@ def classify(poses: np.ndarray, bodies: list[str], success: bool) -> dict:
         cat = "freeze"
     else:
         cat = "drift"
-    return {"category": cat, "stalled": stalled, "close_events": len(closes), "first_close_near": first_near,
-            "lift": {o: round(v, 4) for o, v in lift.items()}}
+    lift_outcome = None
+    if cat == "lift_no_place":
+        end = pos[-1, ix[TARGET]]
+        if end[2] - pos[0, ix[TARGET], 2] >= LIFT_M:
+            lift_outcome = "held"
+        elif "plate_1_main" in ix and np.linalg.norm(end[:2] - pos[-1, ix["plate_1_main"], :2]) <= PLATE_XY:
+            lift_outcome = "on_plate"
+        else:
+            lift_outcome = "elsewhere"
+    phase = "success" if cat == "success" else "lift_no_place" if cat == "lift_no_place" else "no_lift"
+    return {"category": cat, "phase": phase, "lift_outcome": lift_outcome, "stalled": stalled,
+            "close_events": len(closes), "first_close_near": first_near,
+            "lift": {o: round(v, 4) for o, v in lift.items()}, "lifted": lifted}
 
 
 def run_bodies(run_dir: Path) -> list[str]:
@@ -122,14 +153,15 @@ def classify_run(run_dir: Path) -> dict[tuple, dict]:
     return out
 
 
-def load_categories(run_dirs: list[Path], label: str) -> dict[tuple, str]:
-    """Cell -> category over several runs; a cell recorded twice must get the same category."""
+def load_categories(run_dirs: list[Path], label: str, field: str = "category") -> dict[tuple, str]:
+    """Cell -> category (or "phase": success / lift_no_place / no_lift) over several runs; a cell recorded twice
+    must get the same label."""
     out: dict[tuple, str] = {}
     for rd in run_dirs:
         for k, c in classify_run(rd).items():
-            if k in out and out[k] != c["category"]:
-                raise ValueError(f"{label}: cell {k} classified {out[k]} and {c['category']}: determinism broken")
-            out[k] = c["category"]
+            if k in out and out[k] != c[field]:
+                raise ValueError(f"{label}: cell {k} classified {out[k]} and {c[field]}: determinism broken")
+            out[k] = c[field]
     return out
 
 
@@ -191,7 +223,8 @@ def main(argv: list[str] | None = None) -> None:
             raise SystemExit(f"--test names an arm without --arm: {ctrl} or {arm}")
     cats = {name: load_categories(runs, name) for name, runs in arm_runs.items()}
     out = category_family(cats, tests) | {"missing_runs": {k: v for k, v in missing.items() if v},
-                                          "thresholds": {"LIFT_M": LIFT_M, "CLOSED_W": CLOSED_W,
+                                          "thresholds": {"LIFT_M": LIFT_M, "LIFT_STEPS": LIFT_STEPS,
+                                                         "CLOSED_W": CLOSED_W, "PLATE_XY": PLATE_XY,
                                                          "REACH_XY": REACH_XY,
                                                          "REACH_DZ": [REACH_DZ_LO, REACH_DZ_HI],
                                                          "FREEZE_STEPS": FREEZE_STEPS, "FREEZE_M": FREEZE_M}}
