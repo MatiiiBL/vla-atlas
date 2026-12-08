@@ -156,8 +156,9 @@ every town and weather split (from 82, 74, 80 and 68\% to 34, 43, 36 and 29\%); 
 drops are no larger under new weather (31 and 39 points) than under training weather (48 and 44 points).
 
 \paragraph{Quantised VLAs under visual shift: the closest prior work.}
-Several 2026 studies ask whether quantised larger VLAs lose more under visual and other shifts, mostly on
-LIBERO-Plus. LoopQ~\cite{bukhari2026loopq} runs
+Several 2026 studies evaluate quantised larger VLAs, and two world action models, under visual and other
+shifts, mostly on LIBERO-Plus; LoopQ and PIVOT-Q ask directly whether quantisation adds losses under shift, while
+the others use the shifts to compare quantisers. LoopQ~\cite{bukhari2026loopq} runs
 RTN, AWQ and GPTQ on $\pi_{0.5}$, GR00T N1.5, UniVLA and OpenVLA-OFT, and the VLA-specific ActQuant and QuantVLA on
 some of them, on exactly the same perturbed tasks as each unquantised baseline, with paired tests overall and per
 perturbation category and with success also broken down by difficulty level; some configurations run real low-bit
@@ -276,7 +277,8 @@ underestimates~\cite{bukhari2026loopq}. Our primary test extends that comparison
   \item the public checkpoint \texttt{HuggingFaceVLA/smolvla\_libero} quantised and evaluated under visual shift in
   simulation, on one LIBERO-Spatial task. The earlier simulation studies of this checkpoint had no visual
   shift~\cite{huang2026inference,islam2026when,lokesh2026smolvlaquant}, and neither had a community report that runs a GGUF conversion of it~\cite{vrfai2026smolvlaliberogguf},
-  including 8-bit variants, on vla.cpp~\cite{hientran2026vlacppissue}; for the other public checkpoint,
+  including 8-bit variants, on vla.cpp~\cite{hientran2026vlacppissue}, or Arm's INT4 guide, which quantises the same
+  weights and compares only output error and latency~\cite{wu2026armonnx}; for the other public checkpoint,
   \texttt{lerobot/smolvla\_libero}, quantisation and visual shift have been studied only
   separately~\cite{mzui2026vlalite,azouaoui2026stresstest};
   \item a camera-viewpoint shift for a quantised VLA as a single-parameter orbit of the third-person camera at fixed
@@ -304,9 +306,10 @@ scaling can partly normalise away a global change of brightness. Quantising acti
 itself: LoopQ, PIVOT-Q, DA-PTQ and Guo et al.\ run W8A8, W4A8 or W4A4 formats. The closest formats to our arms are
 LoopQ's $\pi_{0.5}$ W8A8-dyn and W4A8-dyn configurations on llama.cpp's int8 kernels, which LoopQ labels only in
 its standard-LIBERO results; its runs under shift labelled as quantising activations are ActQuant, 3-bit RTN and
-the simulated QuantVLA. These configurations store weights in blocks of 32 values (ours: one scale per output
-channel at int8, groups of 32 at int4), compute an activation scale per call for each block of 32 values rather
-than per token and, like all its $\pi_{0.5}$ configurations, keep the action expert in 16
+the simulated QuantVLA. In the W8A8-dyn and W4A8-dyn configurations, RTN weights are stored in llama.cpp blocks of 32
+values, and AWQ and GPTQ weights are quantised in groups of 128 and re-encoded for llama.cpp (ours: one scale per
+output channel at int8, groups of 32 at int4); activations get a scale per call for each block of 32 values
+rather than per token; and, like all its $\pi_{0.5}$ configurations, they keep the action expert in 16
 bits~\cite{bukhari2026loopq}; ours quantise it too.
 
 The results to compare against are LoopQ's aggregate verdict that under shift generic 8-bit weights are safe on all
