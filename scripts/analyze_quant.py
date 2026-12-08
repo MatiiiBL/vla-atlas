@@ -234,8 +234,8 @@ def clogit(strata: list[tuple[np.ndarray, np.ndarray]], clusters: list[int], ite
         beta = beta + step
         if np.max(np.abs(step)) < 1e-9:
             break
-        if np.max(np.abs(beta)) > 25:
-            return {"estimable": False}
+        if np.max(np.abs(beta)) > 25:  # no finite maximum: record which way the fit was running
+            return {"estimable": False, "reason": "separation", "beta_at_stop": beta.tolist()}
     else:
         return {"estimable": False}
     info = np.zeros((p, p))
@@ -272,6 +272,9 @@ def logit_interaction(ctrl: dict, arm: dict, factor: str, shift: list[float]) ->
         return {"estimable": False}
     fit = clogit(strata, clusters)
     if not fit["estimable"]:
+        b = fit.get("beta_at_stop")
+        if b is not None and abs(b[2]) > 10:  # the interaction itself diverges: its sign is its direction
+            fit["interaction_diverges"] = 1 if b[2] > 0 else -1
         return fit
     b, se = fit["beta"][2], fit["se_cluster"][2]
     fit.update({"log_ratio_of_odds_ratios": b, "ci95": [b - Z * se, b + Z * se],
@@ -356,12 +359,12 @@ def decide(r: dict, alpha: float = 0.05) -> dict:
     if not r.get("blocks"):
         return {"verdict": "no data"}
     ls = r.get("logit_sensitivity", {})
-    b = ls.get("log_ratio_of_odds_ratios") if ls.get("estimable") else None
+    b = ls.get("log_ratio_of_odds_ratios") if ls.get("estimable") else ls.get("interaction_diverges")
     sign = (r["delta"] > 0) - (r["delta"] < 0)
     flags = {
         "significant": bool(r.get("p_holm", 1.0) < alpha),
         "logit_sign_agrees": b is not None and sign != 0 and ((b > 0) - (b < 0)) == sign,
-        "logit_estimable": b is not None,
+        "logit_estimable": bool(ls.get("estimable")),
         # the quantised arm already succeeds at the stock view no more often than the control does under the shift
         "floor": bool(r["quantised"]["stock"]["rate"] <= np.mean([v["rate"] for k, v in r["control"].items()
                                                                   if k not in ("stock", "drop")])),
@@ -425,6 +428,9 @@ def main(argv: list[str] | None = None) -> None:
                     help="LABEL=CONTROL:ARM:FACTOR:S1[,S2..]; Holm runs over every --test of one call")
     ap.add_argument("--optional", action="append", default=[],
                     help="LABEL of a test allowed to have no data (it then leaves the Holm family)")
+    ap.add_argument("--allow-missing", action="store_true",
+                    help="leave out named runs that were never started (no directory); they are listed in the "
+                         "output under missing_runs. An arm left with no run is an error")
     ap.add_argument("--runs-dir", type=Path, default=Path.home() / "vla-atlas-data" / "runs")
     ap.add_argument("--repro", nargs=2, metavar=("RUN_A", "RUN_B"))
     ap.add_argument("--out", type=Path)
@@ -441,6 +447,16 @@ def main(argv: list[str] | None = None) -> None:
         if name in arm_runs:
             raise SystemExit(f"--arm {name} given twice")
         arm_runs[name] = [a.runs_dir / rid for rid in runs.split(",")]
+    missing = {name: [r.name for r in runs if not r.is_dir()] for name, runs in arm_runs.items()}
+    missing = {k: v for k, v in missing.items() if v}
+    if missing:
+        if not a.allow_missing:
+            raise SystemExit(f"runs not found: {missing}")
+        print(f"left out, never started: {missing}", file=sys.stderr)
+        arm_runs = {k: [r for r in v if r.is_dir()] for k, v in arm_runs.items()}
+        empty = [k for k, v in arm_runs.items() if not v]
+        if empty:
+            raise SystemExit(f"no run of arm(s) {empty} exists")
     expect_quant = dict(x.split("=", 1) for x in a.quant)
     expect_policy = dict(x.split("=", 1) for x in a.policy)
     checked = check_runs(arm_runs, expect_quant, expect_policy)
@@ -453,7 +469,7 @@ def main(argv: list[str] | None = None) -> None:
             raise SystemExit(f"--test names an arm without --arm: {ctrl} or {arm}")
         if factor not in FACTORS:
             raise SystemExit(f"unknown factor {factor}")
-    out = run_family(arms, tests, optional=set(a.optional)) | {"runs": checked}
+    out = run_family(arms, tests, optional=set(a.optional)) | {"runs": checked, "missing_runs": missing}
     text = json.dumps(out, indent=2)
     if a.out:
         a.out.parent.mkdir(parents=True, exist_ok=True)

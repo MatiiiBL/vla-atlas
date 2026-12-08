@@ -255,7 +255,9 @@ def test_clogit_reports_separation():
         rows = np.array([[q, sh, q * sh] for q in (0, 1) for sh in (0, 1, 1)], float)
         y = np.array([1, 1, 0, 1, 0, 0]) if layout % 2 else np.array([1, 0, 1, 1, 0, 0])
         strata.append((rows, y))
-    assert Q.clogit(strata, list(range(6))) == {"estimable": False}
+    fit = Q.clogit(strata, list(range(6)))
+    assert fit["estimable"] is False and fit["reason"] == "separation"
+    assert fit["beta_at_stop"][2] < -10  # it was running toward -inf in the interaction
 
 
 # --- files and the command line -------------------------------------------------------------------------------
@@ -323,6 +325,21 @@ def test_family_holm_and_missing_tests():
     assert [out["tests"][k]["p_holm"] for k in ("a", "b")] == pytest.approx(Q.holm(ps))
 
 
+def test_main_missing_runs(tmp_path):
+    eps = [ep("camera", lv, i, 40000 + i, lv == 0.0 or i % 2 == 0) for lv in (0.0, 20.0, 30.0) for i in range(8)]
+    write_run(tmp_path, "ref", eps)
+    write_run(tmp_path, "q", eps, quant="w8a8")
+    args = ["--arm", "ref=ref,ref-later", "--arm", "q=q", "--test", "H=ref:q:camera:20,30",
+            "--runs-dir", str(tmp_path), "--out", str(tmp_path / "o.json")]
+    with pytest.raises(SystemExit, match="not found"):
+        Q.main(args)
+    Q.main(args + ["--allow-missing"])
+    assert json.loads((tmp_path / "o.json").read_text())["missing_runs"] == {"ref": ["ref-later"]}
+    with pytest.raises(SystemExit, match="no run of arm"):
+        Q.main(["--arm", "ref=ref", "--arm", "q=q-typo", "--test", "H=ref:q:camera:20,30", "--allow-missing",
+                "--runs-dir", str(tmp_path)])
+
+
 def test_family_rejects_duplicates_and_empty_tests():
     f = arm_from(grid(lambda lv, i, s: True, inits=range(6)))
     q = arm_from(grid(lambda lv, i, s: lv == 0.0, inits=range(6)))
@@ -336,11 +353,15 @@ def test_family_rejects_duplicates_and_empty_tests():
 
 
 def test_decisions():
-    # strong, consistent extra drop on 8 layouts: supported, logit not estimable here (complete separation)
+    # strong, consistent extra drop on 8 layouts: the logit interaction diverges to -inf (separation), which
+    # agrees in sign, so the test is supported
     f = arm_from(grid(lambda lv, i, s: True, inits=range(8), seeds=(0, 1)))
     q = arm_from(grid(lambda lv, i, s: lv == 0.0, inits=range(8), seeds=(0, 1)))
-    d = Q.run_family({"f": f, "q": q}, [("t", "f", "q", "camera", [20.0, 30.0])])["tests"]["t"]["decision"]
-    assert d["significant"] and not d["logit_estimable"] and "no claim" in d["verdict"]
+    r = Q.run_family({"f": f, "q": q}, [("t", "f", "q", "camera", [20.0, 30.0])])["tests"]["t"]
+    d = r["decision"]
+    assert r["logit_sensitivity"]["interaction_diverges"] == -1
+    assert d["significant"] and not d["logit_estimable"] and d["logit_sign_agrees"]
+    assert d["verdict"].startswith("supported")
     # noisy data with an extra drop: logit estimable and agreeing in sign
     rng = np.random.default_rng(11)
     f = arm_from(grid(lambda lv, i, s: rng.random() < 0.7, inits=range(30), seeds=(0, 1)))
