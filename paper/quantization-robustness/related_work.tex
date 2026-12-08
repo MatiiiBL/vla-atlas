@@ -15,10 +15,10 @@ and deployed on consumer GPUs or CPUs. We evaluate the public LIBERO checkpoint
 \texttt{HuggingFaceVLA/smolvla\_libero}~\cite{hfvla2025smolvlalibero} through the LeRobot
 library~\cite{cadene2026lerobot}. Its configuration names SmolVLM2-500M-Instruct as the backbone and, unlike the
 paper's main model, it keeps all 32 language-model layers, with a 32-layer action expert of half the width, so it
-stores 604.9M parameters, almost all of them in bfloat16. The quantisation studies we compare against use larger
-VLAs: OpenVLA, a 7B model trained on 970k robot demonstrations~\cite{kim2024openvla}, and its fine-tuned variant
+stores 604.9M parameters, almost all of them in bfloat16. Most of the quantisation studies we compare against use larger VLAs, among them OpenVLA, a 7B model trained on 970k robot demonstrations~\cite{kim2024openvla}, and its fine-tuned variant
 OpenVLA-OFT~\cite{kim2025finetuning}; $\pi_0$, which pairs a 3B PaliGemma backbone with a 300M flow-matching
-action expert~\cite{black2025pi0}, and its successor $\pi_{0.5}$~\cite{black2025pi05}; and GR00T N1~\cite{nvidia2025gr00t} and its successors.
+action expert~\cite{black2025pi0}, and its successor $\pi_{0.5}$~\cite{black2025pi05}; and GR00T N1.5 and N1.7, successors of GR00T
+N1~\cite{nvidia2025gr00t}.
 
 \paragraph{Benchmarks and visual distribution shift.}
 LIBERO~\cite{liu2023libero} is a procedurally generated manipulation benchmark built on robosuite, with four task
@@ -106,7 +106,12 @@ encoder or the action expert, but 4-bit language-model weights cut success from 
 episodes~\cite{mzui2026vlalite}. Likewise, vla.cpp~\cite{nguyen2026vlacpp} raises SmolVLA's success on
 LIBERO-Object task 0 from 2/10 to 9/10 by computing its positional indices at the reference half precision. The
 closed-loop success of this model therefore depends on deployment details other than bit width, which a
-quantisation study has to hold fixed.
+quantisation study has to hold fixed. A NeurIPS 2026 workshop poster~\cite{bysani2026rankpreserving} compares
+matched fp32 and simulated 4-bit weight-quantised SmolVLA checkpoints on LIBERO-Spatial (200 episodes), but for
+runtime failure monitors rather than success: in its headline setting probe AUC barely moves (0.766 to 0.765)
+while the realised coverage of the inherited conformal threshold falls from 0.77 to 0.41 (nominal 0.90), and
+8-bit quantisation leaves the vision-language model's text stream numerically untouched while perturbing the
+action expert two orders of magnitude more.
 
 \paragraph{Does quantisation change robustness to shift?}
 In image classification the answer depends on the bit width and on the shift. On the common corruptions of
@@ -123,7 +128,7 @@ W3A3~\cite{deng2025testtime}, and 28.7, 29.8, 35.1, 35.6 and 48.4 points at full
 W3A3~\cite{cha2026testtime}. Both use PTQ4ViT at 8 and 6 bits and AdaLog below, so the bit width changes together
 with the quantiser. Recti-Q~\cite{araghi2026rectiq} finds that 4-bit weight-only PTQ changes clean ImageNet accuracy
 by less than one point, while DeiT-s loses 5.62 points on severe contrast corruption; ResNet-50 loses almost
-nothing. Other results show no amplification or the opposite. Pruned and binarised networks can match or beat dense
+nothing. Other results are mixed, with no amplification, or the opposite, for some shifts. Pruned and binarised networks can match or beat dense
 ones on CIFAR-10-C~\cite{diffenderfer2021winning}; INT8 object detectors are not uniformly more brittle under blur
 and contrast, though more sensitive to noise~\cite{karimov2025quantization}; quantised CLIP-style models lose
 slightly under natural covariate shift but gain robustness to synthetic noise~\cite{bouguerra2026less}; and for
@@ -239,6 +244,9 @@ VLA with a SmolVLM-256M backbone on a Jetson Orin at about 6.6\,Hz without measu
 al.~\cite{huang2026inference} find that weight-only PTQ of SmolVLA, which dequantises the weights before
 floating-point linear layers, did not reduce mean policy latency below FP16 with inference served from a Jetson
 Orin Nano. None of these hardware studies reports closed-loop success separately for camera or lighting shifts.
+Integer weights are also a fault surface: on LIBERO-Spatial, three gradient-selected flips of INT8 weight bits
+take a discrete-token OpenVLA from 88.0\% success to 0\% (0/50), while 300 random flips leave it near clean
+(80.0\%)~\cite{gao2026bitflip}.
 
 \paragraph{Positioning.}
 Evidence on whether quantising a VLA makes it more sensitive to visual shift comes from larger VLAs and two world
@@ -266,7 +274,7 @@ this paper adds, is:
   arms also run their matrix multiplications in float32, a change that a descriptive control arm isolates. The
   $\pi_0$ study is the only precedent for a test fixed in advance, and it has no camera shift.
 \end{itemize}
-Our quantised arms give every Linear and Conv2d layer of all five components (vision encoder, connector, language
+Our quantised arms give every Linear and Conv2d layer that runs at inference in all five components (vision encoder, connector, language
 model, action expert and heads) int8 inputs and int8 weights, or int4 weights in groups of 32. Attention arithmetic,
 norms and embeddings stay in floating point, and the quantisation is simulated. Activation scales are dynamic per
 token, whereas practitioners most often use static ranges fixed for all inputs~\cite{gholami2022survey}; dynamic
@@ -284,6 +292,6 @@ quantiser changes with the bit width, the clean-to-corruption gap barely changes
 below~\cite{deng2025testtime,cha2026testtime}. Two public studies of SmolVLA LIBERO checkpoints find 4-bit weights
 damaging even without shift (NF4 throughout; per-channel 4-bit language-model
 weights)~\cite{lokesh2026smolvlaquant,mzui2026vlalite}, so our int4 arm may start from a lower clean success rate.
-Of the ten works cited in the first sentence of this paragraph, only SQIL (ICCV 2025) and ActQuant (NeurIPS 2026)
-appeared at a main-track venue, and SACQ has a NeurIPS 2026 workshop version; the others are arXiv preprints or
-repositories, and the $\pi_0$ study is a course project.
+Of the ten works cited in the first sentence of the Positioning paragraph, only SQIL (ICCV 2025) and ActQuant
+(NeurIPS 2026) are main-track conference papers, and SACQ has a NeurIPS 2026 workshop version; the others are
+arXiv preprints, and the $\pi_0$ study is a course project.
