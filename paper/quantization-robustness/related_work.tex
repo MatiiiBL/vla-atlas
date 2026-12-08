@@ -18,8 +18,7 @@ paper's main model, it keeps all 32 language-model layers, with a 32-layer actio
 stores 604.9M parameters, almost all of them in bfloat16. The quantisation studies we compare against use larger
 VLAs: OpenVLA, a 7B model trained on 970k robot demonstrations~\cite{kim2024openvla}, and its fine-tuned variant
 OpenVLA-OFT~\cite{kim2025finetuning}; $\pi_0$, which pairs a 3B PaliGemma backbone with a 300M flow-matching
-action expert~\cite{black2025pi0}, and its successor $\pi_{0.5}$~\cite{black2025pi05}; and the GR00T
-family~\cite{nvidia2025gr00t}.
+action expert~\cite{black2025pi0}, and its successor $\pi_{0.5}$~\cite{black2025pi05}; and GR00T N1~\cite{nvidia2025gr00t} and its successors.
 
 \paragraph{Benchmarks and visual distribution shift.}
 LIBERO~\cite{liu2023libero} is a procedurally generated manipulation benchmark built on robosuite, with four task
@@ -75,7 +74,8 @@ vision-language models and vision transformers. The libraries bitsandbytes~\cite
 TorchAO~\cite{or2025torchao} provide 8- and 4-bit formats in PyTorch; TorchAO implements QAT with
 fake-quantisation operations and notes that PTQ degradation is more pronounced at 4 bits. Two findings matter for
 a policy of about 0.6B parameters. Small models quantise worse: GPTQ costs OPT-175B 0.03 perplexity at 4 bits but
-takes OPT-350M from 22.00 to 24.24, and PTQ4ViT finds larger vision transformers less sensitive. And diffusion
+takes OPT-350M from 22.00 to 24.24~\cite{frantar2023gptq}, and PTQ4ViT finds larger vision transformers less
+sensitive~\cite{yuan2022ptq4vit}. And diffusion
 samplers accumulate quantisation error across their denoising steps~\cite{li2023qdiffusion}; the same may hold for
 SmolVLA, which integrates each 50-action chunk over ten flow-matching steps (this checkpoint executes only the
 first action of each chunk and then replans).
@@ -89,12 +89,12 @@ which the authors attribute to slower inference rather than precision. QAIL~\cit
 SQIL~\cite{park2025saliency} recover OpenVLA with 4-bit weights through quantisation-aware fine-tuning,
 BitVLA~\cite{wang2025bitvla} is a ternary VLA, and VLA-specific PTQ methods such as QVLA~\cite{xu2026qvla},
 QuantVLA~\cite{zhang2026quantvla} and ActQuant~\cite{akbari2026actquant} report near-full-precision success on
-unperturbed benchmarks at 4 bits or below. VLAQuantBench~\cite{xu2026vlaquantbench} studies round-to-nearest (RTN)
+unperturbed LIBERO at 4 bits or below. VLAQuantBench~\cite{xu2026vlaquantbench} studies round-to-nearest (RTN)
 quantisation across layer scopes and formats in 94,574 episodes, without a visual-shift axis.
 
 Three studies run our checkpoint on LIBERO-Spatial, none with visual shift. Huang et al.~\cite{huang2026inference}
-apply weight-only PTQ to the text transformer, to the whole vision-language backbone, or at mixed 4/8 bits, with
-the action expert in FP16, and report success rates whose Wilson intervals overlap (50 episodes per configuration).
+apply INT8 weight-only PTQ to the text transformer or to the vision encoder, connector and text transformer, or
+mixed 4/8-bit PTQ, with the action expert in FP16, and report success rates whose Wilson intervals overlap (50 episodes per configuration).
 A public study~\cite{lokesh2026smolvlaquant} finds TorchAO INT8 weight-only quantisation keeping success (71/100
 against 73/100 in bfloat16 on the same 100 scenes) and bitsandbytes NF4 cutting it to 27/100.
 Islam~\cite{islam2026when} finds that ONNX exports requested as FP16 and INT8 lower LIBERO-Spatial success from
@@ -114,7 +114,8 @@ ImageNet-C~\cite{hendrycks2019benchmarking}, which include brightness and contra
 finds quantised CNNs more vulnerable than floating-point ones (and more robust to adversarial attacks), with
 brightness the least harmful corruption. Hooker et al.~\cite{hooker2019compressed} show that compression with
 little loss of top-1 accuracy disproportionately affects a small subset of classes and examples; on ImageNet with
-ResNet-50, fixed-point int8 PTQ significantly changes recall for far fewer classes (119) than 90\% pruning (637).
+ResNet-50, fixed-point int8 PTQ significantly changes class recall relative to overall accuracy for far fewer classes
+(119) than 90\% pruning (637).
 Hu et al.~\cite{hu2022characterizing} find more disagreements between floating-point and quantised models on
 shifted than on in-distribution data in 82\% of cases. For ViT-B on ImageNet-C, the gap between clean and corrupted
 accuracy barely moves at W8A8 and widens below it: 29.6, 30.7, 35.4 and 49.0 points at FP32, W8A8, W6A6 and
@@ -138,9 +139,10 @@ trustworthiness of the original while 3-bit quantisation and pruning degrade it~
 automatic metrics can understate the damage~\cite{marchisio2024quantization}.
 
 For learned controllers, Paniego et al.~\cite{paniego2024model} (the JdeRobot group) quantise, prune and cluster an
-imitation-learned visual lane-following controller and evaluate it closed loop in CARLA, finding higher inference
-frequency without loss of decision quality. In Paniego's thesis~\cite{paniego2024endtoend}, on one CARLA scenario
-under regular conditions, the TensorRT int8 versions succeeded in 0\% and 20\% of five runs. In QAIL's CARLA
+imitation-learned visual lane-following controller and evaluate it closed loop in CARLA; its abstract reports higher
+inference frequency without loss of decision quality, but in the corresponding chapter of Paniego's
+thesis~\cite{paniego2024endtoend}, on one CARLA scenario under regular conditions, the TensorRT int8 versions
+succeeded in only 0\% and 20\% of five runs. In QAIL's CARLA
 evaluation of a W4A4 CILRS driving policy on NoCrash-dense~\cite{park2024quantization}, RTN PTQ lowers success in
 every town and weather split (from 82, 74, 80 and 68\% to 34, 43, 36 and 29\%); by our reading of its Table~5, the
 drops are no larger under new weather (31 and 39 points) than under training weather (48 and 44 points).
@@ -150,43 +152,48 @@ Several 2026 studies ask our question for larger VLAs, mostly on LIBERO-Plus. Lo
 RTN, AWQ and GPTQ on $\pi_{0.5}$, GR00T N1.5, UniVLA and OpenVLA-OFT, and the VLA-specific ActQuant and QuantVLA on
 some of them, on exactly the same perturbed tasks as each unquantised baseline, with paired tests overall and per
 perturbation category and with success also broken down by difficulty level; some configurations run real low-bit
-kernels and others simulate quantisation. It concludes that under shift generic 8-bit weights are safe on all four
-VLAs and generic 4-bit weights on the three with continuous actions. Configurations with no significant loss on
-standard LIBERO lose 1.5--4.3 points under the paired LIBERO-Plus perturbations. The losses concentrate in the
-VLA-specific methods, 3-bit RTN and 4-bit UniVLA: the VLA-specific methods lose most under camera-viewpoint and
-language shifts (QuantVLA $-10.8$ points on camera viewpoint, from an uncorrected per-category test) and fall behind
-from difficulty level 3 on, and among its per-category results the largest lighting loss is 8.6 points, for 4-bit
-AWQ on UniVLA. PIVOT-Q~\cite{ruan2026think} reports a ``post-quantization generalization gap'': with W4A8
+kernels, including llama.cpp int8 kernels that also quantise activations, and others simulate quantisation. It
+concludes that under shift generic 8-bit weights are safe on all four VLAs and generic 4-bit weights on the three
+with continuous actions. At 4 bits the VLA-specific methods lose 2.3--4.9 points under shift and 4-bit UniVLA
+1.5--4.3, losses that standard LIBERO misses or underestimates. The VLA-specific methods lose most under
+camera-viewpoint and language shifts (QuantVLA $-10.8$ points on camera viewpoint, from an uncorrected per-category
+test) and fall behind from difficulty level 3 on; among its per-category results the largest lighting loss is 8.6
+points, for 4-bit AWQ on UniVLA, and on OpenVLA-OFT 4-bit RTN lowers lighting success from 94.6\% to 89.5\%. PIVOT-Q~\cite{ruan2026think} reports a ``post-quantization generalization gap'': with W4A8
 QuantVLA, GR00T N1.5 keeps its LIBERO success (84.75\% at full precision, 85.32\% quantised) but falls from
 75.71\% to 66.43\% on a LIBERO-Plus subset (means over three evaluation seeds; camera 73.33\% to 62.50\%, lighting
 93.33\% to 88.75\%, the latter within one seed standard deviation).\footnote{PIVOT-Q's Sec.~4.1 and Table~1 give
 different, apparently single-run numbers for the same GR00T setting (e.g.\ 80.00\% to 65.36\%); we use its
 three-seed Table~2, which agrees with its introduction and later tables.} The categories that suffer differ between
 its model--quantiser settings: for OpenVLA-OFT with QVLA, camera success barely changes (72.92\% to 72.50\%) while
-lighting falls from 79.58\% to 45.42\%. Chen et al.~\cite{chen2026quantizing} quantise all linear layers to 2 bits
-and use only the camera-viewpoint and initial-state perturbations of LIBERO-Plus; on $\pi_{0.5}$, clean LIBERO is
-saturated for the vector quantisers, which separate only on LIBERO-Plus, and on GR00T N1.7 the QTIP baseline is
+lighting falls from 79.58\% to 45.42\%. Chen et al.~\cite{chen2026quantizing} (whose method is also named LoopQ)
+quantise all linear layers to 2 bits and use only the camera-viewpoint and initial-state perturbations of
+LIBERO-Plus; on $\pi_{0.5}$, clean LIBERO is saturated for the vector quantisers, which separate mainly on
+LIBERO-Plus, and on GR00T N1.7 the QTIP baseline is
 10.8 points below full precision on the camera instances but only 1.0 below on the initial-state instances. Guo et
 al.~\cite{guo2026lose} find W4A4 baselines (with BF16 key--value caches) within 0.2 points of BF16 on LIBERO but
 4.6--5.6 points behind on LIBERO-Plus for the world action model Fast-WAM, with the largest losses, by the authors'
-account, under camera-viewpoint and sensor-noise perturbations. Structured pruning shows a similar aggregate gap:
+account, under camera-viewpoint and sensor-noise perturbations; on Cosmos-Policy the baselines lose only
+0.6--3.3 points, mostly on the Goal suite. Structured pruning shows a similar aggregate gap:
 after RL recovery, a $\pi_{0.5}$ with a pruned language backbone matches the RL-tuned unpruned model on LIBERO
 (97.80\% against 97.70\%) but scores 78.20\% against 84.45\% on LIBERO-Plus, with its largest drops under
 robot-initial-state and language rather than camera perturbations~\cite{zheng2026spar}.
 
-Outside LIBERO-Plus the evidence comes from pooled visual variation. On SimplerEnv's Variant Aggregation setting,
-CogACT with W4A8 DA-PTQ~\cite{xu2026daptq} trails full precision by 9.6 points (61.3\% to 51.7\%), against 6.3 on
-Visual Matching (74.8\% to 68.5\%), and 2-bit SACQ~\cite{lee2026sacq} lifts GR00T N1.7 above BF16 on Visual
-Matching (63.76\% against 58.90\%) but not on Variant Aggregation (52.27\% against 53.45\%). ActQuant's RoboTwin~2.0
-appendix~\cite{akbari2026actquant} quantises a full PaliGemma-based policy and evaluates it in clean and
-domain-randomised settings: at 2 bits per weight ActQuant keeps 41.2\% and 41.9\% against 46.9\% and 51.1\% at
-fp16, while AWQ falls to 12.3\% and 9.5\%.
+Outside LIBERO-Plus the evidence comes from pooled variation. On SimplerEnv's Google Robot Variant Aggregation
+setting, CogACT with W4A8 DA-PTQ~\cite{xu2026daptq} trails CogACT's published full-precision results by 9.6 points
+(61.3\% to 51.7\%), against 6.3 on Visual Matching (74.8\% to 68.5\%), and SACQ~\cite{lee2026sacq} at 2 bits per
+language/action weight (vision encoder at 4 bits) lifts GR00T N1.7 above BF16 on Visual Matching (63.76\% against
+58.90\%) but not on Variant Aggregation (52.27\% against 53.45\%). ActQuant's RoboTwin~2.0
+appendix~\cite{akbari2026actquant} quantises the SigLIP vision tower and PaliGemma language backbone of a policy
+(its projector and action head stay at higher precision) and evaluates it in clean and domain-randomised settings:
+at 2 bits per backbone weight ActQuant keeps 41.2\% and 41.9\% against 46.9\% and 51.1\% at fp16, while AWQ falls
+to 12.3\% and 9.5\%.
 
 Closest in design to ours, a public course project~\cite{akhtar2026pi0quant} runs a released $\pi_0$ LIBERO
 checkpoint in BF16 and with simulated RTN weight quantisation on clean LIBERO and on LIBERO-Plus lighting,
 background and layout shifts, on matched seeded episodes, and tests a difference-in-differences ``quantization
-robustness penalty'' against a decision rule fixed before its core runs. For 4-bit vision-encoder weights it finds
-no practically important penalty (pooled $+0.9$ points, 95\% interval $-1.4$ to $+3.2$; lighting $+1.2$, $-1.0$ to
+robustness penalty'' against a decision rule fixed before its core runs; a positive penalty means a larger loss
+under shift (the opposite sign to our $\Delta$). For 4-bit vision-encoder weights it finds no practically
+important penalty (pooled $+0.9$ points, 95\% interval $-1.4$ to $+3.2$; lighting $+1.2$, $-1.0$ to
 $+3.3$); whole-model 4-bit weights are inconclusive ($+2.6$, $-1.1$ to $+6.1$), and 8-bit weights behave like a
 control ($-0.2$). It has no camera shift. VLAQuantShift~\cite{kim2026vlaquantshift} provides tooling for the same
 four-cell design (released and quantised precision, clean and shifted, per task, initial state and seed), so far
@@ -234,37 +241,49 @@ floating-point linear layers, did not reduce mean policy latency below FP16 with
 Orin Nano. None of these hardware studies reports closed-loop success separately for camera or lighting shifts.
 
 \paragraph{Positioning.}
-Whether quantising a VLA makes it more sensitive to visual shift has been asked for larger VLAs and a world action
-model ($\pi_{0.5}$, GR00T, OpenVLA-OFT, UniVLA, Fast-WAM) on
-LIBERO-Plus~\cite{bukhari2026loopq,ruan2026think,chen2026quantizing,guo2026lose}; on pooled visual variation in
-SimplerEnv and RoboTwin~\cite{xu2026daptq,lee2026sacq,akbari2026actquant}; for light intensity on a QAT
-OpenVLA~\cite{park2025saliency}; for $\pi_0$ with a difference-in-differences test fixed in
-advance~\cite{akhtar2026pi0quant}; and for SmolVLA on a real robot under four visual shifts, one of them a single
-illumination condition, with only its language-model weights quantised~\cite{park2026recovering}. What remains open,
-and what this paper adds, is:
+Evidence on whether quantising a VLA makes it more sensitive to visual shift comes from larger VLAs and two world
+action models ($\pi_{0.5}$, GR00T, OpenVLA-OFT, UniVLA, Fast-WAM, Cosmos-Policy) on
+LIBERO-Plus~\cite{bukhari2026loopq,ruan2026think,chen2026quantizing,guo2026lose}; from SimplerEnv's pooled variants
+and RoboTwin's domain randomisation~\cite{xu2026daptq,lee2026sacq,akbari2026actquant}; from light intensity on a QAT
+OpenVLA~\cite{park2025saliency}; from a difference-in-differences test fixed in advance for
+$\pi_0$~\cite{akhtar2026pi0quant}; and from SmolVLA on a real robot under four visual shifts, one of them a single
+illumination condition, with only its language-model weights quantised~\cite{park2026recovering}. Several of these
+papers use shifted benchmarks to compare quantisers rather than to ask our question. What remains open, and what
+this paper adds, is:
 \begin{itemize}
-  \item the public SmolVLA-LIBERO checkpoint quantised and evaluated under visual shift in simulation, on one
-  LIBERO-Spatial task (the earlier simulation studies of this checkpoint had no visual
-  shift~\cite{huang2026inference,islam2026when,lokesh2026smolvlaquant});
-  \item a camera-viewpoint shift for a quantised VLA as a single-parameter orbit at fixed magnitudes (+20$^\circ$
-  and +30$^\circ$ about the vertical), with a scale on every light ($\times$0.15 and $\times$1.6), rather than
-  benchmark categories that each mix several kinds of perturbation;
+  \item the public checkpoint \texttt{HuggingFaceVLA/smolvla\_libero} quantised and evaluated under visual shift in
+  simulation, on one LIBERO-Spatial task. The earlier simulation studies of this checkpoint had no visual
+  shift~\cite{huang2026inference,islam2026when,lokesh2026smolvlaquant}, and for the other public checkpoint,
+  \texttt{lerobot/smolvla\_libero}, quantisation and visual shift have been studied only
+  separately~\cite{mzui2026vlalite,azouaoui2026stresstest};
+  \item a camera-viewpoint shift for a quantised VLA as a single-parameter orbit of the third-person camera at fixed
+  magnitudes (+20$^\circ$ and +30$^\circ$ about the vertical, in the one direction in which the unquantised policy
+  loses success), rather than LIBERO-Plus camera categories that mix pose, orientation and field of view. Lighting,
+  a scale on every light ($\times$0.15 and $\times$1.6), is a secondary test; SQIL has already tested a quantised VLA
+  at 60--100\% light intensity~\cite{park2025saliency};
   \item a pre-registered precision~$\times$~camera-shift interaction test on paired (layout, seed) blocks, with the
-  unquantised checkpoint, as released in bfloat16, as the control; the $\pi_0$ study above is the only precedent
-  for such a test, and it has no camera shift;
-  \item simulated integer formats in every component (int8 weights and activations; int4 weights in groups of 32
-  with int8 activations), motivated by FPGA deployment but with dynamic per-token activation scales rather than the
-  static calibrated scales of a typical FPGA pipeline.
+  checkpoint as released (bfloat16 apart from a few float32 heads and projections) as the control. The quantised
+  arms also run their matrix multiplications in float32, a change that a descriptive control arm isolates. The
+  $\pi_0$ study is the only precedent for a test fixed in advance, and it has no camera shift.
 \end{itemize}
-The results to compare against are LoopQ's finding that under shift generic 8-bit weights are safe on all four of its
-VLAs and generic 4-bit weights on the three with continuous actions (its paired tests detect losses of about
-2--2.5 points)~\cite{bukhari2026loopq}, and the $\pi_0$ study's null result for 4-bit
-vision-encoder weights~\cite{akhtar2026pi0quant}. Both quantise weights only, whereas our arms also quantise
-activations. In ViT-B the clean-to-corruption gap barely changes at W8A8 and grows at W6A6 and
+Our quantised arms give every Linear and Conv2d layer of all five components (vision encoder, connector, language
+model, action expert and heads) int8 inputs and int8 weights, or int4 weights in groups of 32. Attention arithmetic,
+norms and embeddings stay in floating point, and the quantisation is simulated. Activation scales are dynamic per
+token, whereas practitioners most often use static ranges fixed for all inputs~\cite{gholami2022survey}; dynamic
+scaling can partly normalise away a global change of brightness. Quantising activations under shift is not new in
+itself: LoopQ, PIVOT-Q, DA-PTQ and Guo et al.\ run W8A8, W4A8 or W4A4 formats. Unlike LoopQ's $\pi_{0.5}$
+configurations, which keep the action expert in 16 bits~\cite{bukhari2026loopq}, ours quantise it too.
+
+The results to compare against are LoopQ's aggregate verdict that under shift generic 8-bit weights are safe on all
+four of its VLAs and generic 4-bit weights on the three with continuous actions, from paired tests that detect
+losses of about 2--2.5 points~\cite{bukhari2026loopq}, and the $\pi_0$ study's null result for 4-bit vision-encoder
+weights~\cite{akhtar2026pi0quant}. Our design is far coarser: it has about 60\% power for an extra drop of 17 points
+under the camera shift, and an extra drop below about 10 points is beyond it. A null result from us would therefore
+rule out only large amplification and could not corroborate theirs. In ViT-B, with static calibrated PTQ whose
+quantiser changes with the bit width, the clean-to-corruption gap barely changes at W8A8 and grows at W6A6 and
 below~\cite{deng2025testtime,cha2026testtime}. Two public studies of SmolVLA LIBERO checkpoints find 4-bit weights
 damaging even without shift (NF4 throughout; per-channel 4-bit language-model
 weights)~\cite{lokesh2026smolvlaquant,mzui2026vlalite}, so our int4 arm may start from a lower clean success rate.
-Most of the direct prior work is unrefereed: of the studies above, only SQIL (ICCV 2025) and ActQuant (NeurIPS 2026)
-are peer-reviewed, and the $\pi_0$ study is a course project.
-% W5: state which modules are quantised (Park et al. quantise only the language-model weights; Geens et al. only
-% the action head) and check the contribution list against PREREG.md before submission.
+Of the ten works cited in the first sentence of this paragraph, only SQIL (ICCV 2025) and ActQuant (NeurIPS 2026)
+appeared at a main-track venue, and SACQ has a NeurIPS 2026 workshop version; the others are arXiv preprints or
+repositories, and the $\pi_0$ study is a course project.
