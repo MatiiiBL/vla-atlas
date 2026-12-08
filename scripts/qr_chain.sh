@@ -18,6 +18,8 @@
 # The queue never changes by a commit (the runs' commit is frozen). The contingencies of PREREG.md sections 4, 10
 # and 11 act through files outside the repo, each recorded by an amendment before the night it affects:
 #   ~/vla-atlas-data/qr-skip.txt            run IDs, one per line, that leave the queue (floor stop, technical stop)
+#   ~/vla-atlas-data/qr-rerun.txt           run IDs, one per line, replaced by RUN_ID-r2 with the same settings
+#                                            (a run that failed the run.json checks)
 #   ~/vla-atlas-data/qr-flags/rerun-A-ref    run block set A's reference here (reuse check failed, or cells missing)
 #   ~/vla-atlas-data/qr-flags/rerun-A-render the same for the fine-tuned policy
 set -uo pipefail
@@ -45,6 +47,13 @@ fi
 export STOP_BY="$2" REPEATS=1 PYTHONPATH=$CK HF_HUB_OFFLINE=1 \
   VIEWER_DIR=$DATA/qr-viewer RESULTS_DIR=$DATA/qr-results   # summaries out of the repo (PREREG section 10)
 echo "$(date '+%F %T') qr_chain: $CK at $(git rev-parse --short HEAD), macOS $(sw_vers -productVersion), window $1 -> $2"
+listed() {  # RUN_ID FILE: the ID is a line of the file (spaces, tabs and CRs ignored)
+  [ "$(tr -d ' \t\r' < "$2" 2>/dev/null | grep -cxF "$1")" != 0 ]
+}
+for f in qr-skip.txt qr-rerun.txt; do
+  [ -s "$DATA/$f" ] && echo "$(date '+%F %T') $f: $(tr -d ' \t\r' < "$DATA/$f" | tr '\n' ' ')"
+done
+ls "$DATA/qr-flags" 2>/dev/null | sed "s/^/$(date '+%F %T') flag: /"
 [ "$DRY" = 1 ] || while [ "$(date +%s)" -lt "$START" ]; do sleep 30; done
 
 L0_4="0 1 2 3 4"; L5_9="5 6 7 8 9"; L10_14="10 11 12 13 14"; L15_19="15 16 17 18 19"
@@ -56,7 +65,8 @@ q() {  # RUN_ID FACTOR LEVELS INITS SEED_BASE QUANT [POLICY_PATH]
   [ -n "$3" ] && [ -n "$4" ] && [ -n "$5" ] && [ -n "$6" ] || { echo "$1: empty setting"; exit 2; }
   local f=$DATA/runs/$1/episodes.jsonl n
   n=$(( $(echo $3 | wc -w) * $(echo $4 | wc -w) ))
-  if grep -qxF "$1" "$DATA/qr-skip.txt" 2>/dev/null; then echo "$(date '+%F %T') $1: skipped (qr-skip.txt)"; return 0; fi
+  if listed "$1" "$DATA/qr-skip.txt"; then echo "$(date '+%F %T') $1: skipped (qr-skip.txt)"; return 0; fi
+  if listed "$1" "$DATA/qr-rerun.txt"; then set -- "$1-r2" "${@:2}"; fi
   if [ "$DRY" = 1 ]; then printf '%-24s %-8s %-9s seeds %-5s %-8s %3d episodes  layouts %s %s\n' "$1" "$2" "$3" "$5" "$6" "$n" "$4" "${7:+policy $7}${IFFLAG:+ (only if flagged)}"; return 0; fi
   if [ -s "$f" ] && [ "$(grep -c . "$f")" -ge "$n" ]; then return 0; fi
   if [ $(( $(date +%s) + 600 )) -ge "$STOP" ]; then echo "$(date '+%F %T') $1: under 10 min left, not started"; return 0; fi
@@ -92,20 +102,20 @@ q qr-camC1-ref camera "$C" "$L0_9"   41000 fp32; q qr-camC1-$Q8 camera "$C" "$L0
 q qr-camC2-ref camera "$C" "$L10_19" 41000 fp32; q qr-camC2-$Q4 camera "$C" "$L10_19" 41000 $Q4; q qr-camC2-$Q8 camera "$C" "$L10_19" 41000 $Q8
 q qr-camC3-ref camera "$C" "$L20_29" 41000 fp32; q qr-camC3-$Q8 camera "$C" "$L20_29" 41000 $Q8; q qr-camC3-$Q4 camera "$C" "$L20_29" 41000 $Q4
 q qr-camC4-ref camera "$C" "$L30_39" 41000 fp32; q qr-camC4-$Q4 camera "$C" "$L30_39" 41000 $Q4; q qr-camC4-$Q8 camera "$C" "$L30_39" 41000 $Q8
-# 5. primary, block set D (third block for every layout)
+# 4, continued. primary, block set D (third block for every layout)
 q qr-camD1-ref camera "$C" "$L0_9"   42000 fp32; q qr-camD1-$Q8 camera "$C" "$L0_9"   42000 $Q8; q qr-camD1-$Q4 camera "$C" "$L0_9"   42000 $Q4
 q qr-camD2-ref camera "$C" "$L10_19" 42000 fp32; q qr-camD2-$Q4 camera "$C" "$L10_19" 42000 $Q4; q qr-camD2-$Q8 camera "$C" "$L10_19" 42000 $Q8
 q qr-camD3-ref camera "$C" "$L20_29" 42000 fp32; q qr-camD3-$Q8 camera "$C" "$L20_29" 42000 $Q8; q qr-camD3-$Q4 camera "$C" "$L20_29" 42000 $Q4
 q qr-camD4-ref camera "$C" "$L30_39" 42000 fp32; q qr-camD4-$Q4 camera "$C" "$L30_39" 42000 $Q4; q qr-camD4-$Q8 camera "$C" "$L30_39" 42000 $Q8
-# 6. secondary: lighting
+# 5. secondary: lighting
 q qr-lightB1-ref lighting "$LT" "$L0_9"   40000 fp32; q qr-lightB1-$Q8 lighting "$LT" "$L0_9"   40000 $Q8; q qr-lightB1-$Q4 lighting "$LT" "$L0_9"   40000 $Q4
 q qr-lightB2-ref lighting "$LT" "$L10_19" 40000 fp32; q qr-lightB2-$Q4 lighting "$LT" "$L10_19" 40000 $Q4; q qr-lightB2-$Q8 lighting "$LT" "$L10_19" 40000 $Q8
 q qr-lightA-ref  lighting "$LT" "$L20_39" 20000 fp32; q qr-lightA-$Q8  lighting "$LT" "$L20_39" 20000 $Q8; q qr-lightA-$Q4  lighting "$LT" "$L20_39" 20000 $Q4
-# 7. descriptive: the fine-tuned policy quantised (reference = camft-render-a/b); the fp32lin control
+# 6. descriptive: the fine-tuned policy quantised (reference = camft-render-a/b); the fp32lin control
 q qr-camA-render-$Q8 camera "$C" "$L20_39" 20000 $Q8 "$R"
 q qr-camA-render-$Q4 camera "$C" "$L20_39" 20000 $Q4 "$R"
 q qr-camA-fp32lin camera "$C" "$L20_39" 20000 fp32lin
-# 8. extension, only on nights granted beyond the planned five: block set E (fourth block for every layout)
+# 7. extension, only on nights granted beyond the planned five: block set E (fourth block for every layout)
 q qr-camE1-ref camera "$C" "$L0_9"   43000 fp32; q qr-camE1-$Q8 camera "$C" "$L0_9"   43000 $Q8; q qr-camE1-$Q4 camera "$C" "$L0_9"   43000 $Q4
 q qr-camE2-ref camera "$C" "$L10_19" 43000 fp32; q qr-camE2-$Q4 camera "$C" "$L10_19" 43000 $Q4; q qr-camE2-$Q8 camera "$C" "$L10_19" 43000 $Q8
 q qr-camE3-ref camera "$C" "$L20_29" 43000 fp32; q qr-camE3-$Q8 camera "$C" "$L20_29" 43000 $Q8; q qr-camE3-$Q4 camera "$C" "$L20_29" 43000 $Q4

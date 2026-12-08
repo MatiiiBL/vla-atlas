@@ -8,12 +8,11 @@ block-A reference outcome, the only amendments allowed are:
 
 - recording the SHA of the commit the runs use;
 - the contingencies of sections 4, 10 and 11, carried out exactly as written there;
-- the number of nights (section 8);
-- reordering the queue without changing which cells run.
+- the number of nights (section 8).
 
 Anything else becomes a reported deviation, and the analysis as written here is still run and reported first.
-The queue never changes by a commit: the contingencies act only through `~/vla-atlas-data/qr-skip.txt` and the
-flag files named in `scripts/qr_chain.sh`. The run checkout's `scripts/qr_chain.sh` and
+The queue never changes by a commit: the contingencies act only through `~/vla-atlas-data/qr-skip.txt`,
+`~/vla-atlas-data/qr-rerun.txt` and the flag files named in `scripts/qr_chain.sh`. The run checkout's `scripts/qr_chain.sh` and
 `scripts/analyze_quant.py` must be identical to the pre-registration commit's (`git diff` empty), and its
 `atlas/quantize.py` must differ from `bfcf55a` in no arithmetic.
 
@@ -279,6 +278,7 @@ never wrote `run.json` (a crash while loading), are left out with `--allow-missi
 in its output under `missing_runs`. `RUNSHA` is the commit recorded by amendment before night 1.
 
 ```sh
+RUNSHA=<the SHA from the amendment>; : "${RUNSHA:?}"
 PY=.venv/bin/python
 G="B1 B2 B3 B4 C1 C2 C3 C4 D1 D2 D3 D4 E1 E2 E3 E4"
 REF=camft-stock-a,camft-stock-b,qr-camA-ref$(for g in $G; do printf ',qr-cam%s-ref' $g; done)
@@ -441,7 +441,8 @@ Windows are available Tue 2026-12-08, then Thu 2026-12-10 onwards. Mon Dec 7 bel
 evaluation and Wed Dec 9 to motion-diffusion.
 
 **The queue.** `scripts/qr_chain.sh` (section 9) holds 68 runs and 1,816 episodes, in priority order, plus two
-runs of 60 episodes (about 2 h each) that run only if the reuse check fails. Filled
+runs of 60 episodes (about 1.8 h each) that run only if flagged (section 4: the reuse check failed, or cells of
+block set A are missing). Filled
 into the windows in order, the table gives the night after which each stage is complete (`power.json`,
 "budget"); the slowdown applies to quantised episodes only:
 
@@ -462,8 +463,9 @@ into the windows in order, the table gives the night after which each stage is c
   - The reuse check runs first (12 episodes, about 20 minutes), so block set A counts.
   - At the reference's speed the night then ends, in expectation, inside block set B's last group: 40 layouts
     for int4 and 39 for int8. At 1.15× it ends inside that group's reference run (35 layouts for both).
-  - If the reuse check is run from the frozen checkout in the daytime of Tue Dec 8 (12 episodes under
-    `nice -n 15`; the chain then skips it as complete), night 1 completes block sets A and B in expectation.
+  - If the reuse check is run from the frozen checkout in the daytime of Tue Dec 8 (section 15; the chain then
+    skips it as complete), night 1 completes block sets A and B in expectation at the reference's speed; at
+    1.15× it ends with 35 layouts for int4 and 37 for int8.
     Outcome randomness alone makes that hold only about 3 nights in 4 (a plan reviewer's simulation, not
     archived).
   - Block set B runs in groups of five layouts: reference first, then the two quantised arms in alternating
@@ -519,7 +521,9 @@ The queue, in order (run ID, factor, levels, layouts, seed base, `QUANT`):
    `qr-repro-renderA` (20, `render` policy) and `qr-repro-renderB` (30, `render`); all `QUANT=fp32`, base
    20000. Then, only if flagged (section 4), `qr-camA-ref` and `qr-camA-render-ref`. The check is read with
    `"$PY" scripts/analyze_quant.py --repro camft-stock-a qr-repro-stockA` (and the other three pairs), which
-   prints `"pass": true` when every shared cell is byte-identical in `poses.npy`.
+   prints `"pass": true` when every shared cell is byte-identical in `poses.npy`, and `"pass": false` (exit 1)
+   when one differs. A pair with no shared cell, or whose `camft` run has no `episodes.jsonl`, prints
+   `"pass": null`: it neither passes nor fails, and its cells are missing (section 4).
 1. **Primary, block set A:** `qr-camA-w8a8` and `qr-camA-w4g32a8` (camera 0 20 30, layouts 20–39, base 20000).
 2. **Primary, block set B:** layouts 0–19, base 40000, in four groups of five (0–4, 5–9, 10–14, 15–19), runs
    `qr-camB1-…` to `qr-camB4-…`. Each group runs `-ref` first, then the quantised arms in alternating order.
@@ -552,7 +556,8 @@ failure that runs slower than 240 s can end a few minutes after 07:30.
 - **Allowed looks:** episode counts, crashes, the reuse and determinism checks, and each quantised arm's
   stock-view success rate for the floor stop below.
 - **How progress and crashes are checked:** only through `~/vla-atlas-data/qr-chain.log` (run starts and exit
-  codes), `grep -c . ~/vla-atlas-data/runs/RUN/episodes.jsonl`, and the run's `sweep.err`. Never through
+  codes: exit 1 means the run is not complete, either cut by the stop time or crashed), `grep -c .
+  ~/vla-atlas-data/runs/RUN/episodes.jsonl`, and the run's `sweep.err` (a crash shows there as a traceback). Never through
   `sweep.log` (one line per episode, with its outcome), `overnight.sh status` (which prints it),
   `~/vla-atlas-data/qr-results/` or `~/vla-atlas-data/qr-viewer/`.
 
@@ -569,9 +574,9 @@ print(sum(bool(x["success"]) for x in e), len(e))' qr-camA-w8a8 qr-camB1-w8a8 qr
 below 34% (the reference's shifted rate in the earlier runs, 54 of 160), the arm has little left to lose under
 the shift:
 
-- no further episodes are spent on it: every later queue line with its `QUANT` (block sets C, D and E, lighting,
-  the `render` arm, the determinism check) goes into `~/vla-atlas-data/qr-skip.txt`, recorded by amendment with
-  the counts;
+- no further episodes are spent on it: every queue line with its `QUANT` not yet complete (the rest of block
+  set B, block sets C, D and E, lighting, the `render` arm, the determinism check) goes into
+  `~/vla-atlas-data/qr-skip.txt`, recorded by amendment with the counts;
 - its tests run on what exists, with `--floor-stop` (section 5): the output carries `floor_stop: true` next to
   the computed verdict;
 - it stays in its Holm families.
@@ -597,11 +602,15 @@ Nothing is stopped, extended or rerun because of an outcome, except as above.
   - no session with uncommitted outcome code;
   - the same task settings, versions and machine everywhere.
 
-  A run that fails these is rerun under a new ID, added by amendment, and not analysed. The quantisation
-  commit's SHA (`RUNSHA`) is recorded by amendment before night 1; every quantised run's sessions must be at it
-  (`--commit`).
-- **Reuse check** (section 9, step 3): if it fails, block set A's reference (and `render`'s) is rerun here, and
-  the fine-tune evaluation's runs are not used.
+  A run that fails these is not analysed; it is rerun as `RUN_ID-r2` with the same settings by adding its ID
+  to `~/vla-atlas-data/qr-rerun.txt` (amendment), and `RUN_ID-r2` replaces it in the run lists. The
+  quantisation commit's SHA (`RUNSHA`) is recorded by amendment before night 1; every quantised run's sessions
+  must be at it (`--commit`).
+- **macOS:** automatic macOS updates stay off from night 1 until the analysis. If the version changes anyway,
+  the runs are not rerun: the analysis adds `--allow-os-change` (the machine check then ignores the macOS
+  version, and each run's version is listed), and the write-up reports which nights ran on which version.
+- **Reuse check** (section 9, step 0; section 4): if it fails for a policy, that policy's block set A reference
+  is rerun here through its flag file, and that policy's `camft` runs are not used.
 - **Low-success arms:** the floor flag (section 5) and the floor stop (section 10) are the only special treatment
   of an arm that has lost much of its stock success.
 
@@ -680,8 +689,20 @@ No outcome supports a claim about:
   `fp32lin`, and `fp32` on the `render` policy) with the chain's environment (`HF_HUB_OFFLINE=1`, `PYTHONPATH` set
   to the checkout), under `nice -n 15`, on a cell outside the study (layout 45, lighting 1.0, seed base 50000),
   reading only exit codes. W2's smoke runs do not cover `w4g32a8` or `fp32lin`.
-- **Optional, recommended:** the reuse check (queue step 0, 12 episodes) from the frozen checkout in the daytime
-  of Tue Dec 8 under `nice -n 15` (section 8).
+- **Optional, recommended:** the reuse check (queue step 0, 12 episodes, about 22 minutes) from the frozen
+  checkout in the daytime of Tue Dec 8, with no other policy process on the machine, not by W3. In bash, from
+  the checkout:
+
+  ```sh
+  E="REPEATS=1 PYTHONPATH=$PWD HF_HUB_OFFLINE=1 VIEWER_DIR=$HOME/vla-atlas-data/qr-viewer RESULTS_DIR=$HOME/vla-atlas-data/qr-results FACTOR=camera LEVELS='0 30' SEED_BASE=20000 QUANT=fp32"
+  R=$HOME/vla-atlas-data/finetune/runs/render/policy
+  eval "$E RUN_ID=qr-repro-stockA VIEWER_RUNS=qr-repro-stockA INITS='20 21 22' nice -n 15 scripts/overnight.sh run now"
+  eval "$E RUN_ID=qr-repro-stockB VIEWER_RUNS=qr-repro-stockB INITS=30 nice -n 15 scripts/overnight.sh run now"
+  eval "$E RUN_ID=qr-repro-renderA VIEWER_RUNS=qr-repro-renderA INITS=20 POLICY_PATH=$R nice -n 15 scripts/overnight.sh run now"
+  eval "$E RUN_ID=qr-repro-renderB VIEWER_RUNS=qr-repro-renderB INITS=30 POLICY_PATH=$R nice -n 15 scripts/overnight.sh run now"
+  ```
+
+  The chain then skips them as complete (section 8).
 - **The coordinator** schedules the nights and fixes their number (section 8).
 
 ## Amendments

@@ -352,6 +352,27 @@ def test_main_missing_runs(tmp_path):
     assert json.loads((tmp_path / "o3.json").read_text())["tests"]["H"]["decision"]["verdict"] == "no data"
 
 
+def test_main_commit_and_names(tmp_path):
+    eps = [ep("camera", lv, i, 40000 + i, lv == 0.0 or i % 2 == 0) for lv in (0.0, 20.0, 30.0) for i in range(8)]
+    write_run(tmp_path, "ref", eps)
+    write_run(tmp_path, "q", eps, quant="w8a8")
+    base = ["--arm", "ref=ref", "--arm", "q=q", "--test", "H=ref:q:camera:20,30", "--runs-dir", str(tmp_path)]
+    Q.main(base + ["--commit", "q=abc1234"])
+    for bad, msg in ((["--commit", "q="], "not a commit SHA"), (["--commit", "q=9c68041"], "expected 9c68041"),
+                     (["--commit", "int8=abc1234"], "names no --arm"), (["--floor-stop", "qq"], "names no --arm"),
+                     (["--quant", "Q=w8a8"], "names no --arm")):
+        with pytest.raises(SystemExit, match=msg):
+            Q.main(base + bad)
+    # a macOS change between runs fails the check unless allowed (then each run's version is listed)
+    h = json.loads((tmp_path / "q" / "run.json").read_text())
+    h["machine"]["os"] = "macOS 27.3"
+    (tmp_path / "q" / "run.json").write_text(json.dumps(h))
+    with pytest.raises(SystemExit, match="machine differ"):
+        Q.main(base)
+    Q.main(base + ["--allow-os-change", "--out", str(tmp_path / "o.json")])
+    assert json.loads((tmp_path / "o.json").read_text())["runs"]["q"]["os"] == "macOS 27.3"
+
+
 def test_family_rejects_duplicates_and_empty_tests():
     f = arm_from(grid(lambda lv, i, s: True, inits=range(6)))
     q = arm_from(grid(lambda lv, i, s: lv == 0.0, inits=range(6)))
@@ -404,7 +425,11 @@ def test_repro_check(tmp_path):
     assert r["identical_actions"] == 4 and r["identical_poses"] == 5 and r["pass"]
     c = write_run(tmp_path, "c", eps[:3], poses=lambda e: np.full((e["n_steps"] + 1, 3, 7), 0.5, np.float32))
     r = Q.repro(a, c)
-    assert r["identical_poses"] < 3 and not r["pass"]
+    assert r["identical_poses"] < 3 and r["pass"] is False
+    # no shared cell, or a run never recorded: neither pass nor fail
+    d = write_run(tmp_path, "d", [ep("camera", 0.0, 45, 50045, True)])
+    assert Q.repro(a, d)["pass"] is None and Q.repro(a, d)["shared"] == 0
+    assert Q.repro(a, tmp_path / "never")["pass"] is None
 
 
 def check(tmp_path, **kw):

@@ -30,6 +30,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -286,8 +287,12 @@ def logit_interaction(ctrl: dict, arm: dict, factor: str, shift: list[float]) ->
 # --- the reuse check ---------------------------------------------------------------------------------------
 def repro(run_a: Path, run_b: Path) -> dict:
     """Cells both runs recorded: same success and n_steps, identical stored actions (meta.json, 4 decimals), and
-    byte-identical poses.npy (every body's pose after every step, float32). The reuse check passes only if every
-    shared cell is identical in poses.npy."""
+    byte-identical poses.npy (every body's pose after every step, float32). The reuse check passes ("pass": true)
+    only if every shared cell is identical in poses.npy; with no shared cell (either run absent or not overlapping)
+    it neither passes nor fails ("pass": null): the cells are missing, not different."""
+    if not (run_a / "episodes.jsonl").exists() or not (run_b / "episodes.jsonl").exists():
+        return {"shared": 0, "pass": None,
+                "note": f"no episodes.jsonl in {[r.name for r in (run_a, run_b) if not (r / 'episodes.jsonl').exists()]}"}
     a = cells(read_episodes(run_a), str(run_a))
     b = cells(read_episodes(run_b), str(run_b))
     shared = sorted(set(a) & set(b), key=str)
@@ -305,7 +310,7 @@ def repro(run_a: Path, run_b: Path) -> dict:
         out["identical_poses"] += ident
         if not ident:
             out["differ"].append(str(k))
-    out["pass"] = out["shared"] > 0 and out["identical_poses"] == out["shared"]
+    out["pass"] = None if not shared else out["identical_poses"] == out["shared"]
     return out
 
 
@@ -314,7 +319,8 @@ SAME_CONFIG = ("suite", "task_id", "repeat_seed_stride", "device", "n_action_ste
 
 
 def check_runs(arm_runs: dict[str, list[Path]], expect_quant: dict[str, str] | None = None,
-               expect_policy: dict[str, str] | None = None, expect_commit: dict[str, str] | None = None) -> dict:
+               expect_policy: dict[str, str] | None = None, expect_commit: dict[str, str] | None = None,
+               allow_os_change: bool = False) -> dict:
     """Every run: a run.json; every session with no uncommitted outcome code. Within an arm: one quantisation arm
     (run.json "quant", absent = fp32: W2's runs record it only when quantised) and one policy path. Across all
     runs: the same task settings, package versions and machine record (model, chip, memory, OS, Python). With
@@ -336,7 +342,9 @@ def check_runs(arm_runs: dict[str, list[Path]], expect_quant: dict[str, str] | N
             if any(sess["git"].get("dirty_code") for sess in sessions):
                 errors.append(f"{arm}: {r.name}: a session ran with uncommitted outcome code")
             commits = sorted({sess["git"]["commit"][:10] for sess in sessions})
-            key = ({k: cfg.get(k) for k in SAME_CONFIG}, h.get("versions"), h.get("machine"))
+            mach = dict(h.get("machine") or {})
+            os_name = mach.pop("os", None) if allow_os_change else mach.get("os")
+            key = ({k: cfg.get(k) for k in SAME_CONFIG}, h.get("versions"), mach)
             if ref is None:
                 ref = (r.name, key)
             elif key != ref[1]:
@@ -349,7 +357,7 @@ def check_runs(arm_runs: dict[str, list[Path]], expect_quant: dict[str, str] | N
             if expect_policy and arm in expect_policy and Path(pol) != Path(expect_policy[arm]).expanduser():
                 errors.append(f"{arm}: {r.name}: policy {pol}, expected {expect_policy[arm]}")
             summary[r.name] = {"arm": arm, "quant": q, "policy_path": pol, "commits": commits,
-                               "sessions": len(sessions)}
+                               "sessions": len(sessions), "os": os_name}
         if len(seen) > 1:
             errors.append(f"{arm}: runs disagree on (quant, policy): {sorted(seen)}")
     if errors:
@@ -429,6 +437,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--quant", action="append", default=[], help="NAME=ARM: every run of NAME must have this quant")
     ap.add_argument("--policy", action="append", default=[], help="NAME=PATH: every run of NAME used this policy")
     ap.add_argument("--commit", action="append", default=[], help="NAME=SHA: every session of NAME ran at this commit")
+    ap.add_argument("--allow-os-change", action="store_true",
+                    help="PREREG section 11: compare the machine record without the macOS version (each run's is listed)")
     ap.add_argument("--floor-stop", action="append", default=[],
                     help="ARM stopped early by the floor stop (PREREG section 10): its tests are marked floor_stop")
     ap.add_argument("--test", action="append", default=[],
@@ -445,7 +455,7 @@ def main(argv: list[str] | None = None) -> None:
     if a.repro:
         r = repro(a.runs_dir / a.repro[0], a.runs_dir / a.repro[1])
         print(json.dumps(r, indent=2))
-        if not r["pass"]:
+        if r["pass"] is False:
             raise SystemExit(1)
         return
     arm_runs = {}
@@ -463,7 +473,16 @@ def main(argv: list[str] | None = None) -> None:
         arm_runs = {k: [r for r in v if (r / "run.json").exists()] for k, v in arm_runs.items()}
     expect_quant = dict(x.split("=", 1) for x in a.quant)
     expect_policy = dict(x.split("=", 1) for x in a.policy)
-    checked = check_runs(arm_runs, expect_quant, expect_policy, dict(x.split("=", 1) for x in a.commit))
+    expect_commit = dict(x.split("=", 1) for x in a.commit)
+    for opt, names in (("--quant", expect_quant), ("--policy", expect_policy), ("--commit", expect_commit),
+                       ("--floor-stop", a.floor_stop)):
+        unknown = [n for n in names if n not in arm_runs]
+        if unknown:
+            raise SystemExit(f"{opt} names no --arm: {unknown}")
+    for name, sha in expect_commit.items():
+        if not re.fullmatch(r"[0-9a-f]{7,40}", sha):
+            raise SystemExit(f"--commit {name}={sha!r}: not a commit SHA (7 to 40 hex digits)")
+    checked = check_runs(arm_runs, expect_quant, expect_policy, expect_commit, a.allow_os_change)
     arms = {name: load_arm([r.name for r in runs], a.runs_dir, name) for name, runs in arm_runs.items()}
     tests = [parse_test(t) for t in a.test]
     if not tests:

@@ -143,7 +143,7 @@ def fit_coupling(cs: dict, post: dict, contrast: list[str], runs: tuple, rng, re
         sim.append(float(np.mean(vals)))
     best = int(np.argmin(np.abs(np.array(sim) - obs)))
     return {"observed_var_within": obs, "seed_bases": seeds, "grid_c": grid.tolist(), "simulated": sim,
-            "c": float(grid[best]), "excess_agreement": excess_agreement(y)[0]}
+            "c": float(grid[best]), "excess_agreement": excess_agreement({k: v for k, v in y.items() if k[0] in names})[0]}
 
 
 def timing(runs_dir: Path) -> dict:
@@ -208,8 +208,12 @@ def chain_queue() -> list[dict]:
     import os
     import subprocess
 
-    out = subprocess.run(["bash", str(REPO / "scripts" / "qr_chain.sh"), "2026-12-08 22:00", "2026-12-09 07:30"],
-                         capture_output=True, text=True, env=os.environ | {"QR_DRY": "1"}, check=True).stdout
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as empty:  # the full queue: no skip file, no flags
+        out = subprocess.run(["bash", str(REPO / "scripts" / "qr_chain.sh"), "2026-12-08 22:00", "2026-12-09 07:30"],
+                             capture_output=True, text=True, env=os.environ | {"QR_DRY": "1", "VLA_ATLAS_DATA": empty},
+                             check=True).stdout
     queue = []
     for line in out.splitlines():
         if not line.startswith("qr-") or line.endswith("(only if flagged)"):
