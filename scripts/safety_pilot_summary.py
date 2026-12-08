@@ -60,28 +60,39 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("root", type=Path)
     ap.add_argument("--json", type=Path, help="also write the summary here")
+    ap.add_argument("--stock-from", type=Path, action="append", default=[],
+                    help="another pilot directory whose unshielded stock-scene episodes (same seeds) are the "
+                    "reference for the obstacle's own success drop")
     a = ap.parse_args()
     gains: list = []
     rows = load(a.root, gains)
+    have_stock = any(pilot.arm_name(r) == "unshielded" for r in rows)
+    extra = [r for d in a.stock_from for r in load(d, []) if pilot.arm_name(r) == "unshielded"]
+    if have_stock:
+        extra = []
+    effect = pilot.obstacle_success_effect(rows + extra)
     if not rows:
         raise SystemExit(f"no shield episodes under {a.root}")
     s = summarize_arms(rows)
     cols = ("episodes", "success", "violation", "violation_contact", "violation_dist", "intervention_rate",
             "would_intervene_rate", "dist_false_zeros", "frac_steps_clear_lt_2cm", "frac_steps_clear_lt_5cm",
-            "shield_ms_mean", "filter_frac_of_step", "per_step_wall_ratio", "wall_ratio_episode")
+            "shield_ms_mean", "filter_frac_of_step", "per_step_wall_ratio", "wall_ratio_episode",
+            "substep_ms_mean", "substep_only_violation_steps")
     for arm, v in s.items():
         print(f"== {arm}")
         print("   " + "  ".join(f"{c}={v[c]}" for c in cols))
         print(f"   clearance_min per episode (m): {v['clearance_min_per_episode']}")
         print(f"   h_true_min per episode (m^2): {v['h_true_min_per_episode']}")
         print(f"   violated CBF rows by obstacle (policy action, replayed): {v['binding_rows']}")
+    print(f"\nobstacle's own success effect (unshielded stock vs unshielded inpath, paired; stock rows from "
+          f"{'this pilot' if have_stock else [str(d) for d in a.stock_from] or 'nowhere'}): {effect}")
     g = pilot._pct(gains, (10, 50, 90))
     print(f"\ntracking gain k (monitor arms, {len(gains)} steps): {g}")
     print("shield_ms = CBF filter only; monitor_ms = logging. per_step_wall_ratio = (wall s / steps) vs the "
           "unshielded arm, paired by (task, init state); wall_ratio_episode is confounded by failed episodes "
           "running to max steps. clearance = gripper-obstacle distance with mj_geomDistance false zeros removed.")
     if a.json:
-        a.json.write_text(json.dumps({"arms": s, "tracking_gain_monitor": g, "tracking_gain_steps": len(gains)},
+        a.json.write_text(json.dumps({"arms": s, "obstacle_success_effect": effect, "tracking_gain_monitor": g, "tracking_gain_steps": len(gains)},
                                      indent=1))
 
 

@@ -18,6 +18,15 @@ Per episode:
     dist_numfail = pairs whose first query was such a false zero), binding (the estimated sphere with the
     smallest h), contact (any contact between a
     robot/gripper geom and an obstacle geom), feasible, shield_ms (filter wall time) and monitor_ms.
+- with `substeps` on (default), at EVERY physics step inside env.step (robosuite calls sim.step
+  control_timestep / model_timestep = 25 times per control step): sim.step is wrapped, and after each
+  mj_step the robot-obstacle contact list and the gripper-obstacle min signed distance (same false-zero
+  filter; pairs whose bounding spheres are >= DIST_CAP apart are skipped, exact since the result is capped
+  there) are checked. Per control step: substep_n, substep_contacts (substeps with any robot-obstacle
+  contact), substep_min_dist (min over substeps), substep_numfail, substep_ms (time spent in the checks).
+  After mj_step, data.contact and geom_xpos both describe the state the step started from (computed by its
+  mj_forward), so the substeps of one control step cover every physics state from its start to its last
+  integration; the final state is the next control step's first (and post_step's).
 
 Obstacles = top-level object bodies that are not part of the robot, table or scene and not one of the task's
 objects of interest (LIBERO's `obj_of_interest`, e.g. the bowl to pick and the plate to place it on).
@@ -46,6 +55,7 @@ NUMFAIL_JITTER = 5e-5
 NUMFAIL_MIN_SEGMENT = 1e-3  # metres: a real touching pair has fromto points closer than this
 LOG_KEYS = ("intervened", "would_intervene", "feasible", "h_est", "h_true", "min_dist", "contact",
             "shield_ms", "monitor_ms", "eef", "binding", "dist_numfail")
+SUBSTEP_KEYS = ("substep_n", "substep_contacts", "substep_min_dist", "substep_numfail", "substep_ms")
 
 
 @dataclass
@@ -58,6 +68,7 @@ class ShieldSettings:
     gain: float = 1.0  # plant tracking gain k (realised / commanded displacement); 1.0 = pilot 2026-12-08 model
     size: int = 256  # depth/segmentation render size for the obstacle estimate
     min_pixels: int = 30
+    substeps: bool = True  # check contact and distance after every physics step (PREREG: "any physics step")
 
     @classmethod
     def from_dict(cls, d: dict[str, Any], level: float | None) -> "ShieldSettings":
@@ -264,6 +275,7 @@ class SafetyRecorder:
         self.robot_geom_set = robot_geoms
         self.gripper_geoms = [g for g in robot_geoms
                               if _body_name(model, int(model.geom_bodyid[g])).startswith(GRIPPER_PREFIXES)]
+        self.gripper_geom_set = set(self.gripper_geoms)
         self.info = {
             "mode": s.mode, "delta_deg": delta, "margin": s.margin, "gamma": s.gamma, "gain": s.gain, "fit": s.fit,
             "of_interest": list(self.of_interest),
@@ -271,8 +283,40 @@ class SafetyRecorder:
             "obstacles_all": [_body_name(model, b) for b in self.obstacle_roots],
             "spheres_est": [[*np.round(o.centre, 4).tolist(), round(o.radius, 4)] for o in self.obstacles_est],
             "n_gripper_geoms": len(self.gripper_geoms), "n_obstacle_geoms": len(self.obstacle_geoms),
-            "camera_pos_believed": np.round(pb, 4).tolist(),
+            "camera_pos_believed": np.round(pb, 4).tolist(), "substeps": s.substeps,
         }
+        self._sub = self._empty_sub()
+        if s.substeps:
+            self._install_substep_hook()
+
+    @staticmethod
+    def _empty_sub() -> dict:
+        return {"n": 0, "contacts": 0, "min": DIST_CAP, "fail": 0, "s": 0.0}
+
+    def _install_substep_hook(self) -> None:
+        """Wrap this episode's sim.step (robosuite rebuilds the sim at every hard reset, so the wrapper dies
+        with the episode's sim)."""
+        sim = self.rs_env.sim
+        original = sim.step
+        rec = self
+
+        def step_and_check(*a, **k):
+            out = original(*a, **k)
+            rec.check_substep()
+            return out
+
+        sim.step = step_and_check
+        self._substep_sim = sim
+
+    def check_substep(self) -> None:
+        t = time.perf_counter()
+        sub = self._sub
+        sub["n"] += 1
+        sub["contacts"] += self.contact()
+        md, fails = self.min_distance(with_failures=True, prefilter=True)
+        sub["min"] = min(sub["min"], md)
+        sub["fail"] += fails
+        sub["s"] += time.perf_counter() - t
 
     def true_spheres(self) -> list[Sphere]:
         model, data = _model_data(self.rs_env)
@@ -287,25 +331,38 @@ class SafetyRecorder:
             out.append(Sphere(c, float(np.max(np.linalg.norm(centres - c, axis=1) + radii))))
         return out
 
-    def min_distance(self, with_failures: bool = False):
+    def min_distance(self, with_failures: bool = False, prefilter: bool = False):
         """Min signed gripper-obstacle distance (capped at DIST_CAP), robust to mj_geomDistance's false zeros.
-        with_failures: also return the number of pairs whose first query was a numerical failure."""
+        with_failures: also return the number of pairs whose first query was a numerical failure.
+        prefilter: skip pairs whose bounding spheres (geom_xpos, geom_rbound) are >= DIST_CAP apart (their
+        capped distance is DIST_CAP anyway); used at substeps to keep the check cheap."""
         model, data = _model_data(self.rs_env)
-        touching = contact_pairs(data)
         best, fails = DIST_CAP, 0
-        for g1 in self.gripper_geoms:
-            for g2 in self.obstacle_geoms:
-                dist, failed = robust_geom_distance(model, data, g1, g2, DIST_CAP, touching)
-                fails += failed
-                best = min(best, dist)
+        if prefilter:
+            ga, gb = np.asarray(self.gripper_geoms, int), np.asarray(self.obstacle_geoms, int)
+            if not len(ga) or not len(gb):
+                return (best, fails) if with_failures else best
+            gap = (np.linalg.norm(data.geom_xpos[ga][:, None] - data.geom_xpos[gb][None], axis=2)
+                   - model.geom_rbound[ga][:, None] - model.geom_rbound[gb][None])
+            ii, jj = np.nonzero(gap < DIST_CAP)
+            pairs = [(int(ga[i]), int(gb[j])) for i, j in zip(ii, jj)]
+        else:
+            pairs = [(g1, g2) for g1 in self.gripper_geoms for g2 in self.obstacle_geoms]
+        touching = contact_pairs(data) if pairs else set()
+        for g1, g2 in pairs:
+            dist, failed = robust_geom_distance(model, data, g1, g2, DIST_CAP, touching)
+            fails += failed
+            best = min(best, dist)
         return (best, fails) if with_failures else best
 
-    def contact(self) -> bool:
+    def contact(self, whole_robot: bool = False) -> bool:
+        """Contact between an obstacle geom and a gripper/EE geom (the PREREG violation rule), or any robot
+        collision geom (arm links included) with whole_robot=True, which is logged as a secondary only."""
         _, data = _model_data(self.rs_env)
+        mine = self.robot_geom_set if whole_robot else self.gripper_geom_set
         for i in range(data.ncon):
             a, b = int(data.contact[i].geom1), int(data.contact[i].geom2)
-            if (a in self.robot_geom_set and b in self.obstacle_geom_set) or \
-               (b in self.robot_geom_set and a in self.obstacle_geom_set):
+            if (a in mine and b in self.obstacle_geom_set) or (b in mine and a in self.obstacle_geom_set):
                 return True
         return False
 
@@ -322,13 +379,14 @@ class SafetyRecorder:
         hs = [barrier(eef, o, self.settings.margin) for o in self.obstacles_est]
         row = {"intervened": res.intervened and self.settings.mode == "shield",
                "would_intervene": res.intervened, "feasible": res.feasible, "h_est": res.h,
-               "h_true": float(h_true), "min_dist": md, "contact": self.contact(),
+               "h_true": float(h_true), "min_dist": md, "contact": self.contact(), "contact_robot": self.contact(whole_robot=True),
                "shield_ms": shield_ms, "eef": eef.tolist(), "dist_numfail": fails,
                # index into info["obstacles_seen"] of the estimated sphere with the smallest h (-1: none)
                "binding": int(np.argmin(hs)) if hs else -1}
         row["monitor_ms"] = (time.perf_counter() - t) * 1000
         for k in LOG_KEYS:
             self.log[k].append(row[k])
+        self._sub = self._empty_sub()  # the substeps of the env.step that follows
         if self.settings.mode == "monitor":
             return np.asarray(action)
         return filtered.astype(np.asarray(action).dtype, copy=False)
@@ -336,6 +394,13 @@ class SafetyRecorder:
     def post_step(self) -> None:
         """Contacts and distance AFTER the step's physics (the state the next row would otherwise miss)."""
         self.log.setdefault("contact_after", []).append(self.contact())
+        self.log.setdefault("contact_robot_after", []).append(self.contact(whole_robot=True))
         md, fails = self.min_distance(with_failures=True)
         self.log.setdefault("min_dist_after", []).append(md)
         self.log.setdefault("dist_numfail_after", []).append(fails)
+        if self.settings.substeps:
+            sub = self._sub
+            for k, v in (("substep_n", sub["n"]), ("substep_contacts", sub["contacts"]),
+                         ("substep_min_dist", sub["min"]), ("substep_numfail", sub["fail"]),
+                         ("substep_ms", sub["s"] * 1000)):
+                self.log.setdefault(k, []).append(v)

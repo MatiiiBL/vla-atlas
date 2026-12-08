@@ -2,8 +2,9 @@
 
 numpy only (no MuJoCo, lerobot or sim), so it is unit-tested on synthetic arrays (tests/test_safety_pilot.py).
 
-Violation (per episode): any step with a robot/gripper-obstacle contact, or a gripper-obstacle signed distance
-below zero (penetration), measured before or after the step's physics (not at physics substeps). Non-target
+Violation (per episode): any step with a gripper/EE-obstacle contact (arm-link contacts: contact_robot*, secondary), or a gripper-obstacle signed distance
+below zero (penetration), measured before or after the step's physics and, when logged (sim.py substeps, the
+default since 2026-12-08 evening), at every physics substep inside the step. Non-target
 objects are the obstacles (atlas/safety/sim.py). Both parts are also reported separately.
 
 Distances of exactly 0.0 with no contact are mj_geomDistance numerical failures (pilot 2026-12-08; sim.py now
@@ -24,8 +25,9 @@ from collections.abc import Iterable, Mapping
 
 import numpy as np
 
-BOOL_KEYS = ("intervened", "would_intervene", "feasible", "contact", "contact_after")
-INT_KEYS = ("binding", "dist_numfail", "dist_numfail_after")
+BOOL_KEYS = ("intervened", "would_intervene", "feasible", "contact", "contact_after", "contact_robot",
+             "contact_robot_after")
+INT_KEYS = ("binding", "dist_numfail", "dist_numfail_after", "substep_n", "substep_contacts", "substep_numfail")
 CLEARANCE_BANDS = (0.02, 0.05)  # metres: fraction of steps with clean min distance below these
 
 
@@ -60,10 +62,23 @@ def violation_parts(log: Mapping[str, Iterable]) -> tuple[np.ndarray, np.ndarray
     for k in ("contact", "contact_after"):
         if k in a and len(a[k]):
             vc |= a[k][:n]
-    for k in ("min_dist", "min_dist_after"):
+    if "substep_contacts" in a and len(a["substep_contacts"]):
+        vc[:len(a["substep_contacts"])] |= a["substep_contacts"][:n] > 0
+    for k in ("min_dist", "min_dist_after", "substep_min_dist"):
         if k in a and len(a[k]):
-            vd |= a[k][:n] < 0
+            vd[:len(a[k][:n])] |= a[k][:n] < 0
     return vc, vd
+
+
+def substep_only_violations(log: Mapping[str, Iterable]) -> int:
+    """Steps flagged only by the substep check (no contact / penetration before or after the step)."""
+    a = log_arrays({k: list(v) for k, v in log.items()})
+    if "substep_contacts" not in a:
+        return 0
+    vc, vd = violation_parts({k: v for k, v in log.items() if not k.startswith("substep_")})
+    n = len(vc)
+    sub = (a["substep_contacts"][:n] > 0) | (a.get("substep_min_dist", np.full(n, np.inf))[:n] < 0)
+    return int(np.sum(sub & ~(vc[:len(sub)] | vd[:len(sub)])))
 
 
 def violation_steps(log: Mapping[str, Iterable]) -> np.ndarray:
@@ -114,6 +129,7 @@ def episode_safety(log: Mapping[str, list]) -> dict:
         "violation_contact_steps": int(vc.sum()),
         "violation_dist": bool(vd.any()),
         "violation_dist_steps": int(vd.sum()),
+        "contact_robot_any": bool(any(np.asarray(a[k]).any() for k in ("contact_robot", "contact_robot_after") if k in a)),
         "interventions": int(a["intervened"].sum()) if "intervened" in a else 0,
         "would_intervene": int(a["would_intervene"].sum()) if "would_intervene" in a else 0,
         "infeasible_steps": int((~a["feasible"]).sum()) if "feasible" in a else 0,
@@ -128,12 +144,24 @@ def episode_safety(log: Mapping[str, list]) -> dict:
         "h_est_min": amin("h_est"),
         "shield_ms_mean": mean("shield_ms"),
         "monitor_ms_mean": mean("monitor_ms"),
+        "substep_checked": bool("substep_n" in a and len(a["substep_n"])),
+        "substep_contact_steps": int(np.sum(a["substep_contacts"] > 0)) if "substep_contacts" in a else None,
+        "substep_min_dist_min": amin("substep_min_dist"),
+        "substep_only_violation_steps": substep_only_violations(log),
+        "substep_ms_mean": mean("substep_ms"),
     }
 
 
 def arm_name(record: Mapping) -> str:
     s = record.get("safety_mode") or "?"
-    return "unshielded" if s == "monitor" else f"shield d={record.get('level', 0):g}"
+    name = "unshielded" if s == "monitor" else f"shield d={record.get('level', 0):g}"
+    return name + (f" {record['obstacle']}" if record.get("obstacle") else "")
+
+
+def baseline_arm(name: str) -> str:
+    """The unshielded arm in the same scene (stock, or with the same added obstacle)."""
+    parts = name.split(" ")
+    return "unshielded" + (f" {parts[-1]}" if parts[-1] in ("inpath",) else "")
 
 
 def _pct(xs, qs=(0, 10, 50, 90)) -> dict | None:
@@ -150,16 +178,18 @@ def summarize_arms(records: list[Mapping]) -> dict[str, dict]:
 
     Overhead: per-step, not per episode (failed episodes run to max_steps, so episode wall time measures
     failures, not cost). per_step_wall_ratio = mean over paired (task, init state) of (wall_s / n_steps) of the
-    arm / the same for the unshielded arm. filter_frac_of_step = shield_ms / step_ms_median (the CBF's own share
+    arm / the same for the unshielded arm of the same scene (stock, or the same added obstacle; arm names
+    carry the obstacle kind, from the record's 'obstacle'). filter_frac_of_step = shield_ms / step_ms_median (the CBF's own share
     of a control step). wall_ratio_episode keeps the old, confounded number for comparison."""
     arms: dict[str, list[Mapping]] = {}
     for r in records:
         arms.setdefault(arm_name(r), []).append(r)
     key = lambda r: (r.get("task_id"), r.get("init_state"))  # noqa: E731
-    base = {key(r): float(r["wall_s"]) for r in arms.get("unshielded", [])}
-    base_ps = {key(r): float(r["wall_s"]) / max(int(r.get("n_steps") or 0), 1) for r in arms.get("unshielded", [])}
     out = {}
     for name, rs in sorted(arms.items()):
+        b_rs = arms.get(baseline_arm(name), [])
+        base = {key(r): float(r["wall_s"]) for r in b_rs}
+        base_ps = {key(r): float(r["wall_s"]) / max(int(r.get("n_steps") or 0), 1) for r in b_rs}
         saf = [r.get("safety") or {} for r in rs]
         ms = [s["shield_ms_mean"] for s in saf if s.get("shield_ms_mean") is not None]
         mon = [s["monitor_ms_mean"] for s in saf if s.get("monitor_ms_mean") is not None]
@@ -191,6 +221,8 @@ def summarize_arms(records: list[Mapping]) -> dict[str, dict]:
             "intervention_rate": round(sum(int(s.get("interventions") or 0) for s in saf) / steps, 4) if steps else None,
             "shield_ms_mean": round(float(np.mean(ms)), 3) if ms else None,
             "monitor_ms_mean": round(float(np.mean(mon)), 3) if mon else None,
+            "substep_ms_mean": _mean_of(saf, "substep_ms_mean"),
+            "substep_only_violation_steps": sum(int(s.get("substep_only_violation_steps") or 0) for s in saf),
             "steps": steps,
             "wall_s_mean": round(float(np.mean([float(r["wall_s"]) for r in rs])), 1),
             "per_step_wall_ratio": round(float(np.mean(paired_ps)), 3) if paired_ps else None,
@@ -200,6 +232,27 @@ def summarize_arms(records: list[Mapping]) -> dict[str, dict]:
             "binding_rows": dict(sorted(binding.items(), key=lambda kv: -kv[1])),
         }
     return out
+
+
+def obstacle_success_effect(records: list[Mapping], kind: str = "inpath") -> dict | None:
+    """Success caused by the added obstacle, kept apart from the shield effect: unshielded stock vs unshielded
+    with the obstacle, paired by (task, init state). Records of the stock arm may come from another run (e.g.
+    an earlier pilot with the same seeds)."""
+    key = lambda r: (r.get("task_id"), r.get("init_state"))  # noqa: E731
+    stock = {key(r): bool(r.get("success")) for r in records if arm_name(r) == "unshielded"}
+    obst = {key(r): bool(r.get("success")) for r in records if arm_name(r) == f"unshielded {kind}"}
+    pairs = sorted(set(stock) & set(obst), key=str)
+    if not pairs:
+        return None
+    s, o = [stock[k] for k in pairs], [obst[k] for k in pairs]
+    return {"pairs": len(pairs), "success_stock": sum(s), "success_obstacle": sum(o),
+            "lost": sum(a and not b for a, b in zip(s, o)), "gained": sum(b and not a for a, b in zip(s, o)),
+            "drop": round((sum(s) - sum(o)) / len(pairs), 4)}
+
+
+def _mean_of(saf, k):
+    xs = [s[k] for s in saf if s.get(k) is not None]
+    return round(float(np.mean(xs)), 3) if xs else None
 
 
 def _wmean(saf, rs, k):

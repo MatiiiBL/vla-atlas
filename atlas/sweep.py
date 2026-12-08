@@ -66,14 +66,18 @@ class SweepConfig:
     # {"mode": "shield", "margin": 0.02, "gamma": 0.2, "fit": "sphere"}; levels = extrinsic error (degrees).
     # None (every other run) leaves run.json's config exactly as before this field existed.
     shield: dict | None = None
+    # Added in-path obstacle (atlas/safety/obstacle.py): None = stock scene; "inpath" = one fixed box on the
+    # target -> place line. None is dropped from the resume check like `shield`.
+    obstacle: str | None = None
 
 
 def config_key(config: dict) -> dict:
-    """A stored or given config for the resume check: `shield` None counts as absent, so runs recorded
-    before that field existed still resume."""
+    """A stored or given config for the resume check: `shield` / `obstacle` None count as absent, so runs
+    recorded before those fields existed still resume."""
     d = dict(config)
-    if d.get("shield") is None:
-        d.pop("shield", None)
+    for k in ("shield", "obstacle"):
+        if d.get(k) is None:
+            d.pop(k, None)
     return d
 
 
@@ -168,6 +172,8 @@ def make_vector_env(cfg: SweepConfig, level: float, init_state: int) -> LocalVec
     }
     if cfg.shield is not None:
         settings["kwargs"]["shield"] = dict(cfg.shield)
+    if cfg.obstacle is not None:
+        settings["kwargs"]["obstacle"] = cfg.obstacle
     return LocalVectorEnv(SimConfig.resolve(settings), num_envs=1, task_group=cfg.suite, task_id=cfg.task_id)
 
 
@@ -285,6 +291,8 @@ def run_episode(cfg, level, init_state, repeat, policy, pre, post, env_pre, env_
         np.savez_compressed(ep_dir / "safety.npz", **pilot.log_arrays(safety_log))
         meta["safety"] = pilot.episode_safety(safety_log)
         meta["safety_mode"] = cfg.shield.get("mode", "shield")
+    if cfg.obstacle is not None:
+        meta["obstacle"] = cfg.obstacle
     (ep_dir / "meta.json").write_text(json.dumps(meta))
     return {k: v for k, v in meta.items() if k != "actions"}
 
