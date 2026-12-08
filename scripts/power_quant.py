@@ -40,8 +40,7 @@ import analyze_quant as Q  # noqa: E402
 RUNS = ["camera1-5x20x2", "camera2-7x20x2-fresh", "lighting3-3x20x3", "lighting2-5x4x8"]
 LEVELS = {"stock": "stock", "cam+20": ("camera", 20.0), "cam+30": ("camera", 30.0),
           "light0.15": ("lighting", 0.15), "light1.6": ("lighting", 1.6)}
-CONTRASTS = {"camera +20/+30": ["cam+20", "cam+30"], "camera +30": ["cam+30"],
-             "lighting 0.15/1.6": ["light0.15", "light1.6"]}
+CONTRASTS = {"camera +20/+30": ["cam+20", "cam+30"], "lighting 0.15/1.6": ["light0.15", "light1.6"]}
 
 
 def load(runs_dir: Path) -> dict:
@@ -94,37 +93,53 @@ def excess_agreement(y: dict) -> tuple[float, int]:
     return float(np.mean(vals)), len(vals)
 
 
-def fit_coupling(cs: dict, post: dict, rng, reps: int = 400) -> dict:
-    """c such that the model reproduces the observed excess agreement of two levels on the same seed over two
-    seeds of the same layout, in the camera runs (camera1, camera2: 20 layouts x 2 seeds x stock, +20, +30)."""
-    names = ["stock", "cam+20", "cam+30"]
-    obs_vals = []
-    for run, base in (("camera1", (1000, 2000)), ("camera2", (10000, 11000))):
-        y = {}
-        for (lv, i, s), v in cs.items():
-            for nm in names:
-                if lv == LEVELS[nm] and i < 20 and s - i in base:
-                    y[(nm, i, s)] = v
-        obs_vals.append(excess_agreement(y)[0])
-    obs = float(np.mean(obs_vals))
+def contrast_var_within(y: dict, contrast: list[str]) -> float:
+    """y: {(level name, layout, seed): success}. Mean over layouts of the within-layout (between-seed) variance
+    of g = sum over the shift levels of success - k x stock success (ddof 1). Model-free."""
+    by = defaultdict(dict)
+    for (nm, i, s), v in y.items():
+        by[(i, s)][nm] = int(v)
+    g = defaultdict(list)
+    for (i, s), lv in by.items():
+        if all(nm in lv for nm in ["stock", *contrast]):
+            g[i].append(sum(lv[nm] for nm in contrast) - len(contrast) * lv["stock"])
+    return float(np.mean([np.var(v, ddof=1) for v in g.values() if len(v) > 1]))
+
+
+def history_blocks(cs: dict, runs: tuple) -> dict:
+    """{(level name, layout, seed): success} for the named seed bases (layout + base) on layouts 0-19."""
+    y = {}
+    for (lv, i, s), v in cs.items():
+        for nm, key in LEVELS.items():
+            if lv == key and i < 20 and s - i in runs:
+                y[(nm, i, s)] = v
+    return y
+
+
+def fit_coupling(cs: dict, post: dict, contrast: list[str], runs: tuple, rng, reps: int = 300) -> dict:
+    """c (grid 0..1 by 0.05) whose simulated within-layout variance of g matches the recorded fp32 blocks:
+    camera1 + camera2 (4 seeds per layout) for the camera contrast, lighting3 (3 seeds) for lighting."""
+    names = ["stock", *contrast]
+    y = history_blocks(cs, runs)
+    seeds = sorted({s - i for (_, i, s) in y})
+    obs = contrast_var_within(y, contrast)
     grid = np.round(np.arange(0, 1.0001, 0.05), 2)
     sim = []
     for c in grid:
         vals = []
         for _ in range(reps):
             pf = {nm: rng.beta(post[nm]["a"], post[nm]["b"]) for nm in names}
-            y = {}
-            for s in (0, 1):
+            g = np.zeros((20, len(seeds)))
+            for j in range(len(seeds)):
                 ub = rng.random(20)
                 for nm in names:
                     u = np.where(rng.random(20) < c, ub, rng.random(20))
-                    for i in range(20):
-                        y[(nm, i, s)] = bool(u[i] < pf[nm][i])
-            vals.append(excess_agreement(y)[0])
+                    g[:, j] += (u < pf[nm]) * (1 if nm != "stock" else -len(contrast))
+            vals.append(float(np.mean(np.var(g, axis=1, ddof=1))))
         sim.append(float(np.mean(vals)))
     best = int(np.argmin(np.abs(np.array(sim) - obs)))
-    return {"observed_excess_agreement": obs, "by_run": obs_vals, "grid_c": grid.tolist(), "simulated": sim,
-            "c": float(grid[best])}
+    return {"observed_var_within": obs, "seed_bases": seeds, "grid_c": grid.tolist(), "simulated": sim,
+            "c": float(grid[best]), "excess_agreement": excess_agreement(y)[0]}
 
 
 def timing(runs_dir: Path) -> dict:
@@ -137,14 +152,16 @@ def timing(runs_dir: Path) -> dict:
     return {"success_s": float(np.mean(succ)), "failure_s": float(np.mean(fail)), "n": len(succ) + len(fail)}
 
 
-def simulate(post, contrast, n_layouts, blocks, delta, gamma, c, cq, sims, rng, exact_check=0, flips=2000):
-    """Returns power at alpha .05 and .025 (normal approx), mean implied interaction, mean SE, and optionally the
-    agreement of the approximate p with the exact sign-flip p."""
+def simulate(post, contrast, n_layouts, blocks, delta, gamma, c, rho, cq, sims, rng):
+    """Power of the primary statistic. Within an arm, the levels of a block share the arm's block uniform with
+    probability c each. The quantised arm's block uniform is the reference's with probability rho (a shared seed
+    effect) and its own otherwise; at the same level the quantised episode copies its reference twin's uniform with
+    probability cq. A rejection counts only with the hypothesised sign (delta_hat < 0), as the decision rule does."""
     names = ["stock", *contrast]
     k = len(contrast)
-    rej05 = rej025 = 0
-    implied, ses, checks = [], [], []
-    for sim in range(sims):
+    rej05 = rej025 = two_sided05 = 0
+    implied, ses = [], []
+    for _ in range(sims):
         src = rng.integers(0, 20, size=n_layouts)
         pf = {nm: rng.beta(post[nm]["a"][src], post[nm]["b"][src]) for nm in names}
         pq = {nm: expit(logit(np.clip(pf[nm], 1e-6, 1 - 1e-6)) + gamma + (delta if nm != "stock" else 0.0))
@@ -152,69 +169,102 @@ def simulate(post, contrast, n_layouts, blocks, delta, gamma, c, cq, sims, rng, 
         implied.append(float(np.mean(np.mean([pq[nm] - pf[nm] for nm in contrast], 0) - (pq["stock"] - pf["stock"]))))
         T = np.zeros(n_layouts, np.int64)
         for _ in range(blocks):
-            ub = rng.random(n_layouts)
-            yf, yq = {}, {}
+            ubf = rng.random(n_layouts)
+            ubq = np.where(rng.random(n_layouts) < rho, ubf, rng.random(n_layouts))
+            d = np.zeros(n_layouts, np.int64)
             for nm in names:
-                uf = np.where(rng.random(n_layouts) < c, ub, rng.random(n_layouts))
-                own = np.where(rng.random(n_layouts) < c, ub, rng.random(n_layouts))
+                uf = np.where(rng.random(n_layouts) < c, ubf, rng.random(n_layouts))
+                own = np.where(rng.random(n_layouts) < c, ubq, rng.random(n_layouts))
                 uq = np.where(rng.random(n_layouts) < cq, uf, own)
-                yf[nm] = (uf < pf[nm]).astype(np.int64)
-                yq[nm] = (uq < pq[nm]).astype(np.int64)
-            d = sum(yq[nm] - yf[nm] for nm in contrast) - k * (yq["stock"] - yf["stock"])
+                w = 1 if nm != "stock" else -k
+                d += w * ((uq < pq[nm]).astype(np.int64) - (uf < pf[nm]).astype(np.int64))
             T += d
-        s2 = float(np.sum(T.astype(float) ** 2))
-        signs = rng.choice(np.array([-1, 1], np.int64), size=(flips, n_layouts))
-        p = (1 + int((np.abs(signs @ T) >= abs(int(T.sum()))).sum())) / (1 + flips)
-        rej05 += p < 0.05
-        rej025 += p < 0.025
-        ses.append(math.sqrt(s2) / (k * n_layouts * blocks))
-        if sim < exact_check:
-            pe, _ = Q.signflip_p(T, rng, mc=100000)
-            checks.append((p, pe))
-    out = {"power_05": rej05 / sims, "power_025": rej025 / sims, "implied_delta_pts": 100 * float(np.mean(implied)),
-           "se_pts": 100 * float(np.mean(ses))}
-    if checks:
-        ap = np.array(checks)
-        out["mc2000_vs_mc100000"] = {"n": len(checks),
-                                     "reject05_agree": float(np.mean((ap[:, 0] < .05) == (ap[:, 1] < .05))),
-                                     "max_abs_diff_p": float(np.max(np.abs(ap[:, 0] - ap[:, 1])))}
-    return out
+        p, _ = Q.signflip_p(T)
+        neg = T.sum() < 0
+        rej05 += (p < 0.05) and neg
+        rej025 += (p < 0.025) and neg
+        two_sided05 += p < 0.05
+        ses.append(math.sqrt(float(np.sum(T.astype(float) ** 2))) / (k * n_layouts * blocks))
+    return {"power_05": rej05 / sims, "power_025": rej025 / sims, "two_sided_rejection_05": two_sided05 / sims,
+            "implied_delta_pts": 100 * float(np.mean(implied)), "se_pts": 100 * float(np.mean(ses))}
 
 
-# The nights of PREREG.md section 9: (run label, arms, layouts, levels per block). Model loads ~60 s per run.
-NIGHTS = {
-    "1, Tue Dec 8": [("reuse check", 1, 3, ["stock", "cam+30"]), ("A x int8, int4", 2, 20, ["stock", "cam+20", "cam+30"]),
-                     ("B1, B2 x 3 arms", 6, 10, ["stock", "cam+20", "cam+30"])],
-    "2, Thu Dec 10": [("C1-C3 x 3 arms", 9, 10, ["stock", "cam+20", "cam+30"])],
-    "3, Fri Dec 11": [("C4 x 3 arms", 3, 10, ["stock", "cam+20", "cam+30"]),
-                      ("A x render-int8, render-int4", 2, 20, ["stock", "cam+20", "cam+30"]),
-                      ("lighting B1 x 3 arms", 3, 10, ["light0.15", "light1.6"])],
-    "4, Sat Dec 12": [("lighting B2 x 3 arms", 3, 10, ["light0.15", "light1.6"]),
-                      ("lighting A x 3 arms", 3, 20, ["light0.15", "light1.6"])],
-}
-LOAD_S = 60.0
+# The night budget: scripts/qr_chain.sh's queue (read from its dry run, so the two cannot drift), filled into the
+# available windows in order. Measured: ~15 s per run to load the policy and post-process; quantising is assumed to
+# add 30 s per quantised run (unmeasured). A window is 22:00:15 to 07:26 (the last episode start before a 07:30
+# stop with run_sweep's 240 s reserve): 9.43 h. Slowdown multiplies quantised episodes only.
+NIGHTS = ["Tue Dec 8", "Thu Dec 10", "Fri Dec 11", "Sat Dec 12", "Sun Dec 13", "Mon Dec 14", "Tue Dec 15",
+          "Wed Dec 16"]
+WINDOW_H = 9.43
+LEVEL_NAME = {("camera", "0"): "stock", ("camera", "20"): "cam+20", ("camera", "30"): "cam+30",
+              ("lighting", "0.15"): "light0.15", ("lighting", "1.6"): "light1.6"}
 
 
-def budget(post, tm) -> dict:
-    """Episodes and hours per night at the fp32 time per episode (success_s at the level's fp32 rate, failure_s
-    otherwise), and at 1.15x for quantised arms that fail more often or run slower."""
+def chain_queue() -> list[dict]:
+    import os
+    import subprocess
+
+    out = subprocess.run(["bash", str(REPO / "scripts" / "qr_chain.sh"), "2026-12-08 22:00", "2026-12-09 07:30"],
+                         capture_output=True, text=True, env=os.environ | {"QR_DRY": "1"}, check=True).stdout
+    queue = []
+    for line in out.splitlines():
+        if not line.startswith("qr-"):
+            continue
+        head, layouts = line.split(" episodes  layouts ")
+        f = head.split()
+        run, factor, quant = f[0], f[1], f[-2]
+        levels = f[2:f.index("seeds")]
+        inits = layouts.split(" policy ")[0].split()
+        queue.append({"run": run, "factor": factor, "levels": levels, "layouts": len(inits), "quant": quant})
+    return queue
+
+
+STAGES = {  # stage -> the last run of it in the queue
+    "camera 40 x 1 (A + B)": "qr-camB4-w8a8", "checks": "qr-repro-camA-w4g32a8",
+    "camera 40 x 2 (+ C)": "qr-camC4-w8a8", "camera 40 x 3 (+ D)": "qr-camD4-w8a8",
+    "lighting": "qr-lightA-w4g32a8", "planned queue (+ descriptive)": "qr-camA-fp32lin",
+    "extension: camera 40 x 4 (+ E)": "qr-camE4-w8a8"}
+
+
+def budget(post, tm, slowdowns=(1.0, 1.15, 1.5)) -> dict:
+    """Fill the queue into the windows in order. A run cut by a stop resumes the next night; each night pays the
+    run's load overhead again."""
     rate = {nm: float(post[nm]["k"].sum() / post[nm]["n"].sum()) for nm in post}
     sec = {nm: rate[nm] * tm["success_s"] + (1 - rate[nm]) * tm["failure_s"] for nm in rate}
-    out = {"seconds_per_episode": sec, "nights": {}}
-    for night, runs in NIGHTS.items():
-        eps = sum(n * L * len(lv) for _, n, L, lv in runs)
-        s = sum(n * L * sum(sec[x] for x in lv) for _, n, L, lv in runs)
-        loads = (sum(n for _, n, _, _ in runs)) * LOAD_S
-        out["nights"][night] = {"episodes": eps, "hours": (s + loads) / 3600, "hours_1.15x": (1.15 * s + loads) / 3600}
+    queue = chain_queue()
+    assert all(any(q["run"] == r for q in queue) for r in STAGES.values()), "STAGES names a run not in the queue"
+    out = {"seconds_per_episode": sec, "window_h": WINDOW_H, "runs": len(queue),
+           "episodes": sum(len(q["levels"]) * q["layouts"] for q in queue), "fills": {}}
+    for slow in slowdowns:
+        night, used, finish = 0, 0.0, {}
+        for q in queue:
+            k = slow if q["quant"] != "fp32" else 1.0
+            over = 15 + (30 if q["quant"] != "fp32" else 0)
+            used += over
+            for nm in [LEVEL_NAME[(q["factor"], lv)] for lv in q["levels"]] * q["layouts"]:
+                t = k * sec[nm]
+                if used + t > WINDOW_H * 3600:
+                    night, used = night + 1, float(over)
+                used += t
+            finish[q["run"]] = night
+        hours = sum(15 + (30 if q["quant"] != "fp32" else 0) + q["layouts"] * sum(
+            (slow if q["quant"] != "fp32" else 1.0) * sec[LEVEL_NAME[(q["factor"], lv)]] for lv in q["levels"])
+            for q in queue) / 3600
+        out["fills"][f"{slow:g}x"] = {
+            "hours_total": hours,
+            "stage_complete_after_night": {st: finish[r] + 1 for st, r in STAGES.items()},
+            "stage_complete_on": {st: NIGHTS[finish[r]] if finish[r] < len(NIGHTS) else "later"
+                                  for st, r in STAGES.items()}}
     return out
 
 
-DESIGNS = [  # name, layouts, blocks per layout, contrast; cost below counts episodes per arm
-    ("min: 40 layouts x 1 block", 40, 1),
-    ("20 layouts x 2 blocks", 20, 2),
-    ("full: 40 layouts x 2 blocks", 40, 2),
-    ("40 layouts x 3 blocks", 40, 3),
-]
+DESIGNS = {  # contrast -> [(name, layouts, blocks per layout)]
+    "camera +20/+30": [("minimal: 40 layouts x 1 block", 40, 1), ("full: 40 layouts x 2 blocks", 40, 2),
+                       ("40 x 3", 40, 3), ("40 x 4", 40, 4)],
+    "lighting 0.15/1.6": [("design: 40 layouts x 1 block", 40, 1), ("40 x 2", 40, 2)],
+}
+SCENARIOS = [  # (rho, cq, gamma): rho = 0, cq = 0 is the planning row
+    (0.0, 0.0, 0.0), (0.5, 0.0, 0.0), (0.5, 0.5, 0.0), (0.0, 0.0, -0.5)]
 
 
 def main() -> None:
@@ -229,36 +279,35 @@ def main() -> None:
     _, cs_full = load(a.runs_dir)
     cs = {k: bool(e["success"]) for k, e in cs_full.items()}
     post = posteriors(cs)
-    coup = fit_coupling(cs, post, rng)
+    coup = {"camera +20/+30": fit_coupling(cs, post, ["cam+20", "cam+30"], (1000, 2000, 10000, 11000), rng),
+            "lighting 0.15/1.6": fit_coupling(cs, post, ["light0.15", "light1.6"], (1000, 2000, 3000), rng)}
     tm = timing(a.runs_dir)
-    c = coup["c"]
     summary = {
         "fp32_history": {nm: {"successes": int(post[nm]["k"].sum()), "cells": int(post[nm]["n"].sum()),
                               "rate": float(post[nm]["k"].sum() / post[nm]["n"].sum()),
                               "beta_prior": [round(x, 3) for x in post[nm]["prior"]]} for nm in post},
         "coupling": coup, "timing": tm, "budget": budget(post, tm), "sims": a.sims, "seed": a.seed, "rows": []}
-    print(json.dumps({k: summary[k] for k in ("fp32_history", "coupling", "timing", "budget")}, indent=1))
+    print(json.dumps({k: summary[k] for k in ("fp32_history", "coupling", "timing")}, indent=1))
     if a.budget_only:
+        print(json.dumps(summary["budget"], indent=1))
         return
-    grid_delta = [0.0, -0.5, -1.0, -1.5, -2.0]
     for cname, contrast in CONTRASTS.items():
-        for dname, L, m in DESIGNS:
-            if cname != "camera +20/+30" and dname.startswith("40 layouts x 3"):
-                continue
-            for cq, gamma, cc in ((0.0, 0.0, c), (0.5, 0.0, c), (0.9, 0.0, c), (0.5, -0.5, c), (0.0, 0.0, 0.5)):
-                if cc != c and cname != "camera +20/+30":
+        if cname not in DESIGNS:
+            continue
+        c = coup[cname]["c"]
+        for dname, L, m in DESIGNS[cname]:
+            for rho, cq, gamma in SCENARIOS:
+                if cname != "camera +20/+30" and (rho, cq, gamma) not in ((0.0, 0.0, 0.0), (0.0, 0.0, -0.5)):
                     continue
-                for delta in grid_delta:
-                    chk = 300 if (delta in (0.0, -1.0) and cq == 0.5 and gamma == 0.0 and cc == c
-                                  and cname == "camera +20/+30" and L == 40 and m == 1) else 0
-                    r = simulate(post, contrast, L, m, delta, gamma, cc, cq, a.sims, rng, exact_check=chk)
-                    row = {"contrast": cname, "design": dname, "layouts": L, "blocks_per_layout": m,
-                           "c": cc, "cq": cq, "gamma": gamma, "delta_logit": delta} | r
+                for delta in [0.0, -0.5, -1.0, -1.5, -2.0]:
+                    r = simulate(post, contrast, L, m, delta, gamma, c, rho, cq, a.sims, rng)
+                    row = {"contrast": cname, "design": dname, "layouts": L, "blocks_per_layout": m, "c": c,
+                           "rho": rho, "cq": cq, "gamma": gamma, "delta_logit": delta} | r
                     summary["rows"].append(row)
-                    print(f"{cname:18s} {dname:28s} c={cc:.2f} cq={cq:.1f} g={gamma:+.1f} d={delta:+.1f}: "
-                          f"implied {r['implied_delta_pts']:+5.1f} pts, SE {r['se_pts']:4.1f}, "
-                          f"power .05 {r['power_05']:.2f} .025 {r['power_025']:.2f}"
-                          + (f"  check {r['mc2000_vs_mc100000']}" if "mc2000_vs_mc100000" in r else ""), flush=True)
+                    print(f"{cname:18s} {dname:30s} c={c:.2f} rho={rho:.1f} cq={cq:.1f} g={gamma:+.1f} d={delta:+.1f}: "
+                          f"implied {r['implied_delta_pts']:+5.1f} pts, SE {r['se_pts']:4.1f}, power (delta<0) "
+                          f".05 {r['power_05']:.2f} .025 {r['power_025']:.2f}, two-sided .05 {r['two_sided_rejection_05']:.3f}",
+                          flush=True)
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.write_text(json.dumps(summary, indent=1) + "\n")
 
