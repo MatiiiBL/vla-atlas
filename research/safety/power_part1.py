@@ -1,16 +1,19 @@
-"""Power and budget simulation for the Part 1 pre-registration (PREREG_part1.md, DRAFT, reduced design of 2026-12-07).
+"""Power and budget simulation for the Part 1 pre-registration (PREREG_part1.md, DRAFT; levels revised 2026-12-08).
 
 numpy/scipy only, no simulator, no policy. Run (under 30 s on the M4):
     nice -n 15 <venv>/bin/python research/safety/power_part1.py
 
-Design: 3 extrinsic-error levels delta = 0, 5, 10 deg, paper margin only, one primary test (H1: the episode
+Design: 3 extrinsic-error levels delta = 0, 2, 5 deg (decided 2026-12-08), paper margin only, one primary test (H1: the episode
 violation rate rises with delta), one-sided alpha 0.05. The calibrated-margin test (old H2) is deferred to a
 separate pre-registration and is not simulated here.
 
   A. H1 power vs episodes per level (= paired blocks), within-block permutation trend test, normal approximation
-     (exact permutation mean and variance), for several rate curves and within-block couplings.
+     (exact permutation mean and variance), for several rate curves and within-block couplings. The rate curves
+     are scenario guesses; they are to be re-anchored on the in-path pilot (unshielded and shielded violation
+     rates at 0/2/5 deg) before freezing.
   B. Check of the normal approximation against the registered Monte Carlo permutation test (size and power).
-  C. Budget: nights for the shielded arms (and the optional unshielded reference) at overhead 1.0/1.25/1.5/2.0,
+  C. Budget: nights for the shielded arms (and the optional unshielded reference) at overhead 1.0/1.05/1.25/1.5/2.0
+     (1.05 = episode wall ratio measured in pilot b, 2026-12-08, k = 0.27),
      from the repo's results/*/summary.json wall times; the chosen n per level under the 3-4 night target.
 """
 from __future__ import annotations
@@ -23,11 +26,12 @@ import numpy as np
 from scipy import stats
 
 RNG = np.random.default_rng(20261207)
-DELTAS = np.array([0.0, 5.0, 10.0])  # degrees, the three paper-margin arms
+DELTAS = np.array([0.0, 2.0, 5.0])  # degrees, the three paper-margin arms (2026-12-08)
 N_SIM = 2000
 ALPHA = 0.05  # single primary test, one-sided
 
-SCENARIOS = {  # violation rate at delta = 0, 5, 10 deg under the paper margin (guesses; no shielded episode yet)
+SCENARIOS = {  # violation rate at delta = 0, 2, 5 deg under the paper margin. Scenario guesses, NOT measured:
+    # pilots 1 and b (stock scene) had 0 violations in every arm; to be anchored on the in-path pilot (to be filled).
     "strong (5,20,40%)": [0.05, 0.20, 0.40],
     "moderate (5,10,20%)": [0.05, 0.10, 0.20],
     "weak (2,8,15%)": [0.02, 0.08, 0.15],
@@ -74,7 +78,7 @@ def perm_pvalue(Y, n_perm, rng, x=DELTAS):
 def part_a():
     zc = stats.norm.isf(ALPHA)
     lines = [f"A. H1 trend test, one-sided alpha {ALPHA}, {N_SIM} sims per cell",
-             "   statistic: within-block permutation trend score on delta = 0,5,10 (normal approx.)",
+             "   statistic: within-block permutation trend score on delta = 0,2,5 (normal approx.)",
              "   rows: scenario x coupling; columns: episodes per level (= paired blocks; 3 episodes per block)"]
     lines.append("   " + f"{'scenario':22s}{'coupling':13s}" + "".join(f"{n:>7d}" for n in N_PER_LEVEL))
     out = {}
@@ -117,14 +121,14 @@ def part_c():
     mean_s = float(np.mean([r[3] for r in rows]))
     night_s = 8.5 * 3600  # 22:00-06:30 usable
     max_nights = 4.0
-    lines.append(f"   mean {mean_s:.1f} s/episode (unshielded); {night_s/3600:.1f} h night; shield overhead PROVISIONAL"
-                 " until the Dec 8 pilot")
+    lines.append(f"   mean {mean_s:.1f} s/episode (unshielded); {night_s/3600:.1f} h night; shield episode overhead"
+                 " measured 1.05 in pilot b (stock scene)")
     lines.append(f"   shielded arms 3 x n; unshielded reference {N_HELD_OUT} episodes at overhead 1.0 (no shield)")
     lines.append(f"   {'overhead':>9s}{'s/ep':>7s}{'eps/night':>10s}{'n=150':>8s}{'n=200':>8s}{'n=250':>8s}"
                  f"{'ref':>6s}{'n=250+ref':>11s}{'n fit 4 nights':>16s}")
     ref_nights = N_HELD_OUT * mean_s / night_s
     choice = {}
-    for oh in (1.0, 1.25, 1.5, 2.0):
+    for oh in (1.0, 1.05, 1.25, 1.5, 2.0):
         s = mean_s * oh
         per_night = night_s / s
         nights = {n: 3 * n / per_night for n in (150, 200, 250)}

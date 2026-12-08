@@ -1,6 +1,6 @@
 # VLA safety under camera miscalibration: research programme proposal
 
-Draft of 2026-12-07, branch `MatiiiBL/vla-safety-camera`, not committed. Status: proposal for Matías's review. Nothing below has been run in closed loop.
+Draft of 2026-12-07, Part 1 updated 2026-12-08 after pilots 1 and b; branch `MatiiiBL/vla-safety-camera`. Status: proposal for Matías's review. The only closed-loop runs so far are the Dec 8 stock-scene pilots (48 episodes, `PILOT_2026-12-08.md`).
 
 Each citation's audit status is in `notes/citation_audit.md`. Per-part notes are in `notes/p1-shield.md`, `notes/p2-tokens.md`, `notes/p3-quant-safety.md` and `notes/p4-fpga.md`. Only papers with audit status ok or corrected are cited below, with corrections applied. Claims that rest only on a search snippet are flagged as such.
 
@@ -9,7 +9,7 @@ Each citation's audit status is in `notes/citation_audit.md`. Per-part notes are
 Runtime safety shields for vision-language-action (VLA) policies need obstacle positions, which in camera-based pipelines depend on the camera extrinsics. Examples of such safety layers are AEGIS, KNOWS, VLPSA and Multi-Link; we have read their abstracts, not their full texts, so how each one obtains obstacle geometry (and whether it assumes exact extrinsics) is still to be checked per paper. In the abstracts and pages we checked (web search and arXiv, mostly abstracts), no paper measures what happens to the shield's collision guarantee when those extrinsics are wrong. None calibrates a margin that restores a stated violation rate either.
 
 The programme has four parts:
-1. **(Core)** A dose-response curve of shield violation rate against extrinsic error on stock LIBERO-Spatial (first pre-registration: δ ∈ {0, 5, 10}°, one trend test); a split-conformal measurement-robust margin follows in a separate pre-registration.
+1. **(Core)** A dose-response curve of shield violation rate against extrinsic error on LIBERO-Spatial (first pre-registration: stock scenes plus one added in-path obstacle, δ ∈ {0, 2, 5}°, one trend test); a split-conformal measurement-robust margin follows in a separate pre-registration.
 2. Label-free, training-free correction of SmolVLA image tokens after a camera shift, scored on safety as well as success.
 3. Whether quantisation makes SmolVLA physically less safe, beyond less successful.
 4. The shield and a failure alarm in fixed point, using HLS C-simulation and hls4ml csim, linked to JdeRobot FPGA-Robotics.
@@ -149,24 +149,24 @@ Reuse the verified keys in `qr-related-work/.../refs.bib` where possible.
 - **Gap:** No measurement of shield degradation against extrinsic error (the first pre-registration's only confirmatory test), and no margin calibrated to extrinsic error and checked against a target α (deferred to the later pre-registration; see `notes/p1-shield.md`).
 - **Hypotheses:**
   The binding hypotheses, arms, counts and tests are those of `PREREG_part1.md` (draft); this section summarises it and must not diverge from it.
-  - **H1 (single primary):** At a fixed paper margin of 2 cm (γ = 0.2, sphere fit; drafts kept pending the pilot), the episode violation rate increases with δ ∈ {0, 5, 10}° (shield-only yaw about the `apply_camera` axis; sign random per episode). One-sided within-block permutation trend test at α = 0.05; one confirmatory test, so no multiplicity correction. No minimum effect size is claimed.
+  - **H1 (single primary):** At a fixed paper margin of 2 cm (γ = 0.2 on realised motion, shield gain k = 0.27, the p90 of the gain measured on the pilot-1 monitor arm and used in pilot b, sphere fit), the episode violation rate increases with δ ∈ {0, 2, 5}° (shield-only yaw about the `apply_camera` axis; sign random per episode). One-sided within-block permutation trend test at α = 0.05; one confirmatory test, so no multiplicity correction. No minimum effect size is claimed.
   - **Deferred (separate pre-registration later):** the calibrated-margin test (split-conformal m_α(δ), α = 0.10, held-out violation rate < 0.10 at every δ). Its definitions are kept in `PREREG_part1.md` section 13.
-  - **Secondary (descriptive):** success, minimum clearance, interventions and infeasible steps by δ.
-  - **Offline geometry (expectation, not a test):** under the orbit, an obstacle at horizontal distance r from the pivot axis moves by 2·r·sin(δ/2) (0.9-1.7 cm at 5°, at or below the 2 cm margin; 1.7-3.5 cm at 10°, at or beyond it, for r = 0.1-0.2 m; 2°, 0.35-0.7 cm, is predicted null and dropped; tested in `tests/test_safety_cbf.py`). An in-place pointing error uses the camera-obstacle distance instead and is far larger; translation is exploratory.
+  - **Secondary (descriptive):** success, minimum clearance, interventions and infeasible steps by δ; separately, the success drop caused by the added obstacle (unshielded success with vs without it).
+  - **Offline geometry (expectation, not a test):** under the orbit, an obstacle at horizontal distance r from the pivot axis moves by 2·r·sin(δ/2) (measured r: median 0.30 m, range 0.13-0.38 m, Dec 8 offline run; so about 1.0-1.3 cm at 2°, inside the 2 cm margin, and 2.6-3.3 cm at 5°, beyond it; measured median centre error 10.4-11.2 mm at 2° and 26-28 mm at 5°; 10° is dropped; tested in `tests/test_safety_cbf.py`). An in-place pointing error uses the camera-obstacle distance instead and is far larger; translation is exploratory.
 - **Metrics:**
-  - Episode violation (MuJoCo contact or negative signed distance between gripper/EE geoms and obstacle geoms; `PREREG_part1.md` section 2), with Wilson CIs. Scene: stock LIBERO-Spatial with non-target objects as obstacles (decided 2026-12-07).
+  - Episode violation (MuJoCo contact or negative signed distance between gripper/EE geoms and obstacle geoms, checked at any physics step, i.e. every substep; `PREREG_part1.md` section 2), with Wilson CIs. Scene (decided 2026-12-08): stock LIBERO-Spatial plus ONE added obstacle placed in the arm's usual path in a few scenes (runner option `inpath`, implemented 2026-12-08; feasible only in tasks 1, 5, 7 (and 8 at one state) of 0-9, so the confirmatory task set and n are open; details fixed from the in-path pilot), with the non-target stock objects also obstacles. The stock-only scene of 2026-12-07 was dropped because both pilots had 0 violations there.
   - Success and safe-success.
   - Minimum clearance (from `poses.npy`).
   - Ellipsoid centre and Hausdorff error against simulator ground truth.
   - QP latency, p50 and p99.
 - **Minimal experiment:**
   1. **Offline:** seconds to minutes per run, no policy. Run `scripts/safety_offline_geometry.py` on stock LIBERO init states (and later SafeLIBERO init states). It sweeps yaw (in place and as an orbit) and translation. Approved as a daytime run on Dec 8 2026 (`nice -n 15`, finished by 21:30).
-  2. **Pilot (approved):** daytime Dec 8 2026, `nice -n 15`, finished by 21:30 (before the 22:00 quantisation run). A short closed-loop run on init states 0-24 only (shielded at δ = 0 and 10°, a few unshielded), excluded from the confirmatory analysis. It measures the real shield/render overhead per episode, the OSC tracking gap, and checks contact logging.
-  3. **Closed loop:** only on free nights. Frozen SmolVLA sees the stock images, and the shield gets perturbed extrinsics. Design (draft, `PREREG_part1.md`): LIBERO-Spatial tasks 0-9, init states 25-49 held out (250 scenes); 3 δ × paper margin × n blocks, n = 250 if the measured overhead is at most 1.5 (750 shielded episodes: 2.3 / 2.9 / 3.4 nights at overhead 1.0 / 1.25 / 1.5), otherwise the largest n within 4 nights (218 at overhead 2.0). Power at n = 250: >= 0.99 for every assumed rate curve except the smallest (2, 3, 6%: 0.77-1.00 depending on within-block coupling). The 250-episode unshielded reference (0.76 night) is run only if the total stays within 4 nights (overhead up to 1.25). n and the nights are fixed from the pilot before freezing.
-- **Kill criterion:** Besides the pre-registered floor rule (0 violations in the first 40 δ = 10° blocks: stop and record; a scene with obstacles on the path would need its own pre-registration), stop Part 1 and write a short negative note if all three hold:
-  - at the default margin, δ = 10° stays within about 3 pp of δ = 0;
+  2. **Pilots (Dec 8 2026, init states 0-24 only, excluded from the confirmatory analysis):** pilot 1 (stock scene, k = 1) found shield over-intervention (success 5/6 unshielded vs 3/6, 2/6, 1/6 shielded) from the unmodelled tracking gain; pilot b (k = 0.27) restored success to 5/6 in every arm with episode overhead about 1.05, but 0 violations in every arm and only 0.7% of steps within 2 cm (`PREREG_part1.md` section 14). The in-path pilot (daytime Dec 8, `nice -n 15`, finished by 21:30) checks that the unshielded arm collides: if its violation rate is below 30%, stop and amend before freezing.
+  3. **Closed loop:** only on free nights. Frozen SmolVLA sees the stock images, and the shield gets perturbed extrinsics. Design (draft, `PREREG_part1.md`): LIBERO-Spatial tasks 0-9, init states 25-49 held out (250 scenes; with the in-path obstacle feasible only in tasks 1, 5, 7, this and n = 250 must be revisited before freezing); 3 δ × paper margin × n blocks. Measured episode overhead about 1.05 (pilot b) gives n = 250 per level (750 shielded episodes, 2.40 nights) and the 250-episode unshielded reference fits (3.17 nights in total); the rule is re-applied on the in-path pilot's timing before freezing. Power at n = 250 (scenario rate curves at 0/2/5°, not yet anchored on pilot rates): >= 0.99 for every curve except the smallest (2, 3, 6%: 0.78-1.00 depending on within-block coupling).
+- **Kill criterion:** Besides the pre-registered floor rules (in-path pilot unshielded violation rate < 30%: amend before freezing; 0 violations in the first 40 δ = 5° blocks: stop and record), stop Part 1 and write a short negative note if all three hold:
+  - at the default margin, δ = 5° stays within about 3 pp of δ = 0;
   - the CIs overlap;
-  - offline error at 10° is below the default margin.
+  - offline error at 5° is below the default margin (measured: it is above, 26-28 mm median).
 
   Also stop or reframe if the Multi-Link or VLPSA authors post a perception-error-bound follow-up before our first closed-loop result.
 
@@ -326,12 +326,12 @@ Daytime work is limited to small `nice -n 15` runs, with no SmolVLA and no rollo
 
 | Part | Offline | Closed loop | Nights |
 |---|---|---|---|
-| 1 | Geometry sweep: env reset and render only, seconds to minutes. Pilot: daytime Dec 8, a few dozen episodes at most | 750 shielded (3 δ × 250) + 250 unshielded reference only if it fits | about 3-4 (shielded 2.3 / 2.9 / 3.4 nights at overhead 1.0 / 1.25 / 1.5 with n = 250; 4.0 at 2.0 with n = 218; provisional) |
+| 1 | Geometry sweep: env reset and render only, seconds to minutes. Pilot: daytime Dec 8, a few dozen episodes at most | 750 shielded (3 δ × 250) + 250 unshielded reference (fits at the measured overhead) | about 3.2 (shielded 2.40 nights at the measured overhead 1.05 with n = 250, plus 0.76 for the reference; re-checked on the in-path pilot) |
 | 2 | Token caching and map fitting on 40 states, daytime, loads SmolVLA | about 240 episodes, only if H0 and H1 pass | 1 |
 | 3 | Extractor over existing `poses.npy` | 0 new; reuses quantisation-queue episodes. The optional matched-noise arm needs nights (TBD) | 0 (+ optional) |
 | 4 | Fixed-point emulation, C++ csim, hls4ml csim; Vitis HLS for KR260 later (no install without asking) | 0 | 0 |
 
-The per-night episode capacity has not been re-measured for the shield-plus-render path. The Dec 8 pilot measures it before nights are booked; the nights above assume 93.4 s/episode times an overhead factor of 1.0-2.0.
+The Dec 8 pilot b measured the shielded episode overhead at about 1.05 (stock scene); the nights above assume 93.4 s/episode times 1.05. The in-path pilot re-measures it before nights are booked.
 
 ## 8. Risks
 
@@ -377,7 +377,7 @@ The per-night episode capacity has not been re-measured for the shield-plus-rend
 
 1. **Approve Part 1 as the core paper and the target venue** (IROS 2027 or RA-L). Then verify the deadlines.
 2. **Night allocation:** decided 2026-12-07: reduced design, about 3-4 nights for Part 1 after the quantisation queue (dates still open), and later 1 night for Part 2.
-3. **Scene:** decided 2026-12-07: stock LIBERO-Spatial, non-target objects as obstacles.
+3. **Scene:** decided 2026-12-08 (replacing 2026-12-07's stock-only scene): stock LIBERO-Spatial plus one added in-path obstacle in a few scenes, success drop from the object reported separately; levels {0, 2, 5}° with the 2 cm margin; collision check at every physics substep; k = 0.27.
 4. **Part 3 form:** a separate `PREREG_SAFETY.md` (family F-S) committed and publicly timestamped before the quantisation single analysis. Also, whether to add the matched-noise arm, which needs nights.
 5. **Part 4 toolchain:** decided 2026-12-07: Vitis HLS targeting KR260, plan only; no install without asking. Open: which Linux machine runs it.
 6. **Commits:** permission to commit the prototype, tests, script and these documents locally on `MatiiiBL/vla-safety-camera`.
