@@ -8,7 +8,9 @@ lerobot's `LiberoEnv` with three additions:
 - after each reset it applies the scene factor and re-renders the observation,
   so the policy's first frame already shows the modified scene;
 - it can override the instruction the policy is given;
-- `atlas_snapshot()` returns every body's world pose, for the 3D replay.
+- `atlas_snapshot()` returns every body's world pose, for the 3D replay;
+- with `shield` set (factor SHIELD_FACTOR, level = extrinsic error in degrees), it filters each
+  action with the CBF shield (or only monitors it) and logs per-step safety data (atlas/safety/sim.py).
 """
 from __future__ import annotations
 
@@ -37,10 +39,19 @@ def register() -> None:
     sys.modules[f"lerobot.sim.integrations.{NAME}"] = sys.modules[__name__]
 
 
+SHIELD_FACTOR = "extrinsic_error"  # a shield run's factor: level = the shield's extrinsic error (degrees)
+
+
 class SceneLiberoEnv(LiberoEnv):
     def __init__(self, *args, factor: str | None = None, level: float | None = None,
-                 instruction: str | None = None, **kwargs):
+                 instruction: str | None = None, shield: dict | None = None, **kwargs):
         super().__init__(*args, **kwargs)
+        if (shield is not None) != (factor == SHIELD_FACTOR):
+            raise ValueError(f"a shield setting goes with factor {SHIELD_FACTOR!r} and only with it")
+        self.shield = shield
+        self.safety = None  # atlas.safety.sim.SafetyRecorder of the current episode
+        self._last_seed = None
+        self._last_eef = None
         self.factor = factor
         self.level = level
         self.stock_instruction = self.task_description
@@ -62,6 +73,8 @@ class SceneLiberoEnv(LiberoEnv):
             room.install_room(self._env.env, factors.ROOMS[self.level])
 
     def reset(self, seed=None, **kwargs):
+        if seed is not None:
+            self._last_seed = int(seed)
         obs, info = super().reset(seed=seed, **kwargs)
         if self.export_stock_scene_to is not None:
             from atlas.export_scene import export_scene
@@ -69,12 +82,29 @@ class SceneLiberoEnv(LiberoEnv):
             # "stock" = before any post-reset factor; a background room is part of the built model.
             export_scene(self.atlas_model(), self.export_stock_scene_to, stock=self.factor != "background")
             self.export_stock_scene_to = None
-        if self.factor is not None and self.level is not None:
+        if self.shield is not None:
+            from atlas.safety import sim as S
+
+            settings = S.ShieldSettings.from_dict(self.shield, self.level)
+            self.safety = S.SafetyRecorder(settings, self._last_seed, self._env.env,
+                                           list(getattr(self._env.env, "obj_of_interest", []) or []))
+            self.factor_info = self.safety.info
+            self._last_eef = np.asarray(obs["robot_state"]["eef"]["pos"], float)
+        elif self.factor is not None and self.level is not None:
             self.factor_info = factors.apply(self._env.env, self.factor, self.level)
             # The observation above was rendered with the stock scene: render it again.
             raw = self._env.env._get_observations(force_update=True)
             obs = self._format_raw_obs(raw)
         return obs, info
+
+    def step(self, action):
+        if self.safety is None:
+            return super().step(action)
+        action = self.safety.step(np.asarray(action), self._last_eef)
+        out = super().step(action)
+        self.safety.post_step()
+        self._last_eef = np.asarray(out[0]["robot_state"]["eef"]["pos"], float)
+        return out
 
     # --- recording -----------------------------------------------------------------
     def atlas_snapshot(self) -> dict[str, np.ndarray]:
@@ -107,6 +137,7 @@ def env_fns(
     factor: str | None = None,
     level: float | None = None,
     instruction: str | None = None,
+    shield: dict | None = None,
 ) -> dict[str, dict[int, list[Callable[[], Any]]]]:
     """Like lerobot's `libero.env_fns`, for one task, with a scene factor and a first initial state."""
     suite = _libero._get_suite(task)
@@ -130,6 +161,7 @@ def env_fns(
             factor=factor,
             level=level,
             instruction=instruction,
+            shield=shield,
             **gym_kwargs,
         )
 

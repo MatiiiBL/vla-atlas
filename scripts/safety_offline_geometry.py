@@ -36,7 +36,7 @@ from atlas.safety import geometry as G  # noqa: E402
 ROBOT_PREFIXES = ("robot0", "gripper0", "mount0", "world", "table", "floor", "wall")
 
 
-def render(model, data, cam: str, size: int):
+def render(model, data, cam: str, size: int, rs_env=None):
     import mujoco
 
     r = mujoco.Renderer(model, size, size)
@@ -49,6 +49,10 @@ def render(model, data, cam: str, size: int):
         seg = r.render().copy()  # (H, W, 2): object id, object type
     finally:
         r.close()
+        if rs_env is not None:
+            from atlas.safety.sim import restore_gl_context
+
+            restore_gl_context(rs_env)  # robosuite renders again on the next reset
     return depth, seg
 
 
@@ -99,7 +103,7 @@ def main() -> None:
         f = G.focal_from_fovy(float(model.cam_fovy[c]), a.size)
         fwd = -R[:, 2]
         pivot = pos + (factors.TABLE_Z - pos[2]) / fwd[2] * fwd
-        depth, seg = render(model, data, factors.CAMERA_NAME, a.size)
+        depth, seg = render(model, data, factors.CAMERA_NAME, a.size, env._env)
         for name, mask in object_masks(model, seg).items():
             if mask.sum() < a.min_pixels:
                 continue

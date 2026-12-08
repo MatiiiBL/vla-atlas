@@ -62,6 +62,19 @@ class SweepConfig:
     n_action_steps: int | None = None  # None: the checkpoint's own value
     observation_size: int = 360  # LiberoEnvConfig's default, what lerobot-eval feeds the policy
     max_steps: int | None = None  # None: lerobot's per-suite limit
+    # Safety shield runs only (factor integration.SHIELD_FACTOR): atlas.safety.sim.ShieldSettings fields, e.g.
+    # {"mode": "shield", "margin": 0.02, "gamma": 0.2, "fit": "sphere"}; levels = extrinsic error (degrees).
+    # None (every other run) leaves run.json's config exactly as before this field existed.
+    shield: dict | None = None
+
+
+def config_key(config: dict) -> dict:
+    """A stored or given config for the resume check: `shield` None counts as absent, so runs recorded
+    before that field existed still resume."""
+    d = dict(config)
+    if d.get("shield") is None:
+        d.pop("shield", None)
+    return d
 
 
 def _versions() -> dict[str, str]:
@@ -153,6 +166,8 @@ def make_vector_env(cfg: SweepConfig, level: float, init_state: int) -> LocalVec
             "level": level,
         },
     }
+    if cfg.shield is not None:
+        settings["kwargs"]["shield"] = dict(cfg.shield)
     return LocalVectorEnv(SimConfig.resolve(settings), num_envs=1, task_group=cfg.suite, task_id=cfg.task_id)
 
 
@@ -229,6 +244,8 @@ def run_episode(cfg, level, init_state, repeat, policy, pre, post, env_pre, env_
     instruction = inner.task_description
     factor_info = inner.factor_info
     init_used = inner.atlas_init_state_id()
+    safety = getattr(inner, "safety", None)
+    safety_log = safety.log if safety is not None and cfg.shield is not None else None
     vec.close()
 
     actions = out["action"][0].numpy()
@@ -262,6 +279,12 @@ def run_episode(cfg, level, init_state, repeat, policy, pre, post, env_pre, env_
         "actions": np.round(actions, 4).tolist(),
         "action_names": ["dx", "dy", "dz", "droll", "dpitch", "dyaw", "gripper"],
     }
+    if safety_log is not None:
+        from atlas.safety import pilot
+
+        np.savez_compressed(ep_dir / "safety.npz", **pilot.log_arrays(safety_log))
+        meta["safety"] = pilot.episode_safety(safety_log)
+        meta["safety_mode"] = cfg.shield.get("mode", "shield")
     (ep_dir / "meta.json").write_text(json.dumps(meta))
     return {k: v for k, v in meta.items() if k != "actions"}
 
@@ -291,7 +314,7 @@ def run_sweep(cfg: SweepConfig, run_dir: Path, repo: Path, resume: bool = False,
     header_path = run_dir / "run.json"
     if header_path.exists():
         header = json.loads(header_path.read_text())
-        if header["config"] != asdict(cfg):
+        if config_key(header["config"]) != config_key(asdict(cfg)):
             raise SystemExit(f"config differs from {header_path}; a resumed run must use the same settings:\n"
                              f"  stored: {header['config']}\n  given:  {asdict(cfg)}")
         header.setdefault("sessions", []).append(session)
