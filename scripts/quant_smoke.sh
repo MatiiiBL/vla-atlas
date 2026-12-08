@@ -9,9 +9,9 @@ FT=$HOME/vla-atlas-data/finetune/runs/render/policy
 LOGDIR=$HOME/vla-atlas-data/quantization/smoke
 mkdir -p "$LOGDIR"
 cd "$REPO" || exit 1
-wait_free() {
+wait_free() {  # another Python process holding a policy (shells that merely mention these names do not count)
   while pgrep -f "run_sweep.py|lerobot|atlas.finetune|quant_fidelity.py" | while read -r p; do
-      ps -o command= -p "$p" | head -1; done | grep -q "python"; do
+      ps -o command= -p "$p" | head -1 | awk '{print $1}'; done | grep -q "python"; do
     echo "$(date +%T) another policy process is running; waiting 30 s"; sleep 30
   done
 }
