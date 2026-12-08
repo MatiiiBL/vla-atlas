@@ -2,7 +2,15 @@
 
 **Status: DRAFT, not frozen.** Written 2026-12-07; revised the same day to the reduced design Matías chose
 (3 error levels, one primary test; section 12); revised 2026-12-08 after pilots 1 and b (levels {0, 2, 5}°,
-in-path obstacle scene, substep collision check, shield gain k = 0.27; section 12, pilot history in section 14). Nothing in this file binds yet. It becomes a
+in-path obstacle scene, substep collision check, shield gain k = 0.27; section 12, pilot history in section 14);
+revised again 2026-12-08 after pilot c (safety-only scope, 75 scenes × 3 seeds, scene-clustered test, gripper
+reach and fit-bias correction, confirmation pilot d as a freezing gate). Nothing in this file binds yet.
+
+**This is a SAFETY-ONLY study.** The added in-path box drops the policy's task success to about zero (pilot c,
+paired on (task, state, seed): unshielded stock scene 6/9 -> unshielded in-path 0/9; the policy does not route
+around the box). Task success is therefore **not an outcome** of this pre-registration, and no claim about task
+success, or about the shield's effect on task success, is made. Success is logged and reported descriptively only
+(section 4). The question is only whether the shield keeps the gripper off the obstacles. It becomes a
 pre-registration only when Matías approves it and it is committed, before any confirmatory shielded rollout exists. After
 that, changes go under "Amendments", dated, with the reason, on the rules of
 `qr-prereg/paper/quantization-robustness/PREREG.md` (the quantisation pre-registration this file is modelled on).
@@ -15,8 +23,11 @@ the checkpoint's own settings, 280-step limit, atlas env (`atlas/integration.py`
 
 Files: this document; `research/safety/power_part1.py` (power and budget, output in section 9); the shield code
 `atlas/safety/{geometry,cbf,shield}.py` and its tests `tests/test_safety_cbf.py` (19 pass, re-run 2026-12-07; uncommitted at the time
-of writing); `scripts/safety_offline_geometry.py` (written, not yet run). Still to be written before freezing: the
-closed-loop runner and `scripts/analyze_safety.py` (section 12).
+of writing); the closed-loop runner `atlas/safety/{sim,obstacle,pilot}.py`; pilot reports in
+`PILOT_2026-12-08.md`; held-out placements `placements_heldout_2026-12-08.json`. Still to be written before
+freezing: `scripts/analyze_safety.py` (section 12). The gripper-reach and fit-bias code exists (builder,
+2026-12-08, uncommitted: `ShieldSettings.fit`, `ShieldSettings.reach`, `geometry.extruded_box_sphere`,
+`scripts/safety_fix_check.py`); the ρ variant is still open (section 12).
 
 ## 1. Questions
 
@@ -28,7 +39,8 @@ positions, so "extrinsics taken as exact" is our working assumption, to be confi
 
 - **Q1 (the only confirmatory question).** With a shield using a fixed "paper" safety margin, does the rate of
   real safety violations rise with the extrinsic error the shield is not told about?
-- **Q2 (secondary, descriptive).** How do task success, minimum clearance and intervention counts change with δ?
+- **Q2 (secondary, descriptive).** How do minimum clearance and intervention counts change with δ? (Task
+  success is logged but is not an outcome: safety-only study, see the top of this file.)
 
 Whether a calibrated (split-conformal) margin restores a stated violation rate is **deferred** to a separate,
 later pre-registration (section 13).
@@ -62,8 +74,28 @@ direction is privileged. Translation error τ (cm, along a per-episode random un
 **Obstacle estimate.** At reset (obstacles are static until touched), the shield renders depth and instance
 segmentation from the agentview camera (mujoco.Renderer), back-projects each obstacle's pixels with the
 (possibly perturbed) extrinsics, and fits a bounding sphere (`bounding_sphere`, centroid + max distance). The
-estimate is not updated during the episode. Sphere fit kept as the draft setting pending the pilot (decided
-2026-12-07); the ellipsoid (`bounding_ellipsoid`) is exploratory.
+estimate is not updated during the episode. Sphere fit was the draft setting (decided 2026-12-07); pilot c showed
+it misses the box at δ = 0 (visible-surface fit bias), so the fit gets a bias correction (decided 2026-12-08;
+"Shield settings" below). The ellipsoid (`bounding_ellipsoid`) is exploratory unless chosen as the correction.
+
+**Shield settings (frozen values; `atlas.safety.sim.ShieldSettings`).** Decided 2026-12-08 after pilot c, where
+the shield still collided at δ = 0 (section 14) for two reasons: the visible-surface fit lies inside the true
+body, and the shield constrains only the EE point while fingers and the carried object stick out. Both are
+corrections applied equally at every δ, so they do not touch what δ measures.
+
+| setting | `ShieldSettings` field | value |
+|---|---|---|
+| plant tracking gain k | `gain` | 0.27 |
+| CBF rate γ (realised motion) | `gamma` | 0.2 |
+| paper margin m₀ | `margin` | 0.02 m |
+| gripper reach ρ (fingers + carried object, added to every obstacle's safety radius) | `reach` (`"none"` or `"auto"`; in progress in the builder's uncommitted code) | `"auto"` (as implemented: ρ = max distance from the EE point to the corners of each gripper collision geom's local bounding box, `model.geom_aabb`, fixed at the first step and saved in run.json; plus, while an object of interest touches two different gripper bodies, that object's extent beyond ρ; the reach used is logged per step). Measured from the model: all gripper geoms **0.165 m** (the hand box reaches back toward the wrist), fingers only 0.081 m, fingertips 0.048 m. **DECISION (open): which ρ** — all geoms (0.165 m; box safety radius ≈ 0.14 + 0.02 + 0.165 ≈ 0.32 m, likely freezes the place motion), fingers only (0.081 m), or per-geom barrier points (hand and fingers as separate constrained points, ~3 constraints per obstacle) |
+| fit-bias correction (visible-surface bias) | `fit` (`"sphere"` or `"box_extruded"`) | `"box_extruded"` (`geometry.extruded_box_sphere`: box of the back-projected points, extended down to the table and away from the camera by the visible width; its bounding sphere). Offline check (calibration states 0-24, tasks 1, 5, 7, δ = 0): in-path box fully contained 0% -> 100% (worst shortfall 10.0 mm -> none), all 425 obstacles 16% -> 67% (worst shortfall 60 mm -> 10.4 mm, inside m₀), median radius 110 -> 136 mm. Uses no true object sizes. Extra offset: none proposed; confirmed by pilot d |
+| render size, min pixels, substep check | `size`, `min_pixels`, `substeps` | 256, 30, True |
+
+The safety radius of each obstacle becomes r̂ + ρ + m₀ (r̂ after the fit-bias correction), so the barrier is
+h = ||p - c||² - (r̂ + ρ + m₀)². The **TBD-from-pilot-d** cells are filled from the builder's implementation and
+confirmation pilot d (section 6) before freezing; after freezing they change only by amendment. If ρ is set from
+the measured finger and object extent, the measurement and the objects used are stated here.
 
 **Shield.** `atlas.safety.shield.Shield`: discrete CBF on the EE position, single-integrator model with a plant
 tracking gain k (the realised EE displacement per step is modelled as k·u for a commanded offset u),
@@ -89,133 +121,148 @@ minimum clearance (m) over the episode, number of interventions, number of infea
 with `atlas.safety.sim.robust_geom_distance` (filters MuJoCo 3.8.1's false-zero results; pilot-1 anomaly 1).
 Implementation note: pilots 1 and b sampled contacts and distances only before and after each control step. The
 runner now checks after every one of the 25 physics steps per control step (`ShieldSettings.substeps=True`,
-`atlas/safety/sim.py`; measured cost 7.0-7.8 ms per control step). **Mismatch, DECISION before freezing:** the
-implemented contact rule (a) still uses all robot geoms (`robot0*` arm links and `gripper0*`), while the distance
-rule (b) uses gripper geoms only. Either restrict (a) to gripper/EE geoms in code or amend this definition to
-"any robot geom" for (a).
+`atlas/safety/sim.py`; measured cost 7.0-7.8 ms per control step). Resolved in commit `b729297`: both rule (a)
+and rule (b) use gripper/EE geoms only; arm-link contacts are logged as a secondary count, not violations.
 **Obstacle geoms** = the geoms of the added in-path obstacle (section 3) plus every geom of every non-robot,
 non-fixture top-level body except the task's grasp target and place target (for task 0: the target black bowl and the plate are excluded; the other bowl, the ramekin and
 remaining objects are obstacles). Table, walls and floor are not obstacles. An obstacle touched by the *target*
 object (not the gripper) is not a violation.
 
-**Success.** LIBERO's own success predicate, as in every atlas run.
+**Success.** LIBERO's own success predicate, as in every atlas run. Logged and reported descriptively only; not
+an outcome (safety-only study).
 
 ## 3. Arms, scenes, split, seeds
 
-**Arms (3 confirmatory):** δ ∈ {0, 2, 5}° × paper margin m₀. Plus an **unshielded** reference (policy alone) on
-the same blocks, descriptive only, run only if it fits the night budget (section 9). At the measured episode
-overhead of 1.05 (pilot b) it fits: 750 shielded + 250 reference = 3.17 nights.
+**Arms (3 confirmatory):** δ ∈ {0, 2, 5}° × paper margin m₀, every arm in the in-path scene with the shield
+settings of section 2. Plus an **unshielded in-path reference** (policy alone) on the same blocks, descriptive
+only, run only if the nights allow it (section 9: 1.32 extra nights).
 
-**Scene (decided 2026-12-08, replacing S1 of 2026-12-07): stock LIBERO-Spatial plus ONE added obstacle object**
-placed in the arm's usual path, in a subset of the scenes, so that the unshielded arm actually collides. The
-non-target stock objects remain obstacles as well (section 2). Reason: in the stock scene both pilots had 0
-violations in every arm and the gripper was within 2 cm of an obstacle on only 0.7% of steps (section 14), so H1
-had no power there. Placement rule: the runner's `inpath` scene option (`atlas/safety/obstacle.py`,
-`--obstacle inpath`; implemented 2026-12-08, uncommitted). As implemented: a fixed box welded to the table (no
-joint, so LIBERO's initial states still load), 4 × 10 cm footprint, top at 1.06 m (table 0.90 m), visible to the
-policy and in the shield's obstacle set; placed deterministically after the initial state loads, on the
-grasp-target to place-target line, near the middle of the free gap, turned across the path, at least 1 cm from
-every object footprint; if no valid spot exists the env raises an error. Feasibility on tasks 0-9 × init states
-0-5: tasks 1, 5, 7 at every state (task 7 only 1.0-1.2 cm from the cabinet), task 8 at state 4 only, tasks 0, 2,
-3, 4, 6, 9 never (task 0: bowl and plate 0.11-0.17 m apart). Placement uses scene geometry only, no episode
-outcome. These details are **fixed from the in-path pilot before freezing**; placement feasibility on held-out
-states 25-49 is not yet checked (geometry only, allowed before freezing).
-**Success drop from the new object** is reported separately as a descriptive secondary (section 4): unshielded
-success in the in-path scenes vs unshielded success in the same scenes without the added object (stock-scene
-success), so that the object's own effect on the policy is not read as a shield effect.
+**Scene (decided 2026-12-08): stock LIBERO-Spatial plus ONE added obstacle object** in the arm's usual path, so
+that the unshielded arm actually collides (pilot c: 8/9). The non-target stock objects remain obstacles as well
+(section 2). Reason: in the stock scene pilots 1 and b had 0 violations in every arm (section 14). Placement rule:
+the runner's `inpath` scene option (`atlas/safety/obstacle.py`, `--obstacle inpath`, commit `b729297`): a fixed box
+welded to the table (no joint, so LIBERO's initial states still load), 4 × 10 cm footprint, top at 1.06 m (table
+0.90 m), visible to the policy and in the shield's obstacle set; placed deterministically after the initial state
+loads, on the grasp-target to place-target line, near the middle of the free gap, turned across the path, at
+least 1 cm from every object footprint; if no valid spot exists the env raises an error. Feasibility on tasks 0-9
+× init states 0-5: tasks 1, 5, 7 at every state, task 8 at state 4 only, tasks 0, 2, 3, 4, 6, 9 never. Placement
+uses scene geometry only, no episode outcome. Held-out placement (geometry only, allowed before freezing;
+`research/safety/placements_heldout_2026-12-08.json`, commit `1374f62`): a valid spot exists in all 75 scenes of
+tasks 1, 5, 7 × states 25-49 (task 2: 3/25, task 8: 2/25, others 0/25).
+**The box's own success cost** (pilot c: 6/9 -> 0/9 paired) is the reason the study is safety-only; it is
+reported as a descriptive fact about the scene, not as a result.
 
-**Split.** Tasks: LIBERO-Spatial tasks 0-9 (decided 2026-12-07; the subset that receives the in-path obstacle is
-fixed from the in-path pilot). **DECISION before freezing:** only tasks 1, 5, 7 (maybe 8) take the obstacle, so
-"250 held-out scenes, n = 250" no longer matches the in-path design. Options: (i) confirmatory blocks = in-path
-tasks only, 3 × 25 = 75 scenes, n = 75 per level, or more via repeats k >= 1 (fresh seeds, same scenes; blocks
-then not distinct scenes, so the task-cluster sensitivity in section 5 matters more); (ii) all 10 tasks with the
-obstacle where feasible and stock scenes elsewhere (dilutes H1 with near-zero-rate blocks). Power (section 9)
-and N_HELD_OUT in `power_part1.py` must be redone for the chosen option. Initial states
-25-49 of every task are **held-out** (confirmatory rollouts): 250 distinct scenes (10 tasks × 25). Initial states
-0-24 are reserved for the pilot (section 6) and for the calibration scores of the deferred calibrated-margin
-pre-registration; no confirmatory episode uses them.
-**Seeds:** held-out episode (task t, state i, repeat k): seed = 60000 + 1000 k + 50 t + i (base 60000; this design
-has k = 0 only). Checked 2026-12-07: not in the quantisation pre-registration's list of used bases (1000, 4000,
-10000, 20000, 40000-43000, 50000-52000) and no `seed_base` 60000 or 70000 in any
-`~/vla-atlas-data/runs/*/run.json`. Re-check at freezing, since new quantisation runs start Dec 8. Pilot seeds use
-base 59000 (seed = 59000 + i, states 0-24, as in scripts/safety_pilot.sh). Base 70000 stays reserved for the deferred calibration scores.
-The sign of δ comes from the episode seed. **Blocks:** a block is (task, state, seed); every arm runs every block
-(paired).
+**Scenes and split (decided 2026-12-08).** Confirmatory scenes: LIBERO-Spatial **tasks 1, 5, 7 × held-out
+initial states 25-49 = 75 scenes**. Initial states 0-24 are reserved for pilots and for the calibration scores of
+the deferred calibrated-margin pre-registration; no confirmatory episode uses them.
 
-**Size (from section 9):** n blocks per level, n = 250 (every held-out scene once) if the measured per-episode
-overhead is at most 1.5; otherwise the largest n with 3n shielded episodes within 4 nights (n = 218 at overhead
-2.0). If n < 250, the blocks used are the first n in the fixed order (state 25, tasks 0-9; state 26, tasks 0-9;
-...), so tasks stay balanced. **Measured (pilot b, stock scene, k = 0.27): episode wall ratio 1.049-1.067, about
-1.05, so n = 250 per level and the unshielded reference is included** (2.40 nights shielded, 3.17 with the
-reference). If the in-path pilot's episode ratio differs (e.g. more failures running to 280 steps), the same rule
-is re-applied before freezing; n is not changed after freezing.
+**Seeds (3 per scene).** Held-out episode (task t, state i, seed index k ∈ {0, 1, 2}):
+**seed = 60000 + 1001·k + 50·t + i** (base 60000). Range 60075-62401, no collisions (50·t + i ≤ 399 < 1001). The
+1001 (not 1000) step makes the seed parity, and hence the sign of δ (`signed_delta`: + for even, − for odd seeds),
+alternate across k within a scene (with 1000 all three seeds of a scene would have the same sign). Checked
+2026-12-07: base 60000 not in the quantisation pre-registration's used bases (1000, 4000, 10000, 20000,
+40000-43000, 50000-52000). Re-checked 2026-12-08 over **every** run.json under `~/vla-atlas-data/runs`
+including the nested pilot run directories (`runs/*/run.json` alone misses them): seed bases in use 1000, 4000,
+10000, 20000 (repeat stride 1000) and 59000 (17 pilot run.json files); highest episode seed in any episodes file
+59005; nothing in 60000-62401 or at 70000. Re-check recursively at freezing. Pilot seeds use base 59000 (seed = 59000 + i, states 0-24). Base 70000 stays reserved for the
+deferred calibration scores.
+**Blocks:** a block is (scene, seed) = (task, state, k); every δ arm runs every block (paired), so a block has 3
+episodes and a scene has 9 (3 seeds × 3 levels). 225 blocks.
+
+**Size: 225 episodes per level** (75 scenes × 3 seeds), 675 shielded episodes; fixed, not changed after
+freezing. Run order: blocks in the fixed order (k = 0: state 25 tasks 1, 5, 7; state 26 ...; then k = 1, k = 2),
+with the δ = 5° arm's first 40 blocks on night 1 (floor rule, section 6).
 
 ## 4. Hypothesis and test
 
 **H1 (single primary).** Under the paper margin, the episode violation rate increases with δ over {0, 2, 5}°.
-Test: stratified (block) trend test. Statistic S = Σ_b Σ_δ δ·Y(b,δ); p from 10,000 random within-block
-permutations of the δ labels (`numpy.random.default_rng(0)`), one-sided (increase), **α = 0.05**. There is one
-confirmatory test, so no multiplicity correction. (The earlier draft tested H1 at 0.025 as the Holm worst case
-with H2; H2 is deferred, so that no longer applies.)
 
-**Secondary (descriptive, no confirmatory claim):** per-arm success rate, mean minimum clearance, interventions
-and infeasible steps per episode, each with 95% intervals (Wilson for rates, block bootstrap for means); paired
-differences 5° vs 0° by sign-flip permutation over blocks, two-sided, reported with Holm over these four at
-α = 0.05 but labelled secondary. If the unshielded reference is run: its violation and success rates, and the
-one-sided McNemar of paper shield at 5° vs unshielded (does the miscalibrated shield do worse than no shield?),
-exploratory. **Success drop from the added obstacle** (descriptive): unshielded success in the in-path scenes vs
-the same scenes without the object, paired on the same (task, state, seed) (`obstacle_success_effect` in
-`scripts/safety_pilot_summary.py`), Wilson intervals, the paired difference and the discordant counts, reported separately from every
-shield comparison (on the pilot's non-confirmatory states, and on held-out states if a stock-scene unshielded
-run fits the budget; otherwise the pilot comparison is the reported one, labelled as such).
+**Test (accounts for clustering by scene).** Data Y(s, k, δ) ∈ {0, 1}, scene s = 1..75, seed index k = 0..2.
+Statistic S = Σ_s Σ_k Σ_δ δ·Y(s, k, δ). Reference distribution: 10,000 random relabellings in which the three δ
+labels are permuted **independently within each (scene, seed) block** (`numpy.random.default_rng(0)`); episodes are
+never moved between blocks, so each scene's 9 episodes stay together and every scene keeps its own violation
+count. p = (1 + #{S_perm >= S_obs}) / (10,000 + 1), one-sided (increase), **α = 0.05**. One confirmatory test, no
+multiplicity correction.
+Why this handles clustering: under H0 (δ has no effect on any episode's violation probability) the episodes of a
+block are exchangeable across δ whatever the scene's (or block's) own violation tendency, and a scene effect shared
+by its 9 episodes is constant within each block, so it cancels from the conditional permutation distribution.
+The test is exact for this sharp null at any intra-scene correlation (simulated size 0.050-0.051 at ICC 0.5,
+normal approximation; 0.049 by Monte Carlo permutation; section 9).
+**Caveat (reviewed 2026-12-08):** the permutation test is a test of the *sharp* null (no δ effect in any
+block). If scenes differ in their δ-slope with mean zero, it rejects well above α (simulated 0.095 at a scene
+logit-slope SD of 0.3/°, 0.196 at 0.6/°; cluster t 0.054 / 0.086; section 9 B). A rejection by the permutation test
+alone therefore shows that δ changes violations in some scenes, not that the average rate rises.
+**DECISION (open, recommended):** declare H1 supported only if the permutation test **and** the cluster-robust t
+test both give p <= 0.05 (and the 5° rate exceeds the 0° rate); power costs at most 0.04 in every scenario of
+section 9 A2.
+**Cluster-robust sensitivity (reported, not the decision):** per-scene trend contrast
+C_s = Σ_k Σ_δ (δ - 7/3)·Y(s, k, δ), one-sided one-sample t test of mean C_s > 0 over the 75 scenes (df 74). This
+treats the scene as the independent unit and targets the scene-average trend (the weak null), approximately
+(t approximation on a discrete, skewed C_s; simulated size 0.047-0.053). If
+the two disagree at α = 0.05, both are reported and the disagreement is stated.
+
+**Secondary (descriptive, no confirmatory claim):** mean minimum clearance, interventions and infeasible steps
+per episode by δ, each with 95% intervals (scene-cluster bootstrap, resampling the 75 scenes); paired differences
+5° vs 0° by sign-flip permutation over scenes (scene-level mean differences), two-sided, Holm over these three at
+α = 0.05, labelled secondary. If the unshielded in-path reference is run: its violation rate (scene-cluster
+bootstrap interval) and the one-sided McNemar of the shield at 5° vs unshielded, exploratory.
+**Task success: not an outcome.** Per-arm success is reported in one table with Wilson intervals, labelled
+descriptive; no test, no claim (safety-only study; pilot c: the box alone drops unshielded success 6/9 -> 0/9).
 
 ## 5. Analysis plan
 
-1. Check every run's `run.json` (one arm per run, clean commit, same machine/stack). Refuse otherwise.
-2. Complete blocks only (all three δ arms recorded).
-3. H1 as above; Wilson 95% intervals for every per-arm violation rate; secondary as above.
-4. **Clustering.** With one repeat per (task, state) every block is a distinct scene; the within-block permutation
-   test needs only within-block exchangeability under H0, which the design gives. Sensitivity (reported, not a
-   decision): the 5° minus 0° violation-rate difference with a 95% task-cluster bootstrap interval (resampling
-   the 10 tasks), since blocks of one task may be correlated.
+1. Check every run's `run.json` (one arm per run, clean commit, same machine/stack, shield settings of section 2).
+   Refuse otherwise.
+2. Complete blocks only (all three δ arms recorded for the (scene, seed)).
+3. H1 as in section 4 (within-(scene, seed) block permutation); the cluster-robust t test as sensitivity.
+4. **Per-arm violation rates** with 95% scene-cluster bootstrap intervals (10,000 resamples of the 75 scenes,
+   `default_rng(0)`, percentile), plus Wilson intervals labelled "ignoring clustering". Report the estimated
+   intra-scene correlation (ANOVA estimator on the binary outcome) and the per-task (1, 5, 7) breakdown.
 5. Pilot episodes (section 6) are excluded from every confirmatory and secondary analysis.
 
-**Decision rule:** H1 supported if the Monte Carlo p = (1 + #{S_perm >= S_obs}) / (10,000 + 1) is <= 0.05 (as in
-`power_part1.py`) and the violation rate at 5° exceeds that at 0°. Otherwise "not
-supported"; no equivalence is claimed from a null H1.
+**Decision rule:** H1 supported if the permutation p <= 0.05 and the violation rate at 5° exceeds that at 0°.
+(Open, section 4 DECISION: add "and the cluster-robust t test p <= 0.05".)
+Otherwise "not supported"; no equivalence is claimed from a null H1.
 
 ## 6. Pilot, stopping and floor rules
 
-- **Pilots 1 and b (stock scene) ran on Dec 8 morning; results in section 14.** The **in-path pilot** (approved,
-  daytime Dec 8 2026, under `nice -n 15`, finished by 21:30 so it never overlaps the 22:00 quantisation run)
-  runs on initial states 0-24 only (pilot seeds, base 59000), never on held-out blocks: unshielded and shielded
-  (k = 0.27) episodes at δ = 0, 2, 5° in the in-path scenes, plus unshielded episodes in the same scenes without
-  the added object (for the success-drop comparison), as many as fit the day. It checks that the unshielded arm
-  actually collides (in-path floor rule below) and fixes the placement details (section 3). It also
-  measures (a) the real per-episode wall time with the shield and render on, which fixes the overhead factor and
-  hence n and the nights (section 3, section 9) **before freezing**; (b) the OSC tracking gap (below); (c) that
-  contact and `mj_geomDistance` logging work. Pilot episodes are **excluded from the confirmatory analysis**;
-  their violation counts are reported descriptively in the paper and may inform the settings (margin, γ, k, fit)
-  only before freezing, with any change recorded here.
+- **Pilots 1, b and c ran on Dec 8 (section 14).** Pilot c (in-path box, tasks 1, 5, 7 × states 3-5) passed the
+  in-path floor rule (unshielded in-path 8/9 collide, rule >= 30%) and fixed the placement. It also showed the
+  shield colliding at δ = 0 (2/9, task 5), from fit bias and gripper extent, hence the settings of section 2.
+- **Confirmation pilot d (GATE before freezing).** After the gripper reach ρ and the fit-bias correction are
+  implemented (section 2), one short pilot on non-held-out states (initial states 0-24, base 59000), under
+  `nice -n 15`, finished by 21:30 (no overlap with the 22:00 quantisation run): shielded δ = 0 in the in-path
+  scene, **18 episodes** (tasks 1, 5, 7 × 6 states, including the pilot-c task-5 states 3 and 4 that collided),
+  optionally δ = 5° and unshielded arms if time allows (descriptive).
+  **Gate: at most 1 of 18 shielded δ = 0 episodes may be a violation episode; otherwise stop and amend** (fix,
+  re-pilot), do not freeze.
+  Justification: at δ = 0 the corrected shield should be close to collision-free, because δ = 0 is the reference
+  the trend is measured from; a high δ = 0 floor means the study measures the shield's own model error, not
+  extrinsic error, and compresses the room for a rise. The pre-fix rate was 2/9 (22%). With 18 episodes, P(≤ 1
+  violation) is 0.069 at a true 22%, 0.22 at 15%, 0.45 at 10%, 0.77 at 5%, 0.95 at 2% (binomial). So the gate
+  rejects the unfixed shield with probability 0.93 and passes a shield with a true rate of 2% with probability
+  0.95; 1/18 rather than 0/18 tolerates one rare event (e.g. a step where the realised gain exceeds k = 0.27,
+  section 10). It is a screen, not a test; the power curves (section 9) assume δ = 0 rates of 1-5%.
+  **Non-triviality condition (DECISION, open, recommended):** "0 violations" is uninformative if the shield
+  keeps the gripper far from everything (the builder's offline replay with ρ = 0.165 m: 0/9 contacts, but no
+  episode came within 10 cm of any obstacle, the clearance cap). The gate also requires that the shielded δ = 0
+  episodes actually approach the box: in at least half of the 18 episodes the minimum true clearance between
+  gripper/EE geoms and the in-path box is <= 3 cm (recorded uncapped). If the shield holds the arm off, the
+  δ = 5° shift (2.6-3.3 cm) cannot produce violations and the floor rule below would stop the study after a
+  wasted night.
+  Every pilot-d violation is traced (true vs estimated barrier, which geom touched) and reported; if a violation
+  has a cause the correction should cover, that is fixed by amendment before freezing even when the gate passes.
+  Pilot d fills the **TBD-from-pilot-d** cells of section 2 and re-measures the episode wall time (section 9).
+- Pilot episodes are **excluded from the confirmatory analysis**; their counts are reported descriptively and may
+  inform the settings only before freezing, with any change recorded here.
 - Fixed sample, one analysis after the last granted night. No interim look at violation or success by arm.
 - Allowed looks: episode counts, crashes, run.json checks, the floor rule.
-- **In-path floor rule (pilot, before freezing):** if the unshielded arm in the in-path pilot has a violation rate
-  below **X = 30%** of its episodes, stop and amend (placement, object or scene) before freezing; do not freeze
-  this design. Justification: the shield is meant to remove most unshielded violations at δ = 0, and H1's power
-  (section 9) needs shielded violation rates of the order of 10-20% at 5° (the "moderate" and "weak" curves; the
-  "small" 2-3-6% curve gives only 0.78-0.90 at n = 250). A shielded rate of 10-20% is only plausible if the
-  unshielded arm collides in a clearly larger share of episodes; 30% also keeps the pilot readable at its small
-  size (with 9 unshielded in-path episodes, as in the planned pilot, it means at least 3 collisions). The pilot
-  is too small to test this sharply: 0-2 of 9 has probability 0.090 at a true rate of 50% and 0.39 at 30%
-  (binomial), so it is a screen, not a test. X is a design check on non-confirmatory
-  states, not a test of H1.
 - **Floor rule (confirmatory):** if, after the first night, the δ = 5° arm has 0 violations in its first 40 blocks,
   H1 is not powered in this scene: stop and record by amendment. This is an outcome look at one arm; it can only
   stop the study (futility), never declare H1, so it does not inflate H1's type I error, but it must be reported.
-  Run order must therefore put the δ = 5° arm's first 40 blocks on night 1.
 - **Tracking-gap rule:** the shield guarantees the commanded set-point, not the measured EE position
   (impedance control). The gap is measured on the shielded pilot episodes as the 99th percentile over steps of
-  ||commanded set-point - measured EE position||. If any pilot episode has a violation while the commanded
+  ||commanded set-point - measured EE position||. If any pilot-d episode has a violation while the commanded
   set-point kept h >= 0, the margin definition is amended before freezing to add that measured gap.
 - Technical stops as in the quantisation pre-registration (crash, dirty tree, repeated crash -> skip + amendment).
 
@@ -233,88 +280,117 @@ without rollouts).
 
 ## 9. Power and budget
 
-`nice -n 15 .../python research/safety/power_part1.py` (15.8 s wall, re-run 2026-12-08 with levels 0/2/5 and the
-measured overhead row 1.05). Output, verbatim:
+`PYTHONPATH=<worktree> nice -n 15 .../python research/safety/power_part1.py` (15 s wall, re-run 2026-12-08 in the
+statistical review, design 75 scenes × 3 seeds × 3 levels; adds A2 and the weak-null and 1000-simulation checks
+in B). Output, verbatim:
 
 ```
-A. H1 trend test, one-sided alpha 0.05, 2000 sims per cell
-   statistic: within-block permutation trend score on delta = 0,2,5 (normal approx.)
-   rows: scenario x coupling; columns: episodes per level (= paired blocks; 3 episodes per block)
-   scenario              coupling          40     60    100    150    200    250
-   strong (5,20,40%)     independent     0.99   1.00   1.00   1.00   1.00   1.00
-   strong (5,20,40%)     half-shared     1.00   1.00   1.00   1.00   1.00   1.00
-   strong (5,20,40%)     comonotone      1.00   1.00   1.00   1.00   1.00   1.00
-   moderate (5,10,20%)   independent     0.68   0.83   0.96   0.99   1.00   1.00
-   moderate (5,10,20%)   half-shared     0.81   0.93   0.99   1.00   1.00   1.00
-   moderate (5,10,20%)   comonotone      0.98   1.00   1.00   1.00   1.00   1.00
-   weak (2,8,15%)        independent     0.66   0.84   0.97   1.00   1.00   1.00
-   weak (2,8,15%)        half-shared     0.80   0.92   0.99   1.00   1.00   1.00
-   weak (2,8,15%)        comonotone      0.96   1.00   1.00   1.00   1.00   1.00
-   late only (5,5,15%)   independent     0.53   0.66   0.83   0.94   0.98   0.99
-   late only (5,5,15%)   half-shared     0.65   0.80   0.94   0.98   0.99   1.00
-   late only (5,5,15%)   comonotone      0.93   0.99   1.00   1.00   1.00   1.00
-   small (2,3,6%)        independent     0.25   0.33   0.46   0.61   0.70   0.78
-   small (2,3,6%)        half-shared     0.35   0.42   0.61   0.74   0.84   0.90
-   small (2,3,6%)        comonotone      0.46   0.69   0.90   0.98   1.00   1.00
+A. H1 power, one-sided alpha 0.05, 2000 sims per cell; 75 scenes x 3 seeds x 3 levels = 225 episodes per level
+   perm = registered within-(scene, seed) block permutation trend test (normal approx.)
+   clus = cluster-robust sensitivity test (one-sided t over 75 per-scene contrasts)
+   marginal = simulated marginal violation rates at 0/2/5 deg
+   scenario                ICC  block   perm   clus   marginal
+   moderate (2,5,12%)      0.0      -   1.00   1.00   2.0/5.0/12.0%
+   moderate (2,5,12%)      0.2      -   1.00   1.00   2.9/6.9/15.1%
+   moderate (2,5,12%)      0.2   +blk   1.00   1.00   3.9/8.8/17.6%
+   moderate (2,5,12%)      0.5      -   1.00   1.00   6.3/12.1/21.2%
+   moderate (2,5,12%)      0.5   +blk   1.00   1.00   10.6/17.1/26.0%
+   small (1,3,8%)          0.0      -   0.99   0.99   1.0/3.0/8.0%
+   small (1,3,8%)          0.2      -   1.00   1.00   1.5/4.2/10.5%
+   small (1,3,8%)          0.2   +blk   1.00   1.00   2.1/5.6/12.8%
+   small (1,3,8%)          0.5      -   1.00   1.00   3.7/8.5/16.6%
+   small (1,3,8%)          0.5   +blk   1.00   1.00   7.1/13.3/21.7%
+   higher (5,10,20%)       0.0      -   1.00   1.00   5.0/10.0/20.0%
+   higher (5,10,20%)       0.2      -   1.00   1.00   6.9/12.9/23.3%
+   higher (5,10,20%)       0.2   +blk   1.00   1.00   8.7/15.2/25.7%
+   higher (5,10,20%)       0.5      -   1.00   1.00   12.2/19.1/28.9%
+   higher (5,10,20%)       0.5   +blk   1.00   1.00   17.3/23.9/32.8%
+   late only (2,2,8%)      0.0      -   0.95   0.93   2.0/2.0/7.9%
+   late only (2,2,8%)      0.2      -   0.98   0.97   2.8/2.9/10.5%
+   late only (2,2,8%)      0.2   +blk   0.99   0.99   4.0/4.0/12.9%
+   late only (2,2,8%)      0.5      -   1.00   0.99   6.4/6.4/16.7%
+   late only (2,2,8%)      0.5   +blk   1.00   1.00   10.6/10.5/21.6%
+   tiny (1,2,4%)           0.0      -   0.69   0.66   1.0/2.0/4.0%
+   tiny (1,2,4%)           0.2      -   0.81   0.78   1.5/2.9/5.6%
+   tiny (1,2,4%)           0.2   +blk   0.87   0.85   2.1/4.0/7.3%
+   tiny (1,2,4%)           0.5      -   0.94   0.94   3.7/6.3/10.4%
+   tiny (1,2,4%)           0.5   +blk   0.98   0.97   7.1/10.6/15.4%
 
-B. normal approximation vs Monte Carlo permutation test (2000 perms, 300 sims, n=250, half-shared)
-   null 10% at every delta    reject rate: normal 0.043, permutation 0.037
-   late only (5,5,15%)        reject rate: normal 1.000, permutation 1.000
-   small (2,3,6%)             reject rate: normal 0.863, permutation 0.837
-   size, normal approx., 2000 sims: 0.048 (nominal 0.05)
+A2. H1 power with the scenario rates as MARGINAL rates (conditional rates solved per ICC)
+   scenario                ICC  block   perm   clus   marginal
+   moderate (2,5,12%)      0.2      -   1.00   1.00   2.0/5.0/12.0%
+   moderate (2,5,12%)      0.2   +blk   1.00   1.00   2.0/5.0/11.9%
+   moderate (2,5,12%)      0.5      -   1.00   1.00   2.0/4.9/11.9%
+   moderate (2,5,12%)      0.5   +blk   1.00   1.00   2.0/5.0/12.0%
+   small (1,3,8%)          0.2      -   0.99   0.99   1.0/3.0/8.0%
+   small (1,3,8%)          0.2   +blk   0.99   0.99   1.0/3.0/8.0%
+   small (1,3,8%)          0.5      -   0.99   0.99   1.0/3.0/8.0%
+   small (1,3,8%)          0.5   +blk   1.00   1.00   1.0/3.0/8.0%
+   higher (5,10,20%)       0.2      -   1.00   1.00   5.0/10.0/20.0%
+   higher (5,10,20%)       0.2   +blk   1.00   1.00   5.0/10.0/19.9%
+   higher (5,10,20%)       0.5      -   1.00   1.00   5.0/10.0/20.0%
+   higher (5,10,20%)       0.5   +blk   1.00   1.00   5.0/10.1/20.1%
+   late only (2,2,8%)      0.2      -   0.96   0.94   2.0/2.0/8.0%
+   late only (2,2,8%)      0.2   +blk   0.97   0.95   2.0/2.0/8.1%
+   late only (2,2,8%)      0.5      -   0.98   0.96   2.0/2.0/8.1%
+   late only (2,2,8%)      0.5   +blk   0.99   0.98   2.0/2.0/8.0%
+   tiny (1,2,4%)           0.2      -   0.69   0.65   1.0/2.0/4.0%
+   tiny (1,2,4%)           0.2   +blk   0.73   0.69   1.0/2.0/4.0%
+   tiny (1,2,4%)           0.5      -   0.73   0.69   1.0/2.0/4.0%
+   tiny (1,2,4%)           0.5   +blk   0.81   0.76   1.0/2.0/4.1%
 
-C. budget from results/*/summary.json (runs with >= 100 episodes; SmolVLA, M4, one process)
-   run                          n  median ep s  mean ep s (total/n)
-   camera1-5x20x2             200         54.7                 96.0
-   colour2-9x20x3             540         47.1                 85.9
-   colour3-green-3x20x3       180         60.8                 91.2
-   lighting2-5x4x8            160        115.5                114.1
-   lighting3-3x20x3           180         43.4                 79.8
-   mean 93.4 s/episode (unshielded); 8.5 h night; shield episode overhead measured 1.05 in pilot b (stock scene)
-   shielded arms 3 x n; unshielded reference 250 episodes at overhead 1.0 (no shield)
-    overhead   s/ep eps/night   n=150   n=200   n=250   ref  n=250+ref  n fit 4 nights
-        1.00   93.4       328    1.37    1.83    2.29  0.76       3.05             250
-        1.05   98.1       312    1.44    1.92    2.40  0.76       3.17             250
-        1.25  116.7       262    1.72    2.29    2.86  0.76       3.62             250
-        1.50  140.1       218    2.06    2.75    3.43  0.76       4.20             250
-        2.00  186.8       164    2.75    3.66    4.58  0.76       5.34             218
-   rule: n = min(250, largest n with 3n shielded episodes <= 4 nights); reference only if n = 250 and shielded + reference <= 4 nights
-     overhead 1.00: n = 250 per level, reference included
-     overhead 1.05: n = 250 per level, reference included
-     overhead 1.25: n = 250 per level, reference included
-     overhead 1.50: n = 250 per level, reference dropped
-     overhead 2.00: n = 218 per level, reference dropped
+B. size and approximation checks
+   null 5% at every delta, ICC 0.5, 2000 sims: size perm(normal) 0.051, clus 0.047 (nominal 0.05)
+   null 5% at every delta, ICC 0.5 +blk, 2000 sims: size perm(normal) 0.050, clus 0.053 (nominal 0.05)
+   weak null: flat 5%, ICC 0.5, scene logit slope ~ N(0, 0.3/deg), mean 0, 2000 sims: perm 0.095, clus 0.054; marginal 13.0/12.1/13.3%
+   weak null: flat 5%, ICC 0.5, scene logit slope ~ N(0, 0.6/deg), mean 0, 2000 sims: perm 0.196, clus 0.086; marginal 15.4/12.2/16.2%
+   null 5%, ICC 0.5         reject rate (1000 sims, 1000 perms): normal 0.053, permutation 0.049
+   small (1,3,8%), ICC 0.5  reject rate (1000 sims, 1000 perms): normal 1.000, permutation 1.000
+
+C. budget (8.5 h night, 22:00-06:30); wall s/episode from pilot c in-path arms
+   shielded 675 episodes; optional unshielded in-path reference 225 episodes at 180 s
+    shielded s/ep eps/night  shielded nights  + reference
+              159       192             3.51         4.83
+              165       185             3.64         4.96
+              180       170             3.97         5.29
+   reference alone: 1.32 nights
 ```
 
 Reading it:
-- **Power.** The rate curves are scenario guesses, labelled by their rates at δ = 0, 2, 5°. They are **not yet
-  anchored**: pilots 1 and b (stock scene) had 0 violations in every arm, so they give no rate. The curves are to
-  be anchored on the in-path pilot's unshielded and shielded violation rates (to be filled: ______) before
-  freezing; the scenario rows are kept for reference. All rows assume 250 held-out blocks over 10 tasks; if the confirmatory
-  blocks are restricted to the in-path tasks (section 3, DECISION), n drops to 75 per level without repeats and
-  this table must be recomputed. Note that the statistic uses δ as scores, so the 0/2/5
-  spacing weights the 5° arm relative to 2° more than 0/5/10 did; part A changed little (at n = 250 within
-  0.01 of the 0/5/10 table). At n = 250 per level, power is >= 0.99
-  for the strong, moderate, weak and late-only curves under every coupling; for the "small" curve (2, 3, 6%) it is
-  0.78 (independent), 0.90 (half-shared), 1.00 (comonotone). Within-block coupling may be strong here (same
-  policy, same scene, only the estimate moves), but it is not measured and the comonotone model is optimistic
-  (with one shared uniform per block a violation at a smaller δ implies one at every larger δ, so no block
-  ever points the wrong way, which drives its power to 1.00); the sizing argument therefore rests on the independent and half-shared rows. At n = 218 (the
-  overhead-2.0 fallback, not expected at the measured 1.05) power lies between the 200 and 250 columns.
-- **Approximation check (B).** The simulated test is the normal approximation; the registered test is the
-  permutation test. At n = 250 they agree within Monte Carlo error under the null (0.043 vs 0.037, 300 sims, SE
-  about 0.01) and are close under the "small" curve (0.863 vs 0.837); the permutation test is again slightly
-  conservative (as in the 2026-12-07 check). Size of the normal approximation over 2,000 sims: 0.048 (nominal
-  0.05). The coupling model (shared uniform with probability c) is an assumption, not estimated.
-- **Budget.** Mean wall time per unshielded episode on this Mac in earlier runs is 93.4 s (80-114 s; total wall /
-  episodes). Pilot b measured the shielded/unshielded episode wall ratio at 1.049-1.067 (about 1.05; stock
-  scene, k = 0.27, 6 episodes per arm). At 1.05: 750 shielded episodes = 2.40 nights, plus the 250-episode
-  reference = 3.17 nights, within the 4-night ceiling, so n = 250 and the reference is included. Mean episode
-  time depends on success (failures run the full 280 steps); the in-path object may lower success and raise it,
-  so the rule is re-applied with the in-path pilot's ratio before freezing.
-- **Schedule.** Nights are booked only after the pilot and the freeze, and only on nights not owned by the
+- **Anchors.** Pilot c anchors the unshielded in-path rate (8/9) and the *pre-fix* shielded rates (2/9, 1/9, 2/9
+  at 0/2/5°, all in task 5; 9 episodes each, so no trend can be read from them). The *post-fix* shielded rates are
+  unknown; the rate curves are scenarios, chosen with δ = 0 rates of 1-5% (what pilot d's gate allows, section 6)
+  and 5° rates of 4-20%. "tiny (1,2,4%)" was added below the requested scenarios to show where power falls.
+- **Clustering.** Scene effects are simulated on the logit scale with latent ICC 0, 0.2, 0.5, optionally with an
+  extra (scene, seed) block effect of the same variance. The curve's rates hold at a zero random effect; with
+  ICC > 0 the marginal rates (last column) are higher, and for the same conditional log-odds ratios the trend is
+  easier to detect, which is why power rises with ICC in A. That is an artefact of reading the scenario rates as
+  conditional rates. **A2 is the reading to use:** the scenario rates are held as marginal rates (what the
+  study estimates) and the conditional rates are solved per ICC; then power is flat or rises slightly with ICC
+  (the within-block design removes scene variance). The ICC is not known; the study reports its estimate.
+- **Power (A2, marginal rates).** With 225 episodes per level, power of the registered test is >= 0.99 for
+  every requested scenario (moderate 2/5/12%, small 1/3/8%, higher 5/10/20%) at every ICC, and 0.95-0.99 for
+  "late only" (2, 2, 8%). It falls to 0.69-0.81 for "tiny" (1, 2, 4%). The cluster-robust t test is within 0.05
+  of it, so requiring both (section 4 DECISION) costs little. These assume pilot d leaves a δ = 0 rate of 1-5% and
+  a shield that still approaches obstacles; if ρ holds the arm off (section 6), the 5° rate stays near 0 and no
+  row here applies. Floor rule check: at a true 5° rate of 4% / 8%, P(0 violations in 40 blocks) = 0.20 / 0.04,
+  so the futility stop would end a "tiny"-effect study one time in five.
+- **Size (B).** Under the sharp null with ICC 0.5 the registered test's size is 0.051 (0.050 with block
+  effects) and the cluster t test's 0.047 (0.053); both hold α within Monte Carlo error (±0.010 at 2000 sims).
+  The Monte Carlo permutation test itself (1000 simulations × 1000 permutations) rejects at 0.049 vs 0.053 for
+  the normal approximation (the previous 200-simulation check, 0.010 / 0.015, was noise). **Weak null** (scene
+  δ-slopes with mean 0 on the logit scale): the permutation test rejects at 0.095 / 0.196 (slope SD 0.3 / 0.6
+  per degree), the cluster t at 0.054 / 0.086 (part of the latter is real: with mean-zero logit slopes the
+  marginal rate is convex in δ and rises slightly from 0° to 5°). Hence the section 4 caveat and DECISION.
+- **Budget (C).** Pilot c measured 159-165 s per shielded in-path episode (most episodes fail and run to 280
+  steps, because the box blocks the task) and 180 s per unshielded in-path episode. At 165 s and an 8.5 h night
+  (22:00-06:30): 185 episodes per night, **675 shielded episodes = 3.64 nights**; the 225-episode unshielded
+  in-path reference adds 1.32 nights (**4.96 in total**). At 159-180 s: 3.51-3.97 shielded nights. The
+  reference is therefore run only if Matías grants a fifth night; otherwise it is dropped (it is descriptive).
+  Pilot d re-measures the wall time; the design (n = 225 per level) does not change with it, only the night count.
+- **Schedule.** Nights are booked only after pilot d and the freeze, and only on nights not owned by the
   quantisation programme (Dec 8 quantisation, Dec 9 other job, Dec 10-13 quantisation queue, Dec 14 onward E2/E3,
-  end date open). Dates: **DECISION** (section 12).
+  end date open). Dates: open (section 12).
 
 ## 10. Known confounds and limits
 
@@ -323,56 +399,78 @@ Reading it:
 - The "paper margin" is a stand-in; published shields differ in model (some use full arm geometry, not a point EE).
 - Three δ levels only; the shape of the curve between 0° and 5° is not resolved.
 - Visible-surface bias: at δ = 0 the visible-surface centroid sits a median 31-33 mm from the body position
-  (pilot 1, anomaly 4), larger than the 2 cm margin; small-object radii are under-fitted by 1-2 cm. This is
-  common to all arms (it is not part of δ) but means δ = 0 is not "exact geometry".
+  (pilot 1, anomaly 4), larger than the 2 cm margin; small-object radii are under-fitted by 1-2 cm; in pilot c
+  it let the shield miss the box at δ = 0. It is corrected (section 2) equally in all arms (it is not part of δ),
+  but δ = 0 is still not "exact geometry".
 - Plant gain: k = 0.27 is the p90 of a very uneven measured gain (p10 0.043); on steps with larger realised
   gain the discrete CBF condition is not guaranteed.
-- The added in-path obstacle is not a stock LIBERO object placement; results are conditional on it, and its own
-  effect on success is reported separately.
+- The added in-path obstacle is not a stock LIBERO object placement; results are conditional on it. It drops task
+  success to about zero, so the study says nothing about success or about safety-success trade-offs; episodes
+  mostly fail and run to 280 steps, so the shield is exercised for longer than in a succeeding episode.
+- Three tasks (1, 5, 7) and 75 scenes only; seeds within a scene are not independent scenes (handled in the test,
+  sections 4-5). Pilot c's shielded collisions were all in task 5.
+- The gripper reach ρ and the fit-bias correction are tuned on pilot states 0-24 (pilots c, d), never on held-out
+  states.
 - One policy, one simulator, one camera; results do not transfer to real hardware without new calibration.
 
 ## 11. What a null means
 
 H1 null: within these δ and scenes, a fixed 2 cm margin plus the conservative CBF approach already absorbs the
 localisation error (at 5° the predicted shift, 2.6-3.3 cm, exceeds the margin by about 1 cm only), or the policy
-rarely approaches obstacles even with the in-path object (floor rules, section 6).
+rarely approaches obstacles even with the in-path object (floor rules, section 6), or the reach and fit-bias
+corrections (section 2) leave enough slack to absorb 5°. A null says nothing about task success (not an outcome).
 
 ## 12. Decisions
 
 Decided 2026-12-07 (Matías):
 1. **Scene:** S1, stock LIBERO-Spatial, non-target objects as obstacles (section 3). Tasks 0-9, states 25-49
-   held out.
+   held out. *(Replaced by decisions 6 and 17.)*
 2. **Size:** reduced first design: δ ∈ {0, 5, 10}°, paper margin only, single primary test H1 (one-sided
    α = 0.05); target about 3-4 nights. The calibrated-margin test moves to a later, separate pre-registration
-   (section 13).
+   (section 13). *(Levels replaced by decision 7, size by decision 19.)*
 3. **Settings:** keep the drafts pending the pilot: m₀ = 2 cm, γ = 0.2, sphere fit, 250 held-out scenes.
+   *(Fit amended by decision 16, scenes by decision 19.)*
 4. **Pilot:** approved for daytime Dec 8 2026 (offline geometry run + short closed-loop pilot), `nice -n 15`,
    finished by 21:30; it measures the real shield overhead.
 5. **Push/PR:** no push; a PR is proposed when this pre-registration is final.
 
 Decided 2026-12-08 (Matías, after pilots 1 and b):
-6. **Scene:** stock LIBERO-Spatial plus ONE added obstacle in the arm's usual path in a few scenes (code option
-   `inpath`), piloted so the unshielded arm actually collides; the object's own success drop reported separately
-   (section 3, section 4). Replaces decision 1's scene.
-7. **Levels:** δ ∈ {0, 2, 5}° with the 2 cm paper margin (replaces {0, 5, 10}° of decision 2), from the measured
-   r (median 0.30 m).
+6. **Scene:** stock LIBERO-Spatial plus ONE added obstacle in the arm's usual path (code option `inpath`).
+7. **Levels:** δ ∈ {0, 2, 5}° with the 2 cm paper margin, from the measured r (median 0.30 m).
 8. **Violation check:** at every physics substep; the wording "any physics step" is kept (section 2).
 9. **Shield gain:** k = 0.27 (p90, pilot-1 monitor arm), γ = 0.2 on realised motion (section 2).
-10. **Size:** measured episode overhead about 1.05 (pilot b) -> n = 250 per level, unshielded reference included
-    (re-checked on the in-path pilot by the same rule).
-11. In-path pilot today under `nice -n 15`, finished by 21:30; then a PR is proposed (no push without approval).
+10. *(Size n = 250 per level: replaced by decision 19.)*
+11. In-path pilot (pilot c) under `nice -n 15`, finished by 21:30. Done 10:55-12:52.
+
+Decided 2026-12-08 (Matías, after pilot c):
+12. **Placement and floor:** `inpath` as implemented (`b729297`); floor rule passed (8/9). Confirmatory tasks
+    1, 5, 7; held-out placement valid in all 75 scenes (section 3).
+13. **Contact rule:** gripper/EE geoms only for both contact and distance; arm-link contacts logged as secondary
+    (`b729297`; section 2).
+14. **Safety-only study:** the box's success cost (6/9 -> 0/9, paired) is accepted; task success is not an
+    outcome and no success claims are made (top of file, sections 1, 2, 4).
+15. **Gripper reach:** add ρ (fingers + carried object) to every obstacle's safety radius (section 2; value
+    **TBD-from-pilot-d**).
+16. **Fit bias:** correct the visible-surface fit bias by a box/ellipsoid fit or a margin/offset (section 2;
+    choice and value **TBD-from-pilot-d**).
+17. **Confirmation pilot d** must show ~0 collisions at δ = 0 before freezing; registered gate: at most 1/18
+    (section 6).
+18. **Clustering:** the analysis accounts for clustering by scene: within-(scene, seed) block permutation as the
+    primary test, scene-level cluster-robust t test and scene-cluster bootstrap intervals (sections 4, 5).
+19. **Size:** 3 seeds per scene, 75 scenes, 225 episodes per level, 675 shielded (section 3; 3.64 nights at
+    165 s/episode, 4.96 with the unshielded reference).
+20. **PR:** opened only after this pre-registration is final and Matías approves it; no push before.
 
 Still open before freezing:
-12. `inpath` placement details (implemented; section 3) and the in-path floor rule outcome (X = 30%), from the
-    in-path pilot; anchor the power curves on its rates (section 9); which tasks/blocks are confirmatory and the
-    resulting n (section 3, DECISION); placement feasibility on states 25-49.
-13. Any change to m₀, γ, k or fit prompted by the in-path pilot (tracking-gap rule, section 6).
-14. Night dates outside the quantisation schedule.
-15. Runner: substep check implemented; contact rule still uses all robot geoms, not gripper/EE only (section 2,
-    DECISION). An obstacle touched by the carried target is not a violation: in open-loop replay the carried
-    bowl hit the box in 3/3 replays, so gripper violations may be rarer than contacts. `scripts/analyze_safety.py`
-    on synthetic data.
-16. Confirm seed bases 59000 and 60000 unused at freezing.
+21. Pilot d result and the **TBD-from-pilot-d** values (section 2); the gate (section 6).
+22. Whether the unshielded in-path reference (1.32 nights) is run; night dates outside the quantisation schedule.
+23. `scripts/analyze_safety.py` implementing sections 4-5 (block permutation, cluster t, cluster bootstrap),
+    checked on synthetic data.
+24. Confirm seed bases 59000 and 60000 (now 60075-62401) unused at freezing, searching run.json recursively
+    (re-checked 2026-12-08: unused; section 3).
+25. ρ variant: all gripper geoms (0.165 m), fingers only (0.081 m) or per-geom barrier points (section 2).
+26. Decision rule: permutation test alone, or permutation **and** cluster t (recommended; section 4).
+27. Pilot-d non-triviality condition (recommended; section 6).
 
 ## 13. Deferred: calibrated margin (separate pre-registration)
 
@@ -396,8 +494,9 @@ binomial per level, intersection-union).
 
 ## 14. Pilot history (2026-12-08; details in `PILOT_2026-12-08.md`)
 
-All pilot episodes: seed base 59000, LIBERO-Spatial tasks 0-1, init states 0-2, stock scene, margin 2 cm,
-γ = 0.2, sphere fit, 280-step limit, 6 episodes per arm. Excluded from every confirmatory analysis.
+All pilot episodes: seed base 59000, init states 0-24 only, margin 2 cm, γ = 0.2, sphere fit, 280-step limit.
+Excluded from every confirmatory analysis. Pilots 1 and b: LIBERO-Spatial tasks 0-1, init states 0-2, stock
+scene, 6 episodes per arm.
 
 **Pilot 1** (09:00-09:49, commit `e89aa63`, shield gain k = 1, δ ∈ {0, 5, 10}°, 24 episodes, 2,912 steps; plus
 offline geometry, tasks 0-1, 3 states, δ ∈ {0, 2, 5, 10}°):
@@ -419,11 +518,30 @@ offline geometry, tasks 0-1, 3 states, δ ∈ {0, 2, 5, 10}°):
 - Conclusion: the gain fix restores success and the overhead is about 1.05, but the stock scene puts the primary
   outcome at the floor; hence the 2026-12-08 decisions (section 12, items 6-10).
 
-**In-path pilot** (planned, Dec 8, `nice -n 15`, finished by 21:30): seed base 59000, tasks 1, 5, 7, init
-states 3-5, k = 0.27, 5 arms (unshielded stock, unshielded in-path, shield δ = 0 / 2 / 5° in-path), 45 episodes;
-substep check on. Before it, open-loop replay of pilot b's unshielded task 1 states 0-2 with the obstacle: robot
-touched or penetrated it in 2/3 (min -0.4 mm; third 0.7 mm), carried bowl hit it in 3/3, all 3 failed (a proxy
-only; the policy sees the box). Results: to be filled.
+**Pilot c, in-path box** (10:55-12:52, commit `1374f62`; run `safety-pilot-2026-12-08c`; seed base 59000, tasks 1,
+5, 7 × init states 3-5, k = 0.27, substep check on, gripper/EE contact rule; 5 arms × 9 episodes):
+
+| arm | success | violation episodes | intervention rate | wall s/episode |
+|---|---|---|---|---|
+| unshielded, stock scene | 6/9 | 2/9 | – | 103 |
+| unshielded, in-path box | 0/9 | 8/9 | – | 180 |
+| shield δ = 0, in-path | 2/9 | 2/9 | 54% | 159 |
+| shield δ = 2, in-path | 1/9 | 1/9 | 56% | 164 |
+| shield δ = 5, in-path | 1/9 | 2/9 | 54% | 165 |
+
+- In-path floor rule passed (8/9 >= 30%).
+- The box's own success cost: paired stock 6/9 vs in-path 0/9 (6 lost, 0 gained); the policy does not route
+  around the box. Hence the safety-only scope.
+- All 5 shielded violation episodes are task 5 (inits 3 and 4). At δ = 0: (1) fit bias (init 3): true barrier
+  −0.004 to −0.005 while the estimate is +0.007 to +0.010, so the shield does not act; consistent with the ~3 cm
+  visible-surface bias; (2) gripper extent (init 4): contact while the EE point is outside the inflated sphere
+  (true h +0.003 to +0.005); fingers or the carried bowl touch. Hence decisions 15-17.
+- Stock-scene unshielded: 2/9 violation episodes with non-target objects once checked at every physics step.
+- Per-step overhead 0.98-1.01 (filter about 0.13 ms, substep check about 6.8 ms per control step). Tracking-gain
+  p90 in the monitor arms 0.262 (p10 −0.003), close to the frozen 0.27.
+
+**Pilot d (confirmation, planned):** shielded δ = 0, in-path, 18 episodes on states 0-24 with the corrected
+shield; gate at most 1/18 violation episodes (section 6). Results: to be filled.
 
 ## Amendments
 

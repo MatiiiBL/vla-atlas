@@ -79,6 +79,31 @@ def bounding_ellipsoid(points: np.ndarray, pad: float = 0.0) -> tuple[np.ndarray
     return c, evecs @ np.diag(1 / semi ** 2) @ evecs.T
 
 
+def extruded_box_sphere(points: np.ndarray, table_z: float, cam_pos: np.ndarray,
+                        thickness: float | None = None) -> tuple[np.ndarray, float, np.ndarray, np.ndarray]:
+    """Visible-surface bias correction (perception only, no object sizes): the axis-aligned box of the
+    back-projected points, extended down to the table plane (support assumption) and away from the camera in
+    the horizontal plane by `thickness` (default: the larger visible horizontal extent, i.e. assume the unseen
+    depth is at most the seen width). Returns (centre, radius, lo, hi): the box's bounding sphere and corners.
+    """
+    p = np.asarray(points, float)
+    lo, hi = p.min(0), p.max(0)
+    lo[2] = min(lo[2], table_z)
+    if thickness is None:
+        thickness = float(max(hi[0] - lo[0], hi[1] - lo[1]))
+    away = p.mean(0)[:2] - np.asarray(cam_pos, float)[:2]
+    n = np.linalg.norm(away)
+    if n > 0:
+        away = away / n * thickness
+        for i in range(2):
+            if away[i] > 0:
+                hi[i] += away[i]
+            else:
+                lo[i] += away[i]
+    c = (lo + hi) / 2
+    return c, float(np.linalg.norm(hi - lo) / 2), lo, hi
+
+
 def rot_z(deg: float) -> np.ndarray:
     a = np.deg2rad(deg)
     return np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1.0]])

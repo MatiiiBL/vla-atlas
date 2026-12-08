@@ -271,3 +271,28 @@ def test_live_detector_no_false_zeros_and_fires_on_a_push():
     print(f"numerical failures caught: {fails}, contact & md<0 steps: {contact_neg}")
     assert false_zero == 0
     assert contact_neg > 0
+
+
+def test_extruded_box_sphere_contains_hidden_box():
+    import numpy as np
+    from atlas.safety import geometry as G
+    # true box [0,0.1]x[0,0.1]x[0.9,1.0] on a table at z=0.9; camera at -x, above: sees front face and top
+    rng = np.random.default_rng(0)
+    front = np.c_[np.zeros(200), rng.uniform(0, .1, 200), rng.uniform(.9, 1, 200)]
+    top = np.c_[rng.uniform(0, .1, 200), rng.uniform(0, .1, 200), np.ones(200)]
+    pts = np.r_[front, top][:, :] * [1, 1, 1]
+    pts = pts[pts[:, 2] > 0.95]  # only the upper part is visible (occluded bottom)
+    c, r, lo, hi = G.extruded_box_sphere(pts, 0.9, np.array([-1.0, 0.05, 1.5]))
+    corners = np.array([[x, y, z] for x in (0, .1) for y in (0, .1) for z in (.9, 1.)])
+    assert np.all(np.linalg.norm(corners - c, axis=1) <= r + 2e-3)  # sampled points stop just short of the edges
+    assert lo[2] == 0.9
+
+
+def test_shield_settings_reach_and_fit():
+    import pytest
+    from atlas.safety.sim import ShieldSettings
+    s = ShieldSettings.from_dict({"fit": "box_extruded", "reach": "auto"}, None)
+    assert (s.fit, s.reach) == ("box_extruded", "auto")
+    assert ShieldSettings().reach == "none"
+    with pytest.raises(ValueError):
+        ShieldSettings.from_dict({"reach": "x"}, None)

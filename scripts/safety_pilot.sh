@@ -52,6 +52,8 @@ NAME=${NAME:-safety-pilot-$DATE}
 OUT=$HOME/vla-atlas-data/runs/$NAME
 DIRTY=""; [ "${ALLOW_DIRTY:-0}" = 1 ] && DIRTY="--allow-dirty"
 GAIN=""; [ -n "${SHIELD_GAIN:-}" ] && GAIN="--shield-gain $SHIELD_GAIN"
+FIT=${SHIELD_FIT:-sphere}  # box_extruded: visible-surface bias correction (2026-12-08 fix)
+REACH=""; [ -n "${SHIELD_REACH:-}" ] && REACH="--shield-reach $SHIELD_REACH"  # auto: gripper + carried object
 OBST=""; SUFFIX=""
 if [ -n "$OBSTACLE" ]; then
   [ "$OBSTACLE" = inpath ] || { echo "OBSTACLE must be empty or inpath"; exit 2; }
@@ -86,7 +88,7 @@ work() {
       # --stop-by CUTOFF with --reserve-s 0: run_sweep starts no episode after the cutoff (exit 3).
       $NICE "$PY" scripts/run_sweep.py --run-id "$NAME/t$t-$mode$sfx" --task-id "$t" --factor extrinsic_error \
         --levels $LV --init-states $INITS --seed-base $SEED_BASE --shield-mode $mode \
-        --shield-margin 0.02 --shield-gamma 0.2 --shield-fit sphere $GAIN $ob \
+        --shield-margin 0.02 --shield-gamma 0.2 --shield-fit $FIT $GAIN $REACH $ob \
         --stop-by "$CUTOFF" --reserve-s 0 --resume $DIRTY
       rc=$?
       if [ $rc = 3 ]; then echo "$(date +%T) cutoff reached"; exit 3; fi

@@ -69,14 +69,24 @@ class ShieldSettings:
     size: int = 256  # depth/segmentation render size for the obstacle estimate
     min_pixels: int = 30
     substeps: bool = True  # check contact and distance after every physics step (PREREG: "any physics step")
+    # Fix for pilot c's delta=0 leak (2026-12-08). Defaults reproduce the earlier runs.
+    # fit "box_extruded": geometry.extruded_box_sphere (visible-surface bias correction).
+    # reach: "none" or "auto": the barrier radius becomes r + margin + rho, rho = max distance from the EE point
+    # to any gripper collision geom (geom centre distance + geom_rbound, measured at the first step), plus, while
+    # an of_interest object touches two different gripper bodies (a grasp), that object's extent from the EE.
+    # reach "fingers" (Matias 2026-12-08: "fingers + carried object"): rho over finger/fingerpad geoms only,
+    # measured at the first step (gripper open at reset); "auto" also counts the hand body (0.165 m, freezes the arm).
+    reach: str = "none"
 
     @classmethod
     def from_dict(cls, d: dict[str, Any], level: float | None) -> "ShieldSettings":
         s = cls(**{k: v for k, v in d.items() if k in cls.__dataclass_fields__})
         if s.mode not in ("shield", "monitor"):
             raise ValueError(f"shield mode must be 'shield' or 'monitor', not {s.mode!r}")
-        if s.fit != "sphere":
-            raise ValueError(f"only the sphere fit is implemented, not {s.fit!r}")
+        if s.fit not in ("sphere", "box_extruded"):
+            raise ValueError(f"fit must be 'sphere' or 'box_extruded', not {s.fit!r}")
+        if s.reach not in ("none", "auto", "fingers"):
+            raise ValueError(f"reach must be 'none', 'auto' or 'fingers', not {s.reach!r}")
         if level is not None:
             s.delta_deg = float(level)
         return s
@@ -259,7 +269,11 @@ class SafetyRecorder:
         for name, mask in object_masks(model, seg, keep).items():
             if mask.sum() < s.min_pixels:
                 continue
-            centre, radius = G.bounding_sphere(G.backproject(depth, mask, f, pb, Rb))
+            pts = G.backproject(depth, mask, f, pb, Rb)
+            if s.fit == "box_extruded":
+                centre, radius, _, _ = G.extruded_box_sphere(pts, factors.TABLE_Z, pb)
+            else:
+                centre, radius = G.bounding_sphere(pts)
             est[name] = Sphere(centre, radius)
         self.obstacle_names = sorted(est)
         self.obstacles_est = [est[n] for n in self.obstacle_names]
@@ -278,6 +292,7 @@ class SafetyRecorder:
         self.gripper_geom_set = set(self.gripper_geoms)
         self.info = {
             "mode": s.mode, "delta_deg": delta, "margin": s.margin, "gamma": s.gamma, "gain": s.gain, "fit": s.fit,
+            "reach": s.reach,
             "of_interest": list(self.of_interest),
             "obstacles_seen": self.obstacle_names,
             "obstacles_all": [_body_name(model, b) for b in self.obstacle_roots],
@@ -366,17 +381,63 @@ class SafetyRecorder:
                 return True
         return False
 
+    def _geom_extent(self, geoms, eef: np.ndarray) -> float:
+        """Largest distance from eef to the corners of each geom's local bounding box (model.geom_aabb)."""
+        model, data = _model_data(self.rs_env)
+        signs = np.array([[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)], float)
+        out = 0.0
+        for g in geoms:
+            aabb = model.geom_aabb[g]  # centre offset (3) and half-sizes (3), geom frame
+            corners = aabb[:3] + signs * aabb[3:]
+            world = corners @ data.geom_xmat[g].reshape(3, 3).T + data.geom_xpos[g]
+            out = max(out, float(np.linalg.norm(world - eef, axis=1).max()))
+        return out
+
+    def gripper_reach(self, eef: np.ndarray) -> tuple[float, float]:
+        """(rho, carried): gripper reach (fixed at the first call) and the grasped object's extent (0 if none)."""
+        if self.settings.reach == "none":
+            return 0.0, 0.0
+        model, data = _model_data(self.rs_env)
+        if not hasattr(self, "_rho"):
+            geoms = self.gripper_geoms
+            if self.settings.reach == "fingers":
+                geoms = [g for g in geoms if "finger" in _body_name(model, int(model.geom_bodyid[g]))]
+                if not geoms:
+                    raise RuntimeError("reach='fingers': no gripper geom on a body named *finger*")
+            self._rho = self._geom_extent(geoms, eef)
+            self.info["rho"] = round(self._rho, 4)
+        touch: dict[int, set[int]] = {}
+        for a, b in contact_pairs(data):
+            for g, o in ((a, b), (b, a)):
+                if g in self.gripper_geom_set:
+                    if o in self.gripper_geom_set:
+                        continue
+                    root = _root_body(model, int(model.geom_bodyid[o]))
+                    rname = _body_name(model, root)
+                    # an object of interest only: is_obstacle_name is also False for table/robot/world bodies,
+                    # which would otherwise count as "carried" when two fingers touch the table
+                    if not rname.startswith(SCENE_PREFIXES) and not is_obstacle_name(rname, self.of_interest):
+                        touch.setdefault(root, set()).add(int(model.geom_bodyid[g]))
+        carried = 0.0
+        for root, bodies in touch.items():
+            if len(bodies) >= 2:
+                carried = max(carried, self._geom_extent(_collision_geoms(model, {root}), eef))
+        return self._rho, max(carried - self._rho, 0.0)
+
     def step(self, action: np.ndarray, eef: np.ndarray) -> np.ndarray:
         from atlas.safety.cbf import barrier
 
         eef = np.asarray(eef, float)
+        rho, carried = self.gripper_reach(eef)
+        self.shield.margin = self.settings.margin + rho + carried
+        self.log.setdefault("reach", []).append(round(rho + carried, 4))
         t = time.perf_counter()
         filtered, res = self.shield(action, eef, self.obstacles_est)
         shield_ms = (time.perf_counter() - t) * 1000
         t = time.perf_counter()
-        h_true = min((barrier(eef, o, self.settings.margin) for o in self.true_spheres()), default=np.inf)
+        h_true = min((barrier(eef, o, self.shield.margin) for o in self.true_spheres()), default=np.inf)
         md, fails = self.min_distance(with_failures=True)
-        hs = [barrier(eef, o, self.settings.margin) for o in self.obstacles_est]
+        hs = [barrier(eef, o, self.shield.margin) for o in self.obstacles_est]
         row = {"intervened": res.intervened and self.settings.mode == "shield",
                "would_intervene": res.intervened, "feasible": res.feasible, "h_est": res.h,
                "h_true": float(h_true), "min_dist": md, "contact": self.contact(), "contact_robot": self.contact(whole_robot=True),
