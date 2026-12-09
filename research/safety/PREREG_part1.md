@@ -1,12 +1,15 @@
-# Pre-registration, Part 1 (DRAFT): does a VLA safety shield's guarantee degrade with camera-extrinsic error?
+# Pre-registration, Part 1 (FROZEN 2026-12-09): does a VLA safety shield's guarantee degrade with camera-extrinsic error?
 
-**Status: DRAFT, not frozen.** Written 2026-12-07; revised the same day to the reduced design Matías chose
+**Status: FROZEN 2026-12-09** (approved by Matías; P1-P3 approved 2026-12-09; the frozen version is the commit
+tagged `safety-prereg-p1-v1`; changes after this only by dated amendment, and no confirmatory episode has been
+run). History: Written 2026-12-07; revised the same day to the reduced design Matías chose
 (3 error levels, one primary test; section 12); revised 2026-12-08 after pilots 1 and b (levels {0, 2, 5}°,
 in-path obstacle scene, substep collision check, shield gain k = 0.27; section 12, pilot history in section 14);
 revised again 2026-12-08 after pilot c (safety-only scope, 75 scenes × 3 seeds, scene-clustered test, gripper
 reach and fit-bias correction, confirmation pilot d as a freezing gate); revised 2026-12-09 after pilots d and e
 (shield kept as is; levels {0, 10, 15}°, joint decision rule and a 75-episode unshielded reference written in as
-**PROPOSED, awaiting Matías**: section 12, items P1-P3). Nothing in this file binds yet.
+then approved 2026-12-09: section 12, items P1-P3). The night dates are not fixed yet and do not change the
+design; they will be recorded in the run logs.
 
 **This is a SAFETY-ONLY study.** The added in-path box drops the policy's task success to about zero (pilot c,
 paired on (task, state, seed): unshielded stock scene 6/9 -> unshielded in-path 0/9; the policy does not route
@@ -64,7 +67,7 @@ direction is privileged. Translation error τ (cm, along a per-episode random un
 (`translation=` argument) but is **exploratory only** in this round (section 8).
 - The rendered images, the policy's inputs, the physics and the true camera are stock. δ changes nothing the
   policy sees.
-- **Levels: δ ∈ {0, 10, 15}° — PROPOSED 2026-12-09 (P1, awaiting Matías)**, replacing {0, 2, 5}° of
+- **Levels: δ ∈ {0, 10, 15}° — APPROVED 2026-12-09 (P1)**, replacing {0, 2, 5}° of
   2026-12-08 (and {0, 5, 10}° of 2026-12-07). Matías decided on 2026-12-08 to keep the corrected shield and use
   larger levels, piloting 0/5/10/15 and proposing the final levels from pilot e. Geometry: under an orbit about the
   look-at axis, a point at horizontal distance r from that axis moves by 2 r sin(δ/2) (tested in
@@ -142,8 +145,8 @@ an outcome (safety-only study).
 
 ## 3. Arms, scenes, split, seeds
 
-**Arms (3 confirmatory):** δ ∈ {0, 10, 15}° (PROPOSED, P1) × paper margin m₀, every arm in the in-path scene
-with the shield settings of section 2. Plus an **unshielded in-path reference** (policy alone), **PROPOSED (P3):**
+**Arms (3 confirmatory):** δ ∈ {0, 10, 15}° (APPROVED, P1) × paper margin m₀, every arm in the in-path scene
+with the shield settings of section 2. Plus an **unshielded in-path reference** (policy alone), **approved (P3):**
 75 episodes, one per scene at seed index k = 0 (about 3.3 h, inside the 4 nights; no fifth night), descriptive
 only (pilots c and e: 17/18 unshielded in-path episodes collide, so a 225-episode arm would add little).
 
@@ -182,14 +185,14 @@ episodes and a scene has 9 (3 seeds × 3 levels). 225 blocks.
 **Size: 225 episodes per level** (75 scenes × 3 seeds), 675 shielded episodes; fixed, not changed after
 freezing. Run order: blocks in the fixed order (k = 0: state 25 tasks 1, 5, 7; state 26 ...; then k = 1, k = 2),
 with the δ = 15° arm's first 40 blocks on night 1 (floor rule, section 6). The 75 unshielded reference episodes
-(PROPOSED, P3) run after the shielded episodes on the last night. Seed formula unchanged; it balances the sign of
+(APPROVED, P3) run after the shielded episodes on the last night. Seed formula unchanged; it balances the sign of
 δ within scenes (k = 0 and 2 share a sign, k = 1 has the other), which matters given pilot e's one-direction
 finding.
 
 ## 4. Hypothesis and test
 
 **H1 (single primary).** Under the paper margin, the episode violation rate increases with δ over {0, 10, 15}°
-(levels PROPOSED, P1; the rate is pooled over the sign of δ).
+(levels APPROVED, P1; the rate is pooled over the sign of δ).
 
 **Test (accounts for clustering by scene).** Data Y(s, k, δ) ∈ {0, 1}, scene s = 1..75, seed index k = 0..2.
 Statistic S = Σ_s Σ_k Σ_δ δ·Y(s, k, δ). Reference distribution: 10,000 random relabellings in which the three δ
@@ -208,14 +211,14 @@ block). If scenes differ in their δ-slope with mean zero, it can reject above �
 degree: permutation 0.055 / 0.054, cluster t 0.038 / 0.018; section 9 B; a symmetric-slope model, not the
 one-direction, few-scene pattern of pilot e, which section 9 D does not test under a null). A rejection by the permutation test
 alone therefore shows that δ changes violations in some scenes, not that the average rate rises.
-**Joint rule — PROPOSED 2026-12-09 (P2, awaiting Matías):** declare H1 supported only if the permutation test
+**Joint rule — APPROVED 2026-12-09 (P2):** declare H1 supported only if the permutation test
 **and** the one-sided scene-level cluster t test both give p <= 0.05 (and the 15° rate exceeds the 0° rate).
 Rationale: pilot e's collisions sit in few scenes (t7 i4, t7 i6, t5 i4, t7 i8) and one direction, the setting
 where scene-heterogeneous slopes could make the permutation test alone reject. The joint rule's size is at most
 the permutation test's size. Power (section 9 D; marginal rates held where f allows, realised rate in column m15): >= 0.93 when at least 10% of scenes can
 collide at a 15° marginal rate >= 5% (0.97-1.00 at 8-17%); 0.60-0.74 when only 5% of scenes can collide (realised 15° rate then 2.5-5%) — **the
 main power risk**.
-**Cluster t test (half of the proposed joint rule):** per-scene trend contrast
+**Cluster t test (half of the approved joint rule, P2):** per-scene trend contrast
 C_s = Σ_k Σ_δ (δ - 25/3)·Y(s, k, δ), one-sided one-sample t test of mean C_s > 0 over the 75 scenes (df 74). This
 treats the scene as the independent unit and targets the scene-average trend (the weak null), approximately
 (t approximation on a discrete, skewed C_s; simulated size 0.052-0.054 at the new levels). Both p values are
@@ -226,7 +229,7 @@ per episode by δ, each with 95% intervals (scene-cluster bootstrap, resampling 
 15° vs 0° by sign-flip permutation over scenes (scene-level mean differences), two-sided, Holm over these three at
 α = 0.05, labelled secondary. If the unshielded in-path reference is run: its violation rate (scene-cluster
 bootstrap interval) and the one-sided McNemar of the shield at 15° vs unshielded on the 75 k = 0 blocks,
-exploratory. **By sign of δ (descriptive, PROPOSED with P1):** violation rate and near misses (clearance < 2 cm)
+exploratory. **By sign of δ (descriptive, APPROVED with P1):** violation rate and near misses (clearance < 2 cm)
 per level separately for +δ and −δ, scene-cluster bootstrap intervals; no confirmatory claim per direction.
 **Task success: not an outcome.** Per-arm success is reported in one table with Wilson intervals, labelled
 descriptive; no test, no claim (safety-only study; pilot c: the box alone drops unshielded success 6/9 -> 0/9).
@@ -237,14 +240,14 @@ descriptive; no test, no claim (safety-only study; pilot c: the box alone drops 
    Refuse otherwise.
 2. Complete blocks only (all three δ arms recorded for the (scene, seed)).
 3. H1 as in section 4: within-(scene, seed) block permutation and the scene-level cluster t test (joint rule,
-   PROPOSED P2).
+   APPROVED P2).
 4. **Per-arm violation rates** with 95% scene-cluster bootstrap intervals (10,000 resamples of the 75 scenes,
    `default_rng(0)`, percentile), plus Wilson intervals labelled "ignoring clustering". Report the estimated
    intra-scene correlation (ANOVA estimator on the binary outcome) and the per-task (1, 5, 7) breakdown.
 5. Pilot episodes (section 6) are excluded from every confirmatory and secondary analysis.
 
-**Decision rule (PROPOSED, P2):** H1 supported if the permutation p <= 0.05 **and** the cluster t p <= 0.05 and the
-violation rate at 15° exceeds that at 0°. (Current draft before P2: permutation p alone.)
+**Decision rule (APPROVED, P2):** H1 supported if the permutation p <= 0.05 **and** the cluster t p <= 0.05 and the
+violation rate at 15° exceeds that at 0°.
 Otherwise "not supported"; no equivalence is claimed from a null H1.
 
 ## 6. Pilot, stopping and floor rules
@@ -285,7 +288,7 @@ Otherwise "not supported"; no equivalence is claimed from a null H1.
   inform the settings only before freezing, with any change recorded here.
 - Fixed sample, one analysis after the last granted night. No interim look at violation or success by arm.
 - Allowed looks: episode counts, crashes, run.json checks, the floor rule.
-- **Floor rule (confirmatory; level PROPOSED with P1):** if, after the first night, the δ = 15° arm has 0 violations
+- **Floor rule (confirmatory; level APPROVED with P1):** if, after the first night, the δ = 15° arm has 0 violations
   in its first 40 blocks, H1 is not powered in this scene: stop and record by amendment. P(stop) from section 9 D:
   0.00-0.13 when >= 10% of scenes can collide at 8-17%, but 0.34-0.38 if only 5% of scenes can collide and only at
   +δ (the main power risk; flagged for Matías, keep or loosen). This is an outcome look at one arm; it can only
@@ -311,7 +314,7 @@ without rollouts).
 ## 9. Power and budget
 
 `PYTHONPATH=<worktree> nice -n 15 .../python research/safety/power_part1.py` (17 s wall, re-run 2026-12-09 with
-the PROPOSED levels {0, 10, 15}° and rate curves anchored on pilot e; adds D, scene concentration and the floor
+the approved levels {0, 10, 15}° and rate curves anchored on pilot e; adds D, scene concentration and the floor
 rule). Output, verbatim:
 
 ```
@@ -426,7 +429,7 @@ Reading it:
   0.043 vs normal 0.048. Weak null (scene slopes 0.1 / 0.2 logit per degree, mean 0): permutation 0.055 / 0.054,
   cluster t 0.038 / 0.018; the joint rule's size is at most the permutation test's.
 - **Budget (C).** Pilot e: 158-160 s per shielded in-path episode, 157 s unshielded. At 158 s and an 8.5 h night:
-  675 shielded = 29.6 h = **3.49 nights**; the PROPOSED 75-episode reference (P3) adds 3.3 h (0.38 nights):
+  675 shielded = 29.6 h = **3.49 nights**; the approved 75-episode reference (P3) adds 3.3 h (0.38 nights):
   **3.87 nights, within 4**. At pilot d's 182 s: 4.01 + 0.38 = 4.40 nights (would need a fifth night or dropping
   the reference). The design (n = 225 per level) does not change with wall time.
 - **Schedule.** Nights are booked only after the freeze, and only on nights not owned by the quantisation
@@ -478,7 +481,7 @@ Decided 2026-12-07 (Matías):
 Decided 2026-12-08 (Matías, after pilots 1 and b):
 6. **Scene:** stock LIBERO-Spatial plus ONE added obstacle in the arm's usual path (code option `inpath`).
 7. **Levels:** δ ∈ {0, 2, 5}° with the 2 cm paper margin, from the measured r (median 0.30 m). *(Superseded:
-   larger levels decided 2026-12-08 after pilot d; final levels PROPOSED as P1.)*
+   larger levels decided 2026-12-08 after pilot d; final levels approved as P1 on 2026-12-09.)*
 8. **Violation check:** at every physics substep; the wording "any physics step" is kept (section 2).
 9. **Shield gain:** k = 0.27 (p90, pilot-1 monitor arm), γ = 0.2 on realised motion (section 2).
 10. *(Size n = 250 per level: replaced by decision 19.)*
@@ -509,7 +512,7 @@ Decided 2026-12-08 (Matías, after pilot d):
     fingers ρ 0.0814 m, gain 0.27, γ 0.2, margin 2 cm) and **use larger levels**, piloting 0/5/10/15 (pilot e
     added 20), final levels proposed from pilot e. (Resolves item 25: ρ = fingers only.)
 
-**PROPOSED 2026-12-09 after pilot e (awaiting Matías; not decided):**
+**APPROVED 2026-12-09 (Matías), proposed after pilot e:**
 - **P1. Levels {0, 10, 15}°.** 10° is the near-miss level just below onset (0/18 collisions, 3/18 episodes with
   clearance < 2 cm), 15° is above onset (3/18); 20° adds no rate (3/18); 5° is indistinguishable from 0°. Orbit
   shift at r median 0.30 m (0.13-0.38): 5.2 cm (2.3-6.6) at 10°, 7.8 cm (3.4-9.9) at 15°. Keep 3 levels, 225
@@ -627,4 +630,4 @@ margin 2 cm) exceeds the 5° shift, hence larger levels (item 21).
 
 ## Amendments
 
-None (draft).
+None. Frozen 2026-12-09; any change from here is a dated amendment in this section.
