@@ -35,6 +35,9 @@ and w8a8p2 while `scripts/quant_smoke.sh` was still untracked, and w4:vision whi
   weights make it larger and slower than the bf16 reference, not smaller. Storage at the arm's bit width
   is computed, not measured: 1071 MB (bf16, as loaded) -> 579 MB (int8) -> 336 MB (int4 per channel),
   or 365 MB (int4, groups of 32).
+- **In episodes, the study's quantised arms are 1.70× slower per step.** w8a8 and w4g32a8 take 847-851 ms
+  per step against fp32's 499 ms. At that speed, the pre-registered queue needs about 7 nights instead of
+  5 (see "The study's run commit").
 - **Shifted frames (open loop, not a test):** the error per group follows the noise-only yardstick. All
   arms deviate most on the lighting-shifted frames, which are also the frames where the noise alone moves
   the actions most. With 2 episodes per group, this says nothing yet about robustness. The sweep is for that.
@@ -197,7 +200,29 @@ Only exit codes and timings were read, not success (`runsha/smoke.json`, `runsha
   cases and `fake_quant_act` on 12. For 10 arms (w8, w4, w8a8, w4a8, w4g8a8, w8a8t, w8a8p2, fp32lin,
   w4:expert, fp32), the state dict, every buffer, the report and all 41 layers' outputs are identical. The
   real-policy check is under Verification.
-- **Reuse check:** PENDING
+- **Reuse check (queue step 0, PREREG sections 4 and 15): passed for both policies.**
+  - **How it ran:** from the checkout, with section 15's four commands, under `nice -n 15`, one process at a
+    time, on 2026-12-08 from 23:24 to 23:43 (12 episodes). All four `overnight.sh` runs exited 0. Each
+    run.json records commit `e43ad45`, clean, with no quant key.
+  - **Results:** every shared cell is byte-identical in `poses.npy`, and identical in the stored actions, to
+    the fine-tune evaluation's run:
+
+    | pair | cells (camera 0° and +30°) | identical |
+    |---|---|---|
+    | qr-repro-stockA / camft-stock-a | layouts 20, 21, 22 | 6 of 6 |
+    | qr-repro-stockB / camft-stock-b | layout 30 | 2 of 2 |
+    | qr-repro-renderA / camft-render-a | layout 20 | 2 of 2 |
+    | qr-repro-renderB / camft-render-b | layout 30 | 2 of 2 |
+
+    So stock passes on 8 of 8 cells and `render` on 4 of 4.
+  - **Two independent checks agree:** `analyze_quant.py --repro` (`runsha/reuse/`) and a per-cell sha256
+    comparison (`runsha/reuse_cells.py`, `runsha/reuse_cells.json`).
+  - **Blinding:** no success, step count or per-cell time was read. The runs are complete, so the chain
+    skips them.
+  - **Process-check workaround:** `overnight.sh` waits on a plain `pgrep -f`. Another agent's waiter shell
+    (sleeping until Wed 08:00) has `lerobot_eval` and `lerobot-eval` in its command line, as PREREG section
+    9 warns. So the smoke and the reuse check ran with `runsha/pgrep-python` first on PATH: a pgrep that
+    reports only Python processes. `overnight.sh` itself ran unchanged.
 - **Dry run for Thu Dec 10 22:00 to Fri Dec 11 07:30** (`QR_DRY=1`, `runsha/dry_run.txt`): 70 runs,
   1,816 episodes unflagged, as in PREREG section 8. Filled with the measured speeds (`runsha/fit_nights.py`):
   - **Model:** PREREG section 8's seconds per fp32 episode at each level (89 s at 0°, 117 s at +20° and

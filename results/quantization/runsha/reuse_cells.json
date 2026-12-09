@@ -1,0 +1,134 @@
+[
+ {
+  "run": "qr-repro-stockA",
+  "ref": "camft-stock-a",
+  "level": "0.0",
+  "layout": 20,
+  "seed": 20020,
+  "poses_sha256": "7af4fbec14c1aea1",
+  "poses_identical": true,
+  "actions_identical": true,
+  "result": "pass"
+ },
+ {
+  "run": "qr-repro-stockA",
+  "ref": "camft-stock-a",
+  "level": "30.0",
+  "layout": 20,
+  "seed": 20020,
+  "poses_sha256": "5b0bf77b6d3b950f",
+  "poses_identical": true,
+  "actions_identical": true,
+  "result": "pass"
+ },
+ {
+  "run": "qr-repro-stockA",
+  "ref": "camft-stock-a",
+  "level": "0.0",
+  "layout": 21,
+  "seed": 20021,
+  "poses_sha256": "0516db92521f89e3",
+  "poses_identical": true,
+  "actions_identical": true,
+  "result": "pass"
+ },
+ {
+  "run": "qr-repro-stockA",
+  "ref": "camft-stock-a",
+  "level": "30.0",
+  "layout": 21,
+  "seed": 20021,
+  "poses_sha256": "6e607b59085e3b76",
+  "poses_identical": true,
+  "actions_identical": true,
+  "result": "pass"
+ },
+ {
+  "run": "qr-repro-stockA",
+  "ref": "camft-stock-a",
+  "level": "0.0",
+  "layout": 22,
+  "seed": 20022,
+  "poses_sha256": "974ef8358cf27655",
+  "poses_identical": true,
+  "actions_identical": true,
+  "result": "pass"
+ },
+ {
+  "run": "qr-repro-stockA",
+  "ref": "camft-stock-a",
+  "level": "30.0",
+  "layout": 22,
+  "seed": 20022,
+  "poses_sha256": "ef266e21bd27d59a",
+  "poses_identical": true,
+  "actions_identical": true,
+  "result": "pass"
+ },
+ {
+  "run": "qr-repro-stockB",
+  "ref": "camft-stock-b",
+  "level": "0.0",
+  "layout": 30,
+  "seed": 20030,
+  "poses_sha256": "d9a60784e28e7d7e",
+  "poses_identical": true,
+  "actions_identical": true,
+  "result": "pass"
+ },
+ {
+  "run": "qr-repro-stockB",
+  "ref": "camft-stock-b",
+  "level": "30.0",
+  "layout": 30,
+  "seed": 20030,
+  "poses_sha256": "65bcc519c312f903",
+  "poses_identical": true,
+  "actions_identical": true,
+  "result": "pass"
+ },
+ {
+  "run": "qr-repro-renderA",
+  "ref": "camft-render-a",
+  "level": "0.0",
+  "layout": 20,
+  "seed": 20020,
+  "poses_sha256": "6d6aad2f7827ab1f",
+  "poses_identical": true,
+  "actions_identical": true,
+  "result": "pass"
+ },
+ {
+  "run": "qr-repro-renderA",
+  "ref": "camft-render-a",
+  "level": "30.0",
+  "layout": 20,
+  "seed": 20020,
+  "poses_sha256": "82506fe24b94088c",
+  "poses_identical": true,
+  "actions_identical": true,
+  "result": "pass"
+ },
+ {
+  "run": "qr-repro-renderB",
+  "ref": "camft-render-b",
+  "level": "0.0",
+  "layout": 30,
+  "seed": 20030,
+  "poses_sha256": "cb5cb7a7c4407d22",
+  "poses_identical": true,
+  "actions_identical": true,
+  "result": "pass"
+ },
+ {
+  "run": "qr-repro-renderB",
+  "ref": "camft-render-b",
+  "level": "30.0",
+  "layout": 30,
+  "seed": 20030,
+  "poses_sha256": "f31ea2c9e291c44f",
+  "poses_identical": true,
+  "actions_identical": true,
+  "result": "pass"
+ }
+]
