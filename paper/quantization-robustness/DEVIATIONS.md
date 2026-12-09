@@ -321,3 +321,34 @@ What this means for D3:
   which can be run from Fri Dec 11 07:30 (D1 item 6).
 - **The `qr-verify2-*` runs.** For the record: what they are, which cells they used, and whether anyone read an
   outcome.
+
+## D2a (2026-12-08, Tuesday night): what the `qr-verify2-*` runs were; `fp32lin` is kept
+
+**Recorded by** W3 at about 23:52 EST on 2026-12-08, from the coordinator's explanation. It answers the third open
+item of D2.
+
+**The `qr-verify2-*` runs.** `qr-verify2-base`, `qr-verify2-ck` and `qr-verify2-ckfp32` (23:13–23:15 on Dec 8)
+were the fp32-path identity check run by W2's adversarial verifier.
+
+- **What they ran.** One `fp32` episode each, in the same cell: lighting ×1.0 (the stock scene), initial state 0,
+  seed 1000.
+  - `qr-verify2-base` ran at the base commit `220c220`.
+  - `qr-verify2-ck` ran at `RUNSHA` with no quantisation flag.
+  - `qr-verify2-ckfp32` ran at `RUNSHA` with `--quant fp32`.
+- **Not a study cell.** Its seed, 1000, is in no study block. Block set A uses seeds 20020–20039 and block sets B
+  to E use 40000–43039 (`PREREG.md` section 3). Initial state 0 is used by block sets B to E, but only with those
+  seeds. Seed 1000 is in the base-1000 range of the atlas's earlier `fp32` runs (`PREREG.md` section 3, "Seed
+  bases used before").
+- **Not in the queue, and in no analysis.** No run ID in `qr_chain.sh` matches them. The analyses read only the
+  run lists that `PREREG.md` sections 5 and 6 and `PREREG_EXTENSION.md` name. These runs are excluded from every
+  analysis.
+- **What was seen.** No quantised arm ran. The verifier saw that one cell's `fp32` outcome, which was identical
+  across the three runs. Nobody read the outcome of any study cell.
+
+**`fp32lin` is kept** (from the coordinator's brief). It stays in the queue as pre-registered
+(`qr-camA-fp32lin`, the last run of the planned queue), because dropping it saves no night (D2). This settles
+one of the two items D2 left for D3. The number of nights is still pending.
+
+**Correction to D2.** D2 was recorded and committed at about 23:50 EST (`a45dea6`, 23:50:18), not "about 23:55".
+
+**What is unchanged:** everything D2 lists, the arms included.
