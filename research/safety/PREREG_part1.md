@@ -449,10 +449,11 @@ Decided 2026-12-08 (Matías, after pilot c):
     (`b729297`; section 2).
 14. **Safety-only study:** the box's success cost (6/9 -> 0/9, paired) is accepted; task success is not an
     outcome and no success claims are made (top of file, sections 1, 2, 4).
-15. **Gripper reach:** add ρ (fingers + carried object) to every obstacle's safety radius (section 2; value
-    **TBD-from-pilot-d**).
+15. **Gripper reach:** add ρ (fingers + carried object) to every obstacle's safety radius (section 2; `reach="fingers"`: ρ = 0.0814 m, finger and fingerpad
+    collision geoms measured at the first step with the gripper open, plus the grasped object's extent; pilot d).
 16. **Fit bias:** correct the visible-surface fit bias by a box/ellipsoid fit or a margin/offset (section 2;
-    choice and value **TBD-from-pilot-d**).
+    `fit="box_extruded"`: offline at δ = 0 it contains the in-path box in 75/75 calibration scenes, and all
+    obstacles in 67%, worst shortfall 10.4 mm, inside m₀ = 2 cm; pilot d).
 17. **Confirmation pilot d** must show ~0 collisions at δ = 0 before freezing; registered gate: at most 1/18
     (section 6).
 18. **Clustering:** the analysis accounts for clustering by scene: within-(scene, seed) block permutation as the
@@ -462,7 +463,9 @@ Decided 2026-12-08 (Matías, after pilot c):
 20. **PR:** opened only after this pre-registration is final and Matías approves it; no push before.
 
 Still open before freezing:
-21. Pilot d result and the **TBD-from-pilot-d** values (section 2); the gate (section 6).
+21. Pilot d (2026-12-08): gate PASSED (0/18 collision episodes at δ = 0). But 0/18 at δ = 5 too and
+    clearance never below 2 cm: the corrected shield's slack may absorb the planned error levels, so H1 may
+    have no effect to find. **Levels must be re-decided before freezing** (see PILOT_2026-12-08.md, pilot d).
 22. Whether the unshielded in-path reference (1.32 nights) is run; night dates outside the quantisation schedule.
 23. `scripts/analyze_safety.py` implementing sections 4-5 (block permutation, cluster t, cluster bootstrap),
     checked on synthetic data.
