@@ -352,3 +352,75 @@ one of the two items D2 left for D3. The number of nights is still pending.
 **Correction to D2.** D2 was recorded and committed at about 23:50 EST (`a45dea6`, 23:50:18), not "about 23:55".
 
 **What is unchanged:** everything D2 lists, the arms included.
+
+## D3 (2026-12-09, Wednesday morning): the planned queue gets 7 nights, Thu Dec 10 to Wed Dec 16, with Thu Dec 17 in reserve
+
+**Approval.** Confirmed by Matías, through the coordinator. W3 received the brief on 2026-12-09 at about 09:00 EST
+and recorded this entry at about 09:10 EST. This is the number-of-nights amendment that `PREREG.md` (header and
+section 8) allows: the coordinator sets the number of nights, and each added night is recorded with its reason
+before that night. The first added night is Tue Dec 15.
+
+**Change.**
+
+| | before (D1) | after |
+| --- | --- | --- |
+| nights for the planned queue | 5: Thu Dec 10 to Mon Dec 14 | 7: Thu Dec 10 to Wed Dec 16 |
+| reserve night | none | Thu Dec 17 |
+| E2 and E3 | from Tue Dec 15 at the earliest | after the planned queue |
+
+Each night is 22:00–07:30, as before. The added windows, as `qr_chain.sh` arguments:
+
+- night 6: `"2026-12-15 22:00" "2026-12-16 07:30"`;
+- night 7: `"2026-12-16 22:00" "2026-12-17 07:30"`;
+- the reserve night: `"2026-12-17 22:00" "2026-12-18 07:30"`.
+
+**Reason: machine time, not an outcome.** The quantised arms cost 1.70× (`w8a8`) and 1.71× (`w4g32a8`) per
+step relative to `fp32` (D2). `PREREG.md` section 8 planned for at most 1.5×. At the measured costs, W3's fill in
+D2 has the planned queue ending in night 7 (Wed Dec 16), with about 1.6 h of that window spare. If the quantised
+arms run about 3% or more slower than measured, the queue spills into night 8, which is the reserve night
+(Thu Dec 17).
+
+**What had run or been seen.** W3 checked this at 09:02 EST on Dec 9, by name and size only. Nothing has changed
+since D2 and D2a:
+
+- the `qr-*` run directories are the smoke-test, reuse-check and `qr-verify2-*` runs;
+- no queue run exists past step 0;
+- there is no `qr-chain.log`, `qr-chain.pid` or `qr-flags/`;
+- `qr-skip.txt` and `qr-rerun.txt` are empty.
+
+Nobody has read the outcome of any study cell. The machine still reports macOS 27.2.1.
+
+**What is unchanged:**
+
+- the queue and its order;
+- the arms (`fp32lin` included, D2a);
+- the sample sizes (1,816 episodes; camera 40 × 3 planned);
+- the hypotheses, the tests and the stopping rules. The floor stop still comes after night 1 (from Fri Dec 11
+  07:30).
+- the analysis. It runs once, after the last night granted to the queue, on the complete blocks that exist then
+  (`PREREG.md` section 10).
+
+**What follows from existing rules (no new decision):**
+
+1. Only night 1 is armed (D2). The coordinator launches nights 2–7, and the reserve night if it is used, each
+   with its window above.
+2. `power.json` labels nights 6, 7 and 8 as Mon Dec 14, Tue Dec 15 and Wed Dec 16. They are Tue Dec 15, Wed Dec
+   16 and Thu Dec 17 (D1's mapping).
+3. Automatic macOS updates must stay off from night 1 until the analysis (`PREREG.md` section 11), now through
+   Dec 17 or 18. W3 read them as still on at 09:02 on Dec 9 (`AutomaticallyInstallMacOSUpdates = 1`).
+
+**Open, for the coordinator (not decided here):**
+
+- **The reserve night.** What triggers it: for example, the planned queue not being complete after night 7.
+  Whether a reserve night that is used counts as granted to this queue: if so, the analysis waits for it. What
+  Thu Dec 17 is used for if the queue does not need it.
+- **Block set E.** `qr_chain.sh` has no night counter. After `qr-camA-fp32lin` it goes straight on into block set
+  E on the same night (D1 item 8), unless the chain is stopped or E is granted.
+  - At the measured costs, night 7's spare time completes `qr-camE1-ref` and about 13 of `qr-camE1-w8a8`'s 30
+    episodes.
+  - The primary run lists in `PREREG.md` section 5 include E1–E4, with `--allow-missing`. So every E block that
+    is complete before the analysis enters it.
+  - Those few blocks would add layouts to the `int8` test only. Whether E is granted, or the chain is stopped
+    after `qr-camA-fp32lin`, decides this.
+- **When E2 and E3 start.** "After the planned queue" means Thu Dec 17 at the earliest, or Fri Dec 18 if the
+  reserve night is used. `PREREG_EXTENSION.md` also puts them after block set E if E is granted.
