@@ -1,0 +1,26 @@
+2026-12-08 22:38:46 qr-smoke-fp32: start (quant fp32)
+2026-12-08 22:41:26 qr-smoke-fp32: exit 0, process 1796787526->1796787686 = 160 s; episodes 1 seed 50045 wall_s 145.26 n_steps 280 policy_ms_median 474.6 step_ms_median 499.0; run.json quant fp32 (absent) | commit e43ad45 | dirty False | macOS macOS 27.2.1 | policy /Users/matias/vla-atlas-data/models/smolvla_libero
+    2026-12-08 22:41:25 [wrapper] run_sweep.py exited with 0; 1/1 episodes recorded
+    2026-12-08 22:41:25 [wrapper] post-processing: summary (per-cell intervals), figures, viewer data
+    2026-12-08 22:41:26 [wrapper] post-processing had errors: see /Users/matias/vla-atlas-data/runs/qr-smoke-fp32/sweep.err
+2026-12-08 22:41:26 qr-smoke-w8a8: start (quant w8a8)
+2026-12-08 22:45:48 qr-smoke-w8a8: exit 0, process 1796787686->1796787948 = 262 s; episodes 1 seed 50045 wall_s 247.8 n_steps 280 policy_ms_median 820.5 step_ms_median 847.4; run.json quant w8a8 | commit e43ad45 | dirty False | macOS macOS 27.2.1 | policy /Users/matias/vla-atlas-data/models/smolvla_libero
+    2026-12-08 22:45:47 [wrapper] run_sweep.py exited with 0; 1/1 episodes recorded
+    2026-12-08 22:45:47 [wrapper] post-processing: summary (per-cell intervals), figures, viewer data
+    2026-12-08 22:45:48 [wrapper] post-processing had errors: see /Users/matias/vla-atlas-data/runs/qr-smoke-w8a8/sweep.err
+2026-12-08 22:45:48 qr-smoke-w4g32a8: start (quant w4g32a8)
+2026-12-08 22:47:37 qr-smoke-w4g32a8: exit 0, process 1796787948->1796788057 = 109 s; episodes 1 seed 50045 wall_s 94.87 n_steps 104 policy_ms_median 826.8 step_ms_median 851.3; run.json quant w4g32a8 | commit e43ad45 | dirty False | macOS macOS 27.2.1 | policy /Users/matias/vla-atlas-data/models/smolvla_libero
+    2026-12-08 22:47:36 [wrapper] run_sweep.py exited with 0; 1/1 episodes recorded
+    2026-12-08 22:47:36 [wrapper] post-processing: summary (per-cell intervals), figures, viewer data
+    2026-12-08 22:47:37 [wrapper] post-processing had errors: see /Users/matias/vla-atlas-data/runs/qr-smoke-w4g32a8/sweep.err
+2026-12-08 22:47:37 qr-smoke-fp32lin: start (quant fp32lin)
+2026-12-08 22:50:58 qr-smoke-fp32lin: exit 0, process 1796788057->1796788257 = 200 s; episodes 1 seed 50045 wall_s 187.73 n_steps 280 policy_ms_median 609.0 step_ms_median 634.5; run.json quant fp32lin | commit e43ad45 | dirty False | macOS macOS 27.2.1 | policy /Users/matias/vla-atlas-data/models/smolvla_libero
+    2026-12-08 22:50:57 [wrapper] run_sweep.py exited with 0; 1/1 episodes recorded
+    2026-12-08 22:50:57 [wrapper] post-processing: summary (per-cell intervals), figures, viewer data
+    2026-12-08 22:50:57 [wrapper] post-processing had errors: see /Users/matias/vla-atlas-data/runs/qr-smoke-fp32lin/sweep.err
+2026-12-08 22:50:58 qr-smoke-render-fp32: start (quant fp32, policy /Users/matias/vla-atlas-data/finetune/runs/render/policy)
+2026-12-08 22:53:55 qr-smoke-render-fp32: exit 0, process 1796788258->1796788434 = 176 s; episodes 1 seed 50045 wall_s 164.14 n_steps 280 policy_ms_median 508.1 step_ms_median 532.5; run.json quant fp32 (absent) | commit e43ad45 | dirty False | macOS macOS 27.2.1 | policy /Users/matias/vla-atlas-data/finetune/runs/render/policy
+    2026-12-08 22:53:54 [wrapper] run_sweep.py exited with 0; 1/1 episodes recorded
+    2026-12-08 22:53:54 [wrapper] post-processing: summary (per-cell intervals), figures, viewer data
+    2026-12-08 22:53:54 [wrapper] post-processing had errors: see /Users/matias/vla-atlas-data/runs/qr-smoke-render-fp32/sweep.err
+2026-12-08 22:53:55 smoke done

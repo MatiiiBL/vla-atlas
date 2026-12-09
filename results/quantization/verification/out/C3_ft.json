@@ -1,0 +1,39 @@
+{
+ "a": "out/P_ft.pt",
+ "b": "out/R_ft.pt",
+ "policy_a": "/Users/matias/vla-atlas-data/finetune/runs/render/policy",
+ "policy_b": "/Users/matias/vla-atlas-data/finetune/runs/render/policy",
+ "frames_equal": true,
+ "chunks": {
+  "ck:w4g32a8": {
+   "bit_identical": true,
+   "max_abs": 0.0,
+   "shape": [
+    4,
+    50,
+    7
+   ]
+  },
+  "ck:w8a8": {
+   "bit_identical": true,
+   "max_abs": 0.0,
+   "shape": [
+    4,
+    50,
+    7
+   ]
+  }
+ },
+ "hashes": {
+  "ck:w4g32a8": {
+   "modules": 527,
+   "eff_equal": 527,
+   "weight_field_equal": 527
+  },
+  "ck:w8a8": {
+   "modules": 527,
+   "eff_equal": 527,
+   "weight_field_equal": 527
+  }
+ }
+}

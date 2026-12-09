@@ -1,9 +1,9 @@
 # Quantisation fidelity pilot: SmolVLA-LIBERO, simulated int8 and int4
 
 How far each quantisation arm moves SmolVLA's actions from the unquantised policy, measured open loop on
-recorded observations, plus smoke episodes per arm for scheduling. This is a pilot (157 frames from 6
-episodes, 2 smoke episodes per arm), not the sweep. Numbers are in `fidelity.json`. Machine: MacBook Air M4,
-16 GB, macOS 27.2, MPS, lerobot 0.7.0, torch 2.15.0.
+recorded observations, plus one smoke episode per study arm from the study's run commit, for scheduling. This
+is a pilot (157 frames from 6 episodes), not the sweep. Numbers are in `fidelity.json` and `runsha/`.
+Machine: MacBook Air M4, 16 GB, macOS 27.2, MPS, lerobot 0.7.0, torch 2.15.0.
 
 Commits (each arm's own commit is in `fidelity.json`):
 
@@ -148,7 +148,89 @@ Each row puts only that component at per-channel int4 and keeps the rest as load
 
 ## Smoke episodes (seconds per episode, for scheduling)
 
-PENDING
+PREREG section 15's smoke test of the frozen checkout, plus stock fp32. One episode per arm, all on the same
+cell outside the study: layout 45, lighting 1.0, seed 50045. Each ran through `scripts/overnight.sh run now`
+as `qr_chain.sh` calls it (`HF_HUB_OFFLINE=1`, `PYTHONPATH` = the checkout, `REPEATS=1`), under `nice -n 15`,
+one at a time, on 2026-12-08 from 22:38 to 22:54, from the run commit `e43ad45` (clean).
+Only exit codes and timings were read, not success (`runsha/smoke.json`, `runsha/smoke.log`).
+
+| arm | policy | exit | steps | s per episode | ms per step (median) | ms per policy call | per step vs fp32 | process overhead s |
+|---|---|---|---|---|---|---|---|---|
+| fp32 | stock | 0 | 280 | 145.3 | 499 | 475 | 1 | 14.7 |
+| w8a8 | stock | 0 | 280 | 247.8 | 847 | 821 | **1.70×** | 14.2 |
+| w4g32a8 | stock | 0 | 104 | 94.9 | 851 | 827 | **1.71×** | 14.1 |
+| fp32lin | stock | 0 | 280 | 187.7 | 635 | 609 | 1.27× | 12.3 |
+| fp32 | render (fine-tuned) | 0 | 280 | 164.1 | 533 | 508 | 1.07× | 11.9 |
+
+- **What sets the time is the step, not the run.** SmolVLA is called at every step (n_action_steps 1). The
+  quantised arms' float32 matmuls make each step 1.70× slower. Loading, quantising and post-processing add
+  12-15 s per process for every arm. PREREG section 8 assumed instead about 30 s per run and no per-step
+  cost.
+- **A 280-step failure takes 248 s quantised.** That is longer than `run_sweep.py`'s 240 s reserve, so a
+  quantised episode started just before the reserve can end a few seconds after the stop time (PREREG
+  section 9 already says so).
+- **fp32lin reproduces fp32 in closed loop.** On the same cell, the fp32lin episode's `poses.npy` and
+  actions are byte-identical to fp32's over all 280 steps (`analyze_quant.py --repro`,
+  `runsha/smoke_compare.txt`). The w8a8 and w4g32a8 episodes differ from fp32's, as they should.
+- **`overnight.sh` post-processing fails in a clean checkout, and nothing else does.** Every run logged
+  "post-processing had errors" for two reasons:
+  - `summarize.py --viewer` needs `viewer/node_modules` (meshoptimizer), which a fresh worktree lacks;
+  - `levels_strip.py` draws layout 0 by default and raises IndexError on a run without it.
+
+  `summary.json` and the plots are still written, the exit code is 0, and the analysis reads only
+  `episodes.jsonl`. For the study, this means the viewer data and the level strips are missing for most runs.
+
+## The study's run commit (RUNSHA)
+
+- **RUNSHA `e43ad45d2541fab3162e83e5209b3c6e4e2b28bd`**, branch `MatiiiBL/qr-run`. It is this branch at
+  `ddd3f2c` plus a merge of tag `prereg-v1` (`3341f78`), which brings `qr_chain.sh`, `analyze_quant.py`,
+  `failure_modes.py`, the extension scripts and the pre-registration. The merge had no conflicts: prereg-v1
+  only adds files, and none of them is touched here. PREREG.md and PREREG_EXTENSION.md are as tagged.
+- **Tests:** the full suite passes at RUNSHA (440 passed, 2 skipped, 1 xfailed).
+- **Clean checkout:** `/Users/matias/orca/workspaces/vla-atlas/qr-run-e43ad45`, created with
+  `git worktree add --detach` at RUNSHA. Its `.venv` is a symlink to the project venv (scope-and-slice's).
+  `qr_chain.sh`'s own checks pass: the code is clean, and `parse_arm` accepts w8a8, w4g32a8 and fp32lin.
+- **It contains `c2b58b6` and computes the arms as `bfcf55a` does.** `atlas/quantize.py` differs from
+  `bfcf55a`'s only in three ways: two docstring corrections, the refusal of a module that already has its own
+  `forward`, and `policy._qr_spec` being set before the layers rather than after. These were checked bit for
+  bit on the CPU with the test suite's toy SmolVLA (`runsha/arith/`): `fake_quant_weight` matched on 40
+  cases and `fake_quant_act` on 12. For 10 arms (w8, w4, w8a8, w4a8, w4g8a8, w8a8t, w8a8p2, fp32lin,
+  w4:expert, fp32), the state dict, every buffer, the report and all 41 layers' outputs are identical. The
+  real-policy check is under Verification.
+- **Reuse check:** PENDING
+- **Dry run for Thu Dec 10 22:00 to Fri Dec 11 07:30** (`QR_DRY=1`, `runsha/dry_run.txt`): 70 runs,
+  1,816 episodes unflagged, as in PREREG section 8. Filled with the measured speeds (`runsha/fit_nights.py`):
+  - **Model:** PREREG section 8's seconds per fp32 episode at each level (89 s at 0°, 117 s at +20° and
+    +30°), times each arm's measured seconds per step over fp32's, plus 2 s between episodes and the
+    measured overhead per process. It also applies the chain's stop rules: no run starts in the last
+    10 min, and no episode in the last 240 s.
+  - **Night 1:** the reuse check is skipped as complete, then:
+
+    | run | time | episodes |
+    |---|---|---|
+    | qr-camA-w8a8 | 22:00-01:05 | 60 |
+    | qr-camA-w4g32a8 | 01:05-04:12 | 60 |
+    | qr-camB1-ref, -w8a8, -w4g32a8 | 04:12-06:13 | 45 |
+    | qr-camB2-ref, -w4g32a8 | 06:13-07:27 | 30 |
+
+    That is 195 episodes, ending about 07:27. qr-camB2-w8a8 has under 10 min left and does not start.
+    Everything the chain starts ends by about 07:30. A quantised failure that starts just before the
+    reserve can overrun by a few seconds.
+  - **Nights to each stage, measured speed vs PREREG's 1.0×** (nights from Thu Dec 10):
+
+    | stage | complete after |
+    |---|---|
+    | block sets A + B and the determinism check | night 2 (Fri Dec 11), not night 1 |
+    | + C | Sun Dec 13 |
+    | + D | Mon Dec 14 |
+    | lighting | Tue Dec 15 |
+    | planned queue | **night 7 (Wed Dec 16)**, not night 5 (Mon Dec 14) |
+    | extension E | night 9 (Fri Dec 18) |
+
+    The same simulator at fp32 speed for every arm reproduces PREREG's 1.0× table: the planned queue is
+    done after the 5th night.
+  - **Caveat:** these are expected values at the reference's success rates. A quantised arm that fails more
+    often runs longer.
 
 ## Is torchao an option on MPS?
 
@@ -172,7 +254,58 @@ identical on every platform, and an FPGA would not run these kernels anyway.
 
 ## Verification
 
-PENDING
+Two adversarial verifiers ran. Each was an Opus subagent at xhigh effort, briefed to refute rather than
+confirm. The second ran on the frozen checkout `e43ad45` on 2026-12-08 from 23:13 to 23:24. It used
+11 minutes of policy time, one process at a time, on both the stock and the fine-tuned (`render`) policy.
+The first ran on 2026-12-07 against this branch, on the stock policy only. Scripts and JSON outputs are in
+`verification/` (Dec 8) and `verification/dec7/`.
+
+Before trusting its probe, the Dec 8 verifier tested it on a small CPU model against two deliberately
+broken copies of the quantiser: one with the activation scale on the wrong axis, one using floor instead
+of round. The probe flagged both.
+
+| claim | verdict | what decides it |
+|---|---|---|
+| The fp32 path is bit-identical to the code before the quantiser | **confirmed** | One episode three ways: base `220c220`, the checkout with no flag, and the checkout with `--quant fp32` (lighting 1.0, layout 0, seed 1000). All three ran 101 steps with the same outcome. `poses.npy` and `agentview.mp4` are byte-identical, and so are the actions. run.json matches apart from the run ID and has no quant keys. `atlas.quantize` is never imported. (`out/C2_compare.json`) |
+| The quantiser changes exactly what it claims | **confirmed**, with one correction to the wording | See below |
+| The run commit computes what `bfcf55a` computed | **confirmed** | On both policies, for fp32lin, w8a8 and w4g32a8, the two versions produce identical `_qr_weight` buffers and `.weight` in all 527 layers, and bit-identical chunks on 4 frames with fixed noise (`out/P_*.json`) |
+| Quantised arms are deterministic | **confirmed** | In a fresh process, w8a8 and w4g32a8 gave bit-identical chunks (4 frames, max difference 0) and all 527 weight hashes, on both policies (`out/C3_*.json`) |
+
+What "changes exactly what it claims" covers, on both policies:
+
+- **Which layers:** exactly the 527 documented ones (vision 73, connector 1, LLM 224, expert 224,
+  heads 5), as reported. Only these get their own forward, lm_head is never called, and no global torch
+  function is patched.
+- **What stays as loaded:** biases (103 entries), norms (155), the embeddings and lm_head are bitwise
+  unchanged. State-dict keys and dtypes are unchanged.
+- **The correction:** the values of the 527 target `.weight` entries do change for the rounding arms (w8,
+  w8a8, w4g32a8). They are overwritten with the quantised values, rounded to bf16 in the bf16 layers, as
+  `atlas/quantize.py`'s `_quantize_module` says. Only fp32 and fp32lin leave every value as it was.
+- **Weights:** the effective weights match the verifier's own numpy implementation of the documented rules
+  bit for bit in all 527 layers. The 490 bf16 layers use `_qr_weight`; the 37 float32 layers have no buffer
+  and their `.weight` holds the value.
+  - w8a8: at most 238 values per channel, codes up to ±127.
+  - w4g32a8: at most 15 values per group of 32, codes up to ±7.
+  - Every nonzero channel or group reaches the full code.
+- **Activations:** checked on a real forward pass of 2,653 layer calls.
+  - Every target is called. Every a8 call rounds its input exactly once, inside its own layer, and nowhere
+    else.
+  - Inputs and outputs equal the verifier's recomputation bit for bit.
+  - Unique values per token: at most 251 (stock) and 250 (fine-tuned). The patch conv sees one image per
+    call, with at most 243 values.
+  - A policy assembled from the verifier's own implementation gives bit-identical chunks.
+- **Weight-only (w8):** no activation is rounded.
+- **fp32:** nothing changes at all, including module and policy attributes.
+- **fp32lin:** it runs the float32 path without rounding. On MPS that path gives exactly the bf16 path's
+  result: all 2,653 layer outputs and the chunks equal fp32's bit for bit on both policies. In the closed
+  loop, the smoke episodes above are byte-identical too. **On this machine the fp32lin control measures
+  exactly zero by construction.** In the study it reproduces the reference; it does not separate a compute
+  path effect.
+
+The Dec 7 verifier, on this branch and the stock policy, confirmed the 527 targets for w8, w4, w4g32, w8a8,
+w4a8 and w4:expert. It measured at most 238 (int8) and 15 (int4) unique values per channel or group, found
+fp32 touched nothing, and found MPS rounding half to even exactly as the CPU does. Its review findings were
+fixed in `9c68041`.
 
 ## Reproduce
 
@@ -181,9 +314,16 @@ PYTHONPATH=. nice -n 15 .venv/bin/python scripts/quant_fidelity.py record --stop
 PYTHONPATH=. nice -n 15 .venv/bin/python scripts/quant_fidelity.py all --stop-by 21:30 \
     --arms fp32 fp32-repeat fp32-noise1 fp32lin w8 w4 w8a8 w4a8 w4g32 w8a8t w8a8p2 \
            w4:vision w4:connector w4:llm w4:expert w4:heads w4g32a8
-scripts/quant_smoke.sh   # smoke episodes, one run_sweep.py at a time
-PYTHONPATH=. .venv/bin/python scripts/quant_fidelity.py report --smoke qr-smoke-fp32 ...
+# from the checkout at RUNSHA (runsha/: the smoke test, the reuse check, the byte comparison, the night fit)
+CK=<checkout> bash results/quantization/runsha/smoke_runsha.sh
+CK=<checkout> bash results/quantization/runsha/reuse_check.sh
+QR_DRY=1 <checkout>/scripts/qr_chain.sh "2026-12-10 22:00" "2026-12-11 07:30" | grep episodes \
+  | python3 results/quantization/runsha/fit_nights.py --speeds results/quantization/runsha/speeds.json \
+      --done qr-repro-stockA qr-repro-stockB qr-repro-renderA qr-repro-renderB
 ```
 
+The two shell scripts hard-code this machine's paths, including `runsha/pgrep-python`'s place in the
+scratchpad.
+
 Frames, chunks and logs: `~/vla-atlas-data/quantization/fidelity/` (frames.pt 122 MB). Smoke runs:
-`~/vla-atlas-data/runs/qr-smoke-*`.
+`~/vla-atlas-data/runs/qr-smoke-*`; reuse-check runs: `qr-repro-*`.

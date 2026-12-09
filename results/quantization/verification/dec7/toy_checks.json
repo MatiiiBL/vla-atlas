@@ -1,0 +1,108 @@
+atlas from /Users/matias/orca/workspaces/vla-atlas/qr-quantize/atlas/__init__.py
+{
+ "conv_g32": {
+  "n_groups_per_channel": 24,
+  "group0_spans_input_channels": [
+   0
+  ],
+  "group0_rows_kh": [
+   0,
+   1
+  ]
+ },
+ "fp32_vs_integer": {
+  "K960_w8": {
+   "max_err_in_acc_LSB": 0.05150222899147821,
+   "median_err_in_acc_LSB": 0.0018702373872238633,
+   "max_abs_acc_LSB": 43610,
+   "bf16_output_rounding_max_err_LSB": 87.7177775382013
+  },
+  "K2560_w8": {
+   "max_err_in_acc_LSB": 0.07000731349810692,
+   "median_err_in_acc_LSB": 0.0032322775531734033,
+   "max_abs_acc_LSB": 51441,
+   "bf16_output_rounding_max_err_LSB": 93.39303674195898
+  },
+  "K12288_w8": {
+   "max_err_in_acc_LSB": 0.2893623107211595,
+   "median_err_in_acc_LSB": 0.009635202649310472,
+   "max_abs_acc_LSB": 78417,
+   "bf16_output_rounding_max_err_LSB": 169.6644549365932
+  },
+  "K12288_w4": {
+   "max_err_in_acc_LSB": 0.012002356381272682,
+   "median_err_in_acc_LSB": 0.0004430475142704081,
+   "max_abs_acc_LSB": 3882,
+   "bf16_output_rounding_max_err_LSB": 11.187404585474114
+  },
+  "K3072_w4": {
+   "max_err_in_acc_LSB": 0.006736047443170869,
+   "median_err_in_acc_LSB": 0.0001620680204287938,
+   "max_abs_acc_LSB": 4406,
+   "bf16_output_rounding_max_err_LSB": 10.132494334979633
+  }
+ },
+ "round_mps": [
+  0.0,
+  2.0,
+  2.0,
+  -0.0,
+  -2.0,
+  -2.0,
+  126.0,
+  -126.0
+ ],
+ "round_cpu": [
+  0.0,
+  2.0,
+  2.0,
+  -0.0,
+  -2.0,
+  -2.0,
+  126.0,
+  -126.0
+ ],
+ "act_quant_mps_vs_cpu": {
+  "elements": 3932160,
+  "n_differ": 0,
+  "n_codes_differ": 0
+ },
+ "act_ties_cpu": [
+  [
+   127.0,
+   0.0,
+   2.0,
+   2.0,
+   -0.0,
+   -2.0,
+   4.0,
+   4.0
+  ]
+ ],
+ "act_ties_mps": [
+  [
+   127.0,
+   0.0,
+   2.0,
+   2.0,
+   -0.0,
+   -2.0,
+   4.0,
+   4.0
+  ]
+ ],
+ "hook": {
+  "hook_saw_raw_input": true,
+  "hook_saw_output": true
+ },
+ "state_dict_keys_unchanged": true,
+ "attrs_added": {
+  "_qr_spec": 1,
+  "_qr_spec,forward": 41
+ },
+ "buffers_added": [
+  "_qr_weight"
+ ],
+ "fp32_head_qr_weight_is_None": true,
+ "preexisting_instance_forward_kept": false
+}

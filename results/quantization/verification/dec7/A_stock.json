@@ -1,0 +1,922 @@
+{
+ "policy": "/Users/matias/vla-atlas-data/models/smolvla_libero",
+ "arms": {
+  "fp32": {
+   "arm": "fp32",
+   "quantise_s": 0.0,
+   "report": {
+    "arm": "fp32",
+    "spec": {
+     "name": "fp32",
+     "w_bits": null,
+     "a_bits": null,
+     "w_group": null,
+     "a_per_tensor": false,
+     "pow2": false,
+     "components": [
+      "vision",
+      "connector",
+      "llm",
+      "expert",
+      "heads"
+     ],
+     "reference": true
+    },
+    "quantised_modules": 0
+   },
+   "state_dict_keys_equal": true,
+   "state_dict_dtypes_equal": true,
+   "param_dtypes_unchanged": true,
+   "module_types_unchanged": true,
+   "fp32": {
+    "n_changed": 0,
+    "module_dicts_unchanged": true,
+    "policy_dict_unchanged": true,
+    "instance_forwards": [],
+    "qr_attrs": []
+   },
+   "load_s": 183.8
+  },
+  "fp32lin": {
+   "arm": "fp32lin",
+   "quantise_s": 1.0,
+   "report": {
+    "arm": "fp32lin",
+    "spec": {
+     "name": "fp32lin",
+     "w_bits": null,
+     "a_bits": null,
+     "w_group": null,
+     "a_per_tensor": false,
+     "pow2": false,
+     "components": [
+      "vision",
+      "connector",
+      "llm",
+      "expert",
+      "heads"
+     ],
+     "reference": false
+    },
+    "quantised_modules": 527,
+    "quantised_weights": 509312000,
+    "components": {
+     "vision": {
+      "modules": 73,
+      "weights": 85524480,
+      "dtypes": [
+       "torch.bfloat16"
+      ]
+     },
+     "connector": {
+      "modules": 1,
+      "weights": 11796480,
+      "dtypes": [
+       "torch.bfloat16"
+      ]
+     },
+     "llm": {
+      "modules": 224,
+      "weights": 314572800,
+      "dtypes": [
+       "torch.bfloat16"
+      ]
+     },
+     "expert": {
+      "modules": 224,
+      "weights": 96665600,
+      "dtypes": [
+       "torch.bfloat16",
+       "torch.float32"
+      ]
+     },
+     "heads": {
+      "modules": 5,
+      "weights": 752640,
+      "dtypes": [
+       "torch.float32"
+      ]
+     }
+    },
+    "kept_as_loaded": {
+     "embeddings": 48095232,
+     "norms": 132000,
+     "biases": 86144,
+     "lm_head (not executed)": 47308800,
+     "weights of other components": 0
+    },
+    "activation_sites": 0,
+    "storage_mb": {
+     "reference": 1071.276,
+     "at_arm_bits": 1071.276
+    }
+   },
+   "state_dict_keys_equal": true,
+   "state_dict_dtypes_equal": true,
+   "param_dtypes_unchanged": true,
+   "module_types_unchanged": true,
+   "n_targets_mine": 527,
+   "n_changed": 0,
+   "changed_equals_expected": true,
+   "changed_not_expected": [],
+   "expected_not_changed": [],
+   "changed_kinds": {},
+   "instance_forward_on_non_targets": [],
+   "targets_without_forward": [],
+   "per_module": {
+    "mismatch_qr_weight": [],
+    "mismatch_weight_field": [],
+    "qr_weight_wrong_kind": [],
+    "max_unique_eff_per_channel": 0,
+    "max_unique_weight_per_channel": 0,
+    "max_unique_eff_per_group": 0,
+    "channels_without_qmax_code": 0,
+    "codes_differing_if_float64": 0,
+    "n_checked": 527
+   },
+   "report_modules_match": true,
+   "report_weights_match": true,
+   "report_total_match": true,
+   "report_activation_sites_ok": true,
+   "kept_mine": {
+    "biases": 86144,
+    "embeddings": 48095232,
+    "norms": 132000,
+    "lm_head (not executed)": 47308800
+   },
+   "kept_match": true,
+   "storage_mine_mb": {
+    "reference": 1071.276,
+    "at_arm_bits": 1071.276
+   },
+   "storage_match": true,
+   "load_s": 3.4
+  },
+  "w8": {
+   "arm": "w8",
+   "quantise_s": 1.0,
+   "report": {
+    "arm": "w8",
+    "spec": {
+     "name": "w8",
+     "w_bits": 8,
+     "a_bits": null,
+     "w_group": null,
+     "a_per_tensor": false,
+     "pow2": false,
+     "components": [
+      "vision",
+      "connector",
+      "llm",
+      "expert",
+      "heads"
+     ],
+     "reference": false
+    },
+    "quantised_modules": 527,
+    "quantised_weights": 509312000,
+    "components": {
+     "vision": {
+      "modules": 73,
+      "weights": 85524480,
+      "dtypes": [
+       "torch.bfloat16"
+      ]
+     },
+     "connector": {
+      "modules": 1,
+      "weights": 11796480,
+      "dtypes": [
+       "torch.bfloat16"
+      ]
+     },
+     "llm": {
+      "modules": 224,
+      "weights": 314572800,
+      "dtypes": [
+       "torch.bfloat16"
+      ]
+     },
+     "expert": {
+      "modules": 224,
+      "weights": 96665600,
+      "dtypes": [
+       "torch.bfloat16",
+       "torch.float32"
+      ]
+     },
+     "heads": {
+      "modules": 5,
+      "weights": 752640,
+      "dtypes": [
+       "torch.float32"
+      ]
+     }
+    },
+    "kept_as_loaded": {
+     "embeddings": 48095232,
+     "norms": 132000,
+     "biases": 86144,
+     "lm_head (not executed)": 47308800,
+     "weights of other components": 0
+    },
+    "activation_sites": 0,
+    "storage_mb": {
+     "reference": 1071.276,
+     "at_arm_bits": 578.879
+    }
+   },
+   "state_dict_keys_equal": true,
+   "state_dict_dtypes_equal": true,
+   "param_dtypes_unchanged": true,
+   "module_types_unchanged": true,
+   "n_targets_mine": 527,
+   "n_changed": 527,
+   "changed_equals_expected": true,
+   "changed_not_expected": [],
+   "expected_not_changed": [],
+   "changed_kinds": {
+    "weight": 527
+   },
+   "instance_forward_on_non_targets": [],
+   "targets_without_forward": [],
+   "per_module": {
+    "mismatch_qr_weight": [],
+    "mismatch_weight_field": [],
+    "qr_weight_wrong_kind": [],
+    "max_unique_eff_per_channel": 238,
+    "max_unique_weight_per_channel": 238,
+    "max_unique_eff_per_group": 0,
+    "channels_without_qmax_code": 0,
+    "codes_differing_if_float64": 233140,
+    "n_checked": 527
+   },
+   "unique_bound": 255,
+   "unique_within_bound": true,
+   "report_modules_match": true,
+   "report_weights_match": true,
+   "report_total_match": true,
+   "report_activation_sites_ok": true,
+   "kept_mine": {
+    "biases": 86144,
+    "embeddings": 48095232,
+    "norms": 132000,
+    "lm_head (not executed)": 47308800
+   },
+   "kept_match": true,
+   "storage_mine_mb": {
+    "reference": 1071.276,
+    "at_arm_bits": 578.879
+   },
+   "storage_match": true,
+   "load_s": 4.2
+  },
+  "w4": {
+   "arm": "w4",
+   "quantise_s": 1.1,
+   "report": {
+    "arm": "w4",
+    "spec": {
+     "name": "w4",
+     "w_bits": 4,
+     "a_bits": null,
+     "w_group": null,
+     "a_per_tensor": false,
+     "pow2": false,
+     "components": [
+      "vision",
+      "connector",
+      "llm",
+      "expert",
+      "heads"
+     ],
+     "reference": false
+    },
+    "quantised_modules": 527,
+    "quantised_weights": 509312000,
+    "components": {
+     "vision": {
+      "modules": 73,
+      "weights": 85524480,
+      "dtypes": [
+       "torch.bfloat16"
+      ]
+     },
+     "connector": {
+      "modules": 1,
+      "weights": 11796480,
+      "dtypes": [
+       "torch.bfloat16"
+      ]
+     },
+     "llm": {
+      "modules": 224,
+      "weights": 314572800,
+      "dtypes": [
+       "torch.bfloat16"
+      ]
+     },
+     "expert": {
+      "modules": 224,
+      "weights": 96665600,
+      "dtypes": [
+       "torch.bfloat16",
+       "torch.float32"
+      ]
+     },
+     "heads": {
+      "modules": 5,
+      "weights": 752640,
+      "dtypes": [
+       "torch.float32"
+      ]
+     }
+    },
+    "kept_as_loaded": {
+     "embeddings": 48095232,
+     "norms": 132000,
+     "biases": 86144,
+     "lm_head (not executed)": 47308800,
+     "weights of other components": 0
+    },
+    "activation_sites": 0,
+    "storage_mb": {
+     "reference": 1071.276,
+     "at_arm_bits": 336.02
+    }
+   },
+   "state_dict_keys_equal": true,
+   "state_dict_dtypes_equal": true,
+   "param_dtypes_unchanged": true,
+   "module_types_unchanged": true,
+   "n_targets_mine": 527,
+   "n_changed": 527,
+   "changed_equals_expected": true,
+   "changed_not_expected": [],
+   "expected_not_changed": [],
+   "changed_kinds": {
+    "weight": 527
+   },
+   "instance_forward_on_non_targets": [],
+   "targets_without_forward": [],
+   "per_module": {
+    "mismatch_qr_weight": [],
+    "mismatch_weight_field": [],
+    "qr_weight_wrong_kind": [],
+    "max_unique_eff_per_channel": 15,
+    "max_unique_weight_per_channel": 15,
+    "max_unique_eff_per_group": 0,
+    "channels_without_qmax_code": 0,
+    "codes_differing_if_float64": 160552,
+    "n_checked": 527
+   },
+   "unique_bound": 15,
+   "unique_within_bound": true,
+   "report_modules_match": true,
+   "report_weights_match": true,
+   "report_total_match": true,
+   "report_activation_sites_ok": true,
+   "kept_mine": {
+    "biases": 86144,
+    "embeddings": 48095232,
+    "norms": 132000,
+    "lm_head (not executed)": 47308800
+   },
+   "kept_match": true,
+   "storage_mine_mb": {
+    "reference": 1071.276,
+    "at_arm_bits": 336.02
+   },
+   "storage_match": true,
+   "load_s": 4.2
+  },
+  "w4g32": {
+   "arm": "w4g32",
+   "quantise_s": 1.1,
+   "report": {
+    "arm": "w4g32",
+    "spec": {
+     "name": "w4g32",
+     "w_bits": 4,
+     "a_bits": null,
+     "w_group": 32,
+     "a_per_tensor": false,
+     "pow2": false,
+     "components": [
+      "vision",
+      "connector",
+      "llm",
+      "expert",
+      "heads"
+     ],
+     "reference": false
+    },
+    "quantised_modules": 527,
+    "quantised_weights": 509312000,
+    "components": {
+     "vision": {
+      "modules": 73,
+      "weights": 85524480,
+      "dtypes": [
+       "torch.bfloat16"
+      ]
+     },
+     "connector": {
+      "modules": 1,
+      "weights": 11796480,
+      "dtypes": [
+       "torch.bfloat16"
+      ]
+     },
+     "llm": {
+      "modules": 224,
+      "weights": 314572800,
+      "dtypes": [
+       "torch.bfloat16"
+      ]
+     },
+     "expert": {
+      "modules": 224,
+      "weights": 96665600,
+      "dtypes": [
+       "torch.bfloat16",
+       "torch.float32"
+      ]
+     },
+     "heads": {
+      "modules": 5,
+      "weights": 752640,
+      "dtypes": [
+       "torch.float32"
+      ]
+     }
+    },
+    "kept_as_loaded": {
+     "embeddings": 48095232,
+     "norms": 132000,
+     "biases": 86144,
+     "lm_head (not executed)": 47308800,
+     "weights of other components": 0
+    },
+    "activation_sites": 0,
+    "storage_mb": {
+     "reference": 1071.276,
+     "at_arm_bits": 365.371
+    }
+   },
+   "state_dict_keys_equal": true,
+   "state_dict_dtypes_equal": true,
+   "param_dtypes_unchanged": true,
+   "module_types_unchanged": true,
+   "n_targets_mine": 527,
+   "n_changed": 527,
+   "changed_equals_expected": true,
+   "changed_not_expected": [],
+   "expected_not_changed": [],
+   "changed_kinds": {
+    "weight": 527
+   },
+   "instance_forward_on_non_targets": [],
+   "targets_without_forward": [],
+   "per_module": {
+    "mismatch_qr_weight": [],
+    "mismatch_weight_field": [],
+    "qr_weight_wrong_kind": [],
+    "max_unique_eff_per_channel": 1637,
+    "max_unique_weight_per_channel": 978,
+    "max_unique_eff_per_group": 15,
+    "channels_without_qmax_code": 0,
+    "codes_differing_if_float64": 223359,
+    "n_checked": 527
+   },
+   "unique_bound": 15,
+   "unique_within_bound": true,
+   "report_modules_match": true,
+   "report_weights_match": true,
+   "report_total_match": true,
+   "report_activation_sites_ok": true,
+   "kept_mine": {
+    "biases": 86144,
+    "embeddings": 48095232,
+    "norms": 132000,
+    "lm_head (not executed)": 47308800
+   },
+   "kept_match": true,
+   "storage_mine_mb": {
+    "reference": 1071.276,
+    "at_arm_bits": 365.371
+   },
+   "storage_match": true,
+   "load_s": 4.2
+  },
+  "w8a8": {
+   "arm": "w8a8",
+   "quantise_s": 1.3,
+   "report": {
+    "arm": "w8a8",
+    "spec": {
+     "name": "w8a8",
+     "w_bits": 8,
+     "a_bits": 8,
+     "w_group": null,
+     "a_per_tensor": false,
+     "pow2": false,
+     "components": [
+      "vision",
+      "connector",
+      "llm",
+      "expert",
+      "heads"
+     ],
+     "reference": false
+    },
+    "quantised_modules": 527,
+    "quantised_weights": 509312000,
+    "components": {
+     "vision": {
+      "modules": 73,
+      "weights": 85524480,
+      "dtypes": [
+       "torch.bfloat16"
+      ]
+     },
+     "connector": {
+      "modules": 1,
+      "weights": 11796480,
+      "dtypes": [
+       "torch.bfloat16"
+      ]
+     },
+     "llm": {
+      "modules": 224,
+      "weights": 314572800,
+      "dtypes": [
+       "torch.bfloat16"
+      ]
+     },
+     "expert": {
+      "modules": 224,
+      "weights": 96665600,
+      "dtypes": [
+       "torch.bfloat16",
+       "torch.float32"
+      ]
+     },
+     "heads": {
+      "modules": 5,
+      "weights": 752640,
+      "dtypes": [
+       "torch.float32"
+      ]
+     }
+    },
+    "kept_as_loaded": {
+     "embeddings": 48095232,
+     "norms": 132000,
+     "biases": 86144,
+     "lm_head (not executed)": 47308800,
+     "weights of other components": 0
+    },
+    "activation_sites": 527,
+    "storage_mb": {
+     "reference": 1071.276,
+     "at_arm_bits": 578.879
+    }
+   },
+   "state_dict_keys_equal": true,
+   "state_dict_dtypes_equal": true,
+   "param_dtypes_unchanged": true,
+   "module_types_unchanged": true,
+   "n_targets_mine": 527,
+   "n_changed": 527,
+   "changed_equals_expected": true,
+   "changed_not_expected": [],
+   "expected_not_changed": [],
+   "changed_kinds": {
+    "weight": 527
+   },
+   "instance_forward_on_non_targets": [],
+   "targets_without_forward": [],
+   "per_module": {
+    "mismatch_qr_weight": [],
+    "mismatch_weight_field": [],
+    "qr_weight_wrong_kind": [],
+    "max_unique_eff_per_channel": 238,
+    "max_unique_weight_per_channel": 238,
+    "max_unique_eff_per_group": 0,
+    "channels_without_qmax_code": 0,
+    "codes_differing_if_float64": 233140,
+    "n_checked": 527
+   },
+   "unique_bound": 255,
+   "unique_within_bound": true,
+   "report_modules_match": true,
+   "report_weights_match": true,
+   "report_total_match": true,
+   "report_activation_sites_ok": true,
+   "kept_mine": {
+    "biases": 86144,
+    "embeddings": 48095232,
+    "norms": 132000,
+    "lm_head (not executed)": 47308800
+   },
+   "kept_match": true,
+   "storage_mine_mb": {
+    "reference": 1071.276,
+    "at_arm_bits": 578.879
+   },
+   "storage_match": true,
+   "load_s": 4.0
+  },
+  "w4a8": {
+   "arm": "w4a8",
+   "quantise_s": 1.2,
+   "report": {
+    "arm": "w4a8",
+    "spec": {
+     "name": "w4a8",
+     "w_bits": 4,
+     "a_bits": 8,
+     "w_group": null,
+     "a_per_tensor": false,
+     "pow2": false,
+     "components": [
+      "vision",
+      "connector",
+      "llm",
+      "expert",
+      "heads"
+     ],
+     "reference": false
+    },
+    "quantised_modules": 527,
+    "quantised_weights": 509312000,
+    "components": {
+     "vision": {
+      "modules": 73,
+      "weights": 85524480,
+      "dtypes": [
+       "torch.bfloat16"
+      ]
+     },
+     "connector": {
+      "modules": 1,
+      "weights": 11796480,
+      "dtypes": [
+       "torch.bfloat16"
+      ]
+     },
+     "llm": {
+      "modules": 224,
+      "weights": 314572800,
+      "dtypes": [
+       "torch.bfloat16"
+      ]
+     },
+     "expert": {
+      "modules": 224,
+      "weights": 96665600,
+      "dtypes": [
+       "torch.bfloat16",
+       "torch.float32"
+      ]
+     },
+     "heads": {
+      "modules": 5,
+      "weights": 752640,
+      "dtypes": [
+       "torch.float32"
+      ]
+     }
+    },
+    "kept_as_loaded": {
+     "embeddings": 48095232,
+     "norms": 132000,
+     "biases": 86144,
+     "lm_head (not executed)": 47308800,
+     "weights of other components": 0
+    },
+    "activation_sites": 527,
+    "storage_mb": {
+     "reference": 1071.276,
+     "at_arm_bits": 336.02
+    }
+   },
+   "state_dict_keys_equal": true,
+   "state_dict_dtypes_equal": true,
+   "param_dtypes_unchanged": true,
+   "module_types_unchanged": true,
+   "n_targets_mine": 527,
+   "n_changed": 527,
+   "changed_equals_expected": true,
+   "changed_not_expected": [],
+   "expected_not_changed": [],
+   "changed_kinds": {
+    "weight": 527
+   },
+   "instance_forward_on_non_targets": [],
+   "targets_without_forward": [],
+   "per_module": {
+    "mismatch_qr_weight": [],
+    "mismatch_weight_field": [],
+    "qr_weight_wrong_kind": [],
+    "max_unique_eff_per_channel": 15,
+    "max_unique_weight_per_channel": 15,
+    "max_unique_eff_per_group": 0,
+    "channels_without_qmax_code": 0,
+    "codes_differing_if_float64": 160552,
+    "n_checked": 527
+   },
+   "unique_bound": 15,
+   "unique_within_bound": true,
+   "report_modules_match": true,
+   "report_weights_match": true,
+   "report_total_match": true,
+   "report_activation_sites_ok": true,
+   "kept_mine": {
+    "biases": 86144,
+    "embeddings": 48095232,
+    "norms": 132000,
+    "lm_head (not executed)": 47308800
+   },
+   "kept_match": true,
+   "storage_mine_mb": {
+    "reference": 1071.276,
+    "at_arm_bits": 336.02
+   },
+   "storage_match": true,
+   "load_s": 4.2
+  },
+  "w4:expert": {
+   "arm": "w4:expert",
+   "quantise_s": 0.2,
+   "report": {
+    "arm": "w4:expert",
+    "spec": {
+     "name": "w4:expert",
+     "w_bits": 4,
+     "a_bits": null,
+     "w_group": null,
+     "a_per_tensor": false,
+     "pow2": false,
+     "components": [
+      "expert"
+     ],
+     "reference": false
+    },
+    "quantised_modules": 224,
+    "quantised_weights": 96665600,
+    "components": {
+     "expert": {
+      "modules": 224,
+      "weights": 96665600,
+      "dtypes": [
+       "torch.bfloat16",
+       "torch.float32"
+      ]
+     }
+    },
+    "kept_as_loaded": {
+     "embeddings": 48095232,
+     "norms": 132000,
+     "biases": 86144,
+     "lm_head (not executed)": 47308800,
+     "weights of other components": 412646400
+    },
+    "activation_sites": 0,
+    "storage_mb": {
+     "reference": 1071.276,
+     "at_arm_bits": 927.057
+    }
+   },
+   "state_dict_keys_equal": true,
+   "state_dict_dtypes_equal": true,
+   "param_dtypes_unchanged": true,
+   "module_types_unchanged": true,
+   "n_targets_mine": 224,
+   "n_changed": 224,
+   "changed_equals_expected": true,
+   "changed_not_expected": [],
+   "expected_not_changed": [],
+   "changed_kinds": {
+    "weight": 224
+   },
+   "instance_forward_on_non_targets": [],
+   "targets_without_forward": [],
+   "per_module": {
+    "mismatch_qr_weight": [],
+    "mismatch_weight_field": [],
+    "qr_weight_wrong_kind": [],
+    "max_unique_eff_per_channel": 15,
+    "max_unique_weight_per_channel": 15,
+    "max_unique_eff_per_group": 0,
+    "channels_without_qmax_code": 0,
+    "codes_differing_if_float64": 43167,
+    "n_checked": 224
+   },
+   "unique_bound": 15,
+   "unique_within_bound": true,
+   "report_modules_match": true,
+   "report_weights_match": true,
+   "report_total_match": true,
+   "report_activation_sites_ok": true,
+   "kept_mine": {
+    "weights of other components": 412646400,
+    "biases": 86144,
+    "embeddings": 48095232,
+    "norms": 132000,
+    "lm_head (not executed)": 47308800
+   },
+   "kept_match": true,
+   "storage_mine_mb": {
+    "reference": 1071.276,
+    "at_arm_bits": 927.057
+   },
+   "storage_match": true,
+   "load_s": 4.6
+  }
+ },
+ "atlas_file": "/Users/matias/orca/workspaces/vla-atlas/qr-quantize/atlas/__init__.py",
+ "census": {
+  "param_owner_types": {
+   "Conv2d": 1,
+   "Embedding": 2,
+   "Linear": 527,
+   "LayerNorm": 25,
+   "LlamaRMSNorm": 130
+  },
+  "linear_conv_subclasses": [],
+  "linear_conv_by_component": {
+   "vision": 73,
+   "connector": 1,
+   "llm": 224,
+   "lm_head": 1,
+   "expert": 224,
+   "heads": 5
+  },
+  "unplaced": [],
+  "instance_forward_before_quant": [],
+  "hf_hooks": [],
+  "lm_head_tied_to_embed": false,
+  "dtypes_by_component": {
+   "vision": [
+    "torch.bfloat16"
+   ],
+   "connector": [
+    "torch.bfloat16"
+   ],
+   "llm": [
+    "torch.bfloat16"
+   ],
+   "lm_head": [
+    "torch.bfloat16"
+   ],
+   "expert": [
+    "torch.bfloat16",
+    "torch.float32"
+   ],
+   "heads": [
+    "torch.float32"
+   ]
+  },
+  "fp32_linear_names": [
+   "model.vlm_with_expert.lm_expert.layers.1.self_attn.k_proj",
+   "model.vlm_with_expert.lm_expert.layers.1.self_attn.v_proj",
+   "model.vlm_with_expert.lm_expert.layers.3.self_attn.k_proj",
+   "model.vlm_with_expert.lm_expert.layers.3.self_attn.v_proj",
+   "model.vlm_with_expert.lm_expert.layers.5.self_attn.k_proj",
+   "model.vlm_with_expert.lm_expert.layers.5.self_attn.v_proj",
+   "model.vlm_with_expert.lm_expert.layers.7.self_attn.k_proj",
+   "model.vlm_with_expert.lm_expert.layers.7.self_attn.v_proj",
+   "model.vlm_with_expert.lm_expert.layers.9.self_attn.k_proj",
+   "model.vlm_with_expert.lm_expert.layers.9.self_attn.v_proj",
+   "model.vlm_with_expert.lm_expert.layers.11.self_attn.k_proj",
+   "model.vlm_with_expert.lm_expert.layers.11.self_attn.v_proj",
+   "model.vlm_with_expert.lm_expert.layers.13.self_attn.k_proj",
+   "model.vlm_with_expert.lm_expert.layers.13.self_attn.v_proj",
+   "model.vlm_with_expert.lm_expert.layers.15.self_attn.k_proj",
+   "model.vlm_with_expert.lm_expert.layers.15.self_attn.v_proj",
+   "model.vlm_with_expert.lm_expert.layers.17.self_attn.k_proj",
+   "model.vlm_with_expert.lm_expert.layers.17.self_attn.v_proj",
+   "model.vlm_with_expert.lm_expert.layers.19.self_attn.k_proj",
+   "model.vlm_with_expert.lm_expert.layers.19.self_attn.v_proj",
+   "model.vlm_with_expert.lm_expert.layers.21.self_attn.k_proj",
+   "model.vlm_with_expert.lm_expert.layers.21.self_attn.v_proj",
+   "model.vlm_with_expert.lm_expert.layers.23.self_attn.k_proj",
+   "model.vlm_with_expert.lm_expert.layers.23.self_attn.v_proj",
+   "model.vlm_with_expert.lm_expert.layers.25.self_attn.k_proj",
+   "model.vlm_with_expert.lm_expert.layers.25.self_attn.v_proj",
+   "model.vlm_with_expert.lm_expert.layers.27.self_attn.k_proj",
+   "model.vlm_with_expert.lm_expert.layers.27.self_attn.v_proj",
+   "model.vlm_with_expert.lm_expert.layers.29.self_attn.k_proj",
+   "model.vlm_with_expert.lm_expert.layers.29.self_attn.v_proj",
+   "model.vlm_with_expert.lm_expert.layers.31.self_attn.k_proj",
+   "model.vlm_with_expert.lm_expert.layers.31.self_attn.v_proj",
+   "model.state_proj",
+   "model.action_in_proj",
+   "model.action_out_proj",
+   "model.action_time_mlp_in",
+   "model.action_time_mlp_out"
+  ]
+ }
+}

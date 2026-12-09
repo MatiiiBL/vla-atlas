@@ -1,0 +1,89 @@
+{
+ "weight_cases": 40,
+ "weight_equal": 40,
+ "act_cases": 12,
+ "act_equal": 12,
+ "arms": {
+  "w8": {
+   "state_dict_equal": true,
+   "buffers_equal": true,
+   "n_buffers": 34,
+   "layers": 41,
+   "outputs_bit_equal": 41,
+   "report_equal": true
+  },
+  "w4": {
+   "state_dict_equal": true,
+   "buffers_equal": true,
+   "n_buffers": 34,
+   "layers": 41,
+   "outputs_bit_equal": 41,
+   "report_equal": true
+  },
+  "w8a8": {
+   "state_dict_equal": true,
+   "buffers_equal": true,
+   "n_buffers": 34,
+   "layers": 41,
+   "outputs_bit_equal": 41,
+   "report_equal": true
+  },
+  "w4a8": {
+   "state_dict_equal": true,
+   "buffers_equal": true,
+   "n_buffers": 34,
+   "layers": 41,
+   "outputs_bit_equal": 41,
+   "report_equal": true
+  },
+  "w4g8a8": {
+   "state_dict_equal": true,
+   "buffers_equal": true,
+   "n_buffers": 34,
+   "layers": 41,
+   "outputs_bit_equal": 41,
+   "report_equal": true
+  },
+  "w8a8t": {
+   "state_dict_equal": true,
+   "buffers_equal": true,
+   "n_buffers": 34,
+   "layers": 41,
+   "outputs_bit_equal": 41,
+   "report_equal": true
+  },
+  "w8a8p2": {
+   "state_dict_equal": true,
+   "buffers_equal": true,
+   "n_buffers": 34,
+   "layers": 41,
+   "outputs_bit_equal": 41,
+   "report_equal": true
+  },
+  "fp32lin": {
+   "state_dict_equal": true,
+   "buffers_equal": true,
+   "n_buffers": 34,
+   "layers": 41,
+   "outputs_bit_equal": 41,
+   "report_equal": true
+  },
+  "w4:expert": {
+   "state_dict_equal": true,
+   "buffers_equal": true,
+   "n_buffers": 12,
+   "layers": 41,
+   "outputs_bit_equal": 41,
+   "report_equal": true
+  },
+  "fp32": {
+   "state_dict_equal": true,
+   "buffers_equal": true,
+   "n_buffers": 0,
+   "layers": 41,
+   "outputs_bit_equal": 41,
+   "report_equal": true
+  }
+ }
+}
+IDENTICAL

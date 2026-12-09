@@ -1,0 +1,10 @@
+#!/bin/bash
+# pgrep that reports only processes whose executable is Python. overnight.sh's wait loop uses `pgrep -f`, which
+# also matches a shell that merely mentions a policy script (another agent's waiter, pid 67589 on Dec 8-9).
+out=$(/usr/bin/pgrep "$@"); rc=$?
+[ $rc -ne 0 ] && exit $rc
+found=1
+for p in $out; do
+  ps -o command= -p "$p" 2>/dev/null | awk '{print $1}' | grep -qi python && { echo "$p"; found=0; }
+done
+exit $found

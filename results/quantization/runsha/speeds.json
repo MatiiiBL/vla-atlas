@@ -1,0 +1,5 @@
+{"fp32": {"step_s": 0.4990, "overhead_s": 14.7},
+ "render-fp32": {"step_s": 0.5325, "overhead_s": 11.9},
+ "w8a8": {"step_s": 0.8474, "overhead_s": 14.2},
+ "w4g32a8": {"step_s": 0.8513, "overhead_s": 14.1},
+ "fp32lin": {"step_s": 0.6345, "overhead_s": 12.3}}
