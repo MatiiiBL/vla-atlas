@@ -522,3 +522,95 @@ specifies.
 - The gripper column is descriptive.
 - `prereg-v1` has no scoring script: the sampler only draws the sample. Any scoring code is to be committed
   before the sheet is returned.
+
+## D5 (2026-12-09, Wednesday morning): block set E is not granted; the reserve night only if the planned queue is incomplete
+
+**Decision.** The coordinator decided this on 2026-12-09. W3 recorded it at about 09:25 EST, before night 1. It
+settles D3's open items.
+
+### 1. Block set E is not granted
+
+The chain must not run any episode of block set E. Block set E was always conditional on being granted
+(`PREREG.md` section 8, "Extended version"; queue step 7).
+
+**How.** The frozen queue has no night counter, so set E leaves it through the pre-registered skip file,
+`~/vla-atlas-data/qr-skip.txt`. That file is read by `qr_chain.sh`, which is unchanged. On 2026-12-09 at 09:20, W3
+wrote it with the 12 run IDs of set E, one per line, taken from the queue's dry run:
+
+```
+qr-camE1-ref
+qr-camE1-w8a8
+qr-camE1-w4g32a8
+qr-camE2-ref
+qr-camE2-w4g32a8
+qr-camE2-w8a8
+qr-camE3-ref
+qr-camE3-w8a8
+qr-camE3-w4g32a8
+qr-camE4-ref
+qr-camE4-w4g32a8
+qr-camE4-w8a8
+```
+
+```
+sha256(qr-skip.txt) = f522b0f18bec27e2b0cd5bb286576cad2bfda2f8a9949bfb433209429e2d91a8
+```
+
+**Checked with `QR_DRY=1`.** The command was `scripts/qr_chain.sh "2026-12-10 22:00" "2026-12-11 07:30"` with the
+real data directory. It was run both in this branch and in the frozen checkout `qr-run-e43ad45`, which stayed
+clean. Both gave the same result:
+
+- 12 lines `skipped (qr-skip.txt)`, one per run of set E;
+- 56 queued runs (68 − 12);
+- no run of set E queued;
+- the last queued run is `qr-camA-fp32lin`, followed by `queue done for this window`.
+
+**Effects:**
+
+- On the night the planned queue completes, the chain stops after `qr-camA-fp32lin`. On the expected schedule
+  (D2, D3), the rest of night 7's window stays unused.
+- The primary run lists (`PREREG.md` section 5) still name E1–E4. These runs never start, so `--allow-missing`
+  leaves them out and lists them under `missing_runs`. The camera design is 40 × 3, as planned.
+- `qr-chain.log` shows the skip file's contents at the start of every night.
+- Any later skip, such as a floor stop or a technical stop, is appended to the same file. Each is recorded by its
+  own entry.
+
+### 2. The reserve night (Thu Dec 17) is granted on one condition only
+
+**The condition.** The planned queue is incomplete after the night of Wed Dec 16 (night 7, ending Thu Dec 17
+07:30). The planned queue means every queue run outside set E. Such a run counts as complete if it meets either
+of these:
+
+- its `episodes.jsonl` holds all its episodes, which is the chain's own test;
+- it is listed in `qr-skip.txt`.
+
+**The check.** It uses only the looks `PREREG.md` section 10 allows: `qr-chain.log`, and
+`grep -c . ~/vla-atlas-data/runs/RUN/episodes.jsonl`. Its result, as run counts only, is recorded as a dated entry
+before the reserve night starts.
+
+**If the condition holds,** the coordinator launches the chain with `"2026-12-17 22:00" "2026-12-18 07:30"`. It
+resumes the planned queue, and set E stays skipped. The night serves nothing else.
+
+**If the condition does not hold,** Thu Dec 17 is not a night of this queue.
+
+**Consequences:**
+
+- **The analysis** runs once, after the last night granted (`PREREG.md` section 10). That is the night of Wed Dec
+  16, or the reserve night if it is used. It runs on the complete blocks that exist then, and any shortfall is
+  reported with its reason.
+- **E2 and E3** start after the planned queue (D3). Set E is not granted, so that is Thu Dec 17 at the earliest,
+  or Fri Dec 18 if the reserve night is used.
+
+### 3. E1's scoring code, committed before the sheet is returned
+
+`scripts/e1_validation_score.py` (`ec6cbf7`) has its tests in `tests/test_e1_validation_score.py` (`7ac1ddd`).
+Both were committed before the rater returned the sheet, as D4 required. What the script does:
+
+- It computes the statistic `PREREG_EXTENSION.md` names: Cohen's κ between carried / never carried and the
+  classifier's phase over the 40 clips, with the rule that κ below 0.8 means the lift rule is revised.
+- As D4's secondary, it computes the same κ over the distinct episodes. A duplicate group counts once, with the
+  answer of its lowest-numbered clip.
+- The gripper column is descriptive only.
+- It checks that the filled sheet is complete before it opens the key, and its errors name no label. On the blank
+  template it stops with an error. It has not been run on the key.
+- The 9 tests use synthetic sheets and keys only. The full suite passes: 401 passed, 2 skipped, 1 xfailed.
