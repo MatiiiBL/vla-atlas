@@ -1,8 +1,23 @@
 # Deviations from the pre-registration
 
-This file records every departure from the pre-registration. The pre-registration is `PREREG.md` (frozen at
-`4c839a5`) together with `PREREG_EXTENSION.md` (adopted at `3341f78`), both under the annotated tag `prereg-v1`.
-Neither file is edited here.
+This file records every departure from the pre-registration, and every amendment to it. The pre-registration is
+`PREREG.md` (frozen at `4c839a5`) together with `PREREG_EXTENSION.md` (adopted at `3341f78`), both under the
+annotated tag `prereg-v1`.
+
+**Rule (decided by the coordinator on 2026-12-08):**
+
+- `PREREG.md` and `PREREG_EXTENSION.md` stay frozen at `prereg-v1` and are never edited again.
+- Every later amendment and every later deviation becomes a new entry appended to this file. That includes what
+  `PREREG.md` calls amendments (and says go under its own "Amendments" section):
+  - the run commit's SHA (`RUNSHA`);
+  - entries in `qr-skip.txt` and `qr-rerun.txt`;
+  - flag files;
+  - added nights;
+  - schedule changes.
+- Each entry is dated and numbered (D1, D2, …).
+- Each entry is committed before the night it affects.
+
+This rule settles the open question at the end of D1.
 
 Each entry gives:
 
