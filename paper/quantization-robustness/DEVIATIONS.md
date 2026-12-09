@@ -1,0 +1,178 @@
+# Deviations from the pre-registration
+
+This file records every departure from the pre-registration. The pre-registration is `PREREG.md` (frozen at
+`4c839a5`) together with `PREREG_EXTENSION.md` (adopted at `3341f78`), both under the annotated tag `prereg-v1`.
+Neither file is edited here.
+
+Each entry gives:
+
+- its date;
+- what changed;
+- why it changed;
+- what had been run or seen at that point;
+- what is unchanged.
+
+`PREREG.md` (header) treats as a reported deviation any change other than three: recording the run commit's SHA,
+the written contingencies, and the number of nights. The analysis as written in the pre-registration is still
+run and reported first.
+
+## D1 (2026-12-08, Tuesday evening): the five nights move to Dec 10–14; E2 and E3 to Dec 15 onward
+
+**Approval.** Approved by Matías on 2026-12-08, through the coordinator. Recorded by W3 at about 22:45 EST.
+
+**Change.**
+
+| | before | after |
+| --- | --- | --- |
+| the five planned nights (`PREREG.md` section 8) | Tue Dec 8, Thu Dec 10, Fri Dec 11, Sat Dec 12, Sun Dec 13 | Thu Dec 10, Fri Dec 11, Sat Dec 12, Sun Dec 13, Mon Dec 14 |
+| first night of E2 and E3 (`PREREG_EXTENSION.md`) | Mon Dec 14 | Tue Dec 15 |
+
+- Each night is 22:00–07:30, as before.
+- Tue Dec 8 is not used. Wed Dec 9 still belongs to motion-diffusion.
+
+**Reason.** Two things that must exist before night 1 (`PREREG.md` sections 2 and 15) were not ready before Tue
+Dec 8 22:00:
+
+- the frozen checkout's smoke tests of the quantised arms;
+- the run commit (`RUNSHA`).
+
+The reason is software readiness. It is not an outcome.
+
+**What had run or been seen.** No episode of the study's queue (`scripts/qr_chain.sh`) had run, and no quantised
+study episode existed. W3 checked this at 22:40 on Dec 8, using only the looks `PREREG.md` section 10 allows,
+and opened no run:
+
+- there is no `~/vla-atlas-data/runs/qr-*` directory;
+- there is no `qr-chain.log`, `qr-chain.pid`, `qr-skip.txt`, `qr-rerun.txt` or `qr-flags/`;
+- there is no `qr-results/` or `qr-viewer/`.
+
+Block set A's reference (`camft-stock-a/b`, `camft-render-a/b`) is a separate matter. It belongs to the fine-tune
+evaluation of the night of Dec 7, as `PREREG.md` sections 3 and 4 planned, and the shift does not touch it. The
+machine still reports macOS 27.2.1, the version in `PREREG.md`.
+
+**What is unchanged:**
+
+- the design, the arms (`fp32`, `w8a8`, `w4g32a8`, `fp32lin`; E2's `fx8` and `bfp8`; E3's `w8a8s`), the block
+  sets, layouts, seed bases, levels and policies;
+- the queue and its order. A dry run of `scripts/qr_chain.sh` prints the same 70 lines (68 runs plus the 2 that
+  run only if flagged), byte for byte, for the old night-1 window, the new night-1 window and the new night-5
+  window.
+- the sample sizes (1,816 episodes; camera 40 × 3 planned), and the number of planned nights (five);
+- the hypotheses, the Holm families, the tests, the decision rules and the stopping rules;
+- the analysis. `scripts/qr_chain.sh`, `scripts/analyze_quant.py` and `scripts/power_quant.py` are identical to
+  `4c839a5`.
+- E1's classifier and its scripts, unchanged since `prereg-v1`.
+
+**Effect on the analysis: none.** Each episode is a deterministic function of its cell (`PREREG.md` section 12:
+84 of 84 shared-cell comparisons were byte-identical). The night a cell is recorded on enters no test.
+
+### What the date shift touches, and how each item is handled
+
+The pre-registration counts nights from night 1 ("after night 1", "before night 1", "night 2"…). Night-relative
+rules move with the calendar and keep their meaning. Only the dates written into the text change.
+
+1. **Night windows.**
+   - Where: `PREREG.md` section 8 (windows) and section 9 (launch commands), and the example in
+     `scripts/qr_chain.sh`'s header comment.
+   - Handling: the window is an argument of `qr_chain.sh`, so no file changes. The coordinator launches nights
+     1–5 with these arguments, each before its START on the same evening:
+     - `"2026-12-10 22:00" "2026-12-11 07:30"`;
+     - `"2026-12-11 22:00" "2026-12-12 07:30"`;
+     - `"2026-12-12 22:00" "2026-12-13 07:30"`;
+     - `"2026-12-13 22:00" "2026-12-14 07:30"`;
+     - `"2026-12-14 22:00" "2026-12-15 07:30"`.
+   - Why this is safe: the script's window check depends only on its two arguments and the current time (at
+     most 9.5 h long, ending more than 30 minutes from launch). The header's Dec 8 example is illustrative and
+     stays as frozen.
+
+2. **The budget table** (`PREREG.md` section 8; `power.json`, `"budget"` → `"stage_complete_on"`).
+   - Night numbers do not change. `power_quant.py` fills the queue into equal 9.43 h windows by night index.
+     Its `NIGHTS` list only labels the indexes, so only the labels shift.
+   - The script reads the queue from a dry run of `qr_chain.sh` with the Dec 8 window. A dry run skips the
+     window check, so `power.json` still reproduces after that date.
+   - `power.json` is frozen and not regenerated. Read its date labels through this mapping:
+
+   | night | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+   | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+   | label in `power.json` / `PREREG.md` | Tue Dec 8 | Thu Dec 10 | Fri Dec 11 | Sat Dec 12 | Sun Dec 13 | Mon Dec 14 | Tue Dec 15 | Wed Dec 16 |
+   | date after D1 | Thu Dec 10 | Fri Dec 11 | Sat Dec 12 | Sun Dec 13 | Mon Dec 14 | Tue Dec 15 | Wed Dec 16 | Thu Dec 17 |
+
+   With the mapping applied, the stages complete as follows (night numbers unchanged from `power.json`):
+
+   | stage (cumulative) | 1.0× | 1.15× | 1.5× |
+   | --- | --- | --- | --- |
+   | camera 40 × 1 (A + B), and the determinism check | 2 (Fri Dec 11) | 2 (Fri Dec 11) | 2 (Fri Dec 11) |
+   | camera 40 × 2 (+ C) | 3 (Sat Dec 12) | 3 (Sat Dec 12) | 3 (Sat Dec 12) |
+   | camera 40 × 3 (+ D) | 4 (Sun Dec 13) | 4 (Sun Dec 13) | 5 (Mon Dec 14) |
+   | lighting | 4 (Sun Dec 13) | 5 (Mon Dec 14) | 6 (Tue Dec 15) |
+   | planned queue (+ descriptive arms) | 5 (Mon Dec 14) | 6 (Tue Dec 15) | 7 (Wed Dec 16) |
+   | block set E (camera 40 × 4) | 6 (Tue Dec 15) | 7 (Wed Dec 16) | 8 (Thu Dec 17) |
+
+3. **"Minimal version (1 night, Tue Dec 8)"**, and the optional daytime reuse check "in the daytime of Tue Dec 8".
+   - Where: `PREREG.md` sections 8 and 15.
+   - Handling: night 1 is now Thu Dec 10. The optional reuse check (queue step 0, 12 episodes, not by W3) moves to
+     the daytime before it, on a day with no other policy process on the machine. What the text says night 1
+     can complete is unchanged.
+
+4. **Items due "before night 1" or "from night 1"** are now due before, or from, Thu Dec 10 22:00:
+   - `RUNSHA`, recorded by amendment (`PREREG.md` sections 2, 5 and 11);
+   - the frozen checkout's smoke test (section 15);
+   - macOS automatic updates off (section 11).
+
+   The block-A reference (recorded Dec 7) and the queue's first runs are now three days apart instead of one.
+   The guards for that gap are unchanged:
+   - the reuse check, first in night 1's queue;
+   - the full `run.json` machine and version checks;
+   - if macOS changes anyway, `--allow-os-change`, as section 11 says.
+
+5. **The floor stop** (`PREREG.md` section 10).
+   - "After night 1" now means after the night of Thu Dec 10, so the count can be run from Fri Dec 11 07:30.
+   - The count's command and run list (`qr-camA-…`, `qr-camB1-…` to `qr-camB4-…`) are unchanged.
+
+6. **The extension's approval deadline** (`PREREG_EXTENSION.md`, header and "Decisions needed").
+   - The deadline is defined by an event: "before the floor-stop count is run". "From Wed 2026-12-09 07:30" was
+     that event's earliest time under the old calendar.
+   - E1, E2 and E3 were adopted on 2026-12-07 (`3341f78`), before any study episode, so the deadline was met. The
+     shift changes nothing for the adoption.
+   - The same event also bounds two things. Both are now due before the floor-stop count, which can happen from
+     Fri Dec 11 07:30:
+     - E1's 30-minute blind video validation (`scripts/e1_validation_sample.py`), adopted as "before the
+       deadline";
+     - any revision of the lift rule, which may be made on the old runs only.
+   - No record of the validation is in the repository at the time of this entry.
+
+7. **E2 and E3 nights.**
+   - Where: `PREREG_EXTENSION.md` E2 "When", "Decisions needed" and "Approval", all of which say Mon Dec 14
+     onward.
+   - Handling: they now start on Tue Dec 15 at the earliest, as approved. The rule behind the date is unchanged:
+     they run after the last night granted to the frozen queue, and after block set E if that is granted.
+   - Dec 15 is therefore only a lower bound. If the quantised arms run about 1.15× slower, the planned queue needs
+     a sixth night (Tue Dec 15, item 2), and E2 and E3 start after it.
+   - Their calibration and floor gates run at the start of their first night, as written.
+
+8. **Block set E and added nights** (`PREREG.md` section 8; queue step 7).
+   - These are the coordinator's call, recorded by amendment before the night they add, as before. Their earliest
+     dates are now Tue Dec 15 and after.
+   - The shift does not affect them. Note that `qr_chain.sh` has no night counter: on any night on which the
+     planned queue completes before the stop time, it continues into block set E. That was already so before D1.
+
+9. **No date or night-order assumption.** These need no handling:
+   - `scripts/analyze_quant.py` (the floor stop is a flag, `--floor-stop`);
+   - `scripts/failure_modes.py`, `scripts/extension_e1.py`, `scripts/e1_validation_sample.py` and
+     `scripts/power_extension.py`;
+   - `scripts/qr_chain.sh` outside its argument check and its log timestamps.
+
+   `power_quant.py`'s `--seed 20261207` is a random seed, not a schedule. Dates that record past events stay as
+   written:
+   - "written 2026-12-07";
+   - the commit times;
+   - the camft night of Dec 7;
+   - amendment A0;
+   - the adoption.
+
+**Open, for the coordinator (not decided here).** `PREREG.md` says its own amendments go under "Amendments" at its
+end. These include `RUNSHA`, entries in `qr-skip.txt` and `qr-rerun.txt`, and added nights. This entry does not
+edit `PREREG.md`. Where those amendments are recorded from now on, given the tag, needs a decision before night 1:
+
+- appended to `PREREG.md` after `prereg-v1`, with the tag keeping the frozen text;
+- or in a separate amendments file.
