@@ -100,12 +100,8 @@ def test_obstacle_body_is_in_the_shield_obstacle_set():
     assert is_obstacle_name(O.OBSTACLE_NAME, ["akita_black_bowl_1", "plate_1"])
 
 
-def test_config_key_ignores_absent_obstacle():
-    from atlas.sweep import config_key  # imports lerobot; skipped below if missing
-
-    old = {"run_id": "x", "shield": {"mode": "monitor"}}
-    assert config_key({**old, "obstacle": None}) == config_key(old)
-    assert config_key({**old, "obstacle": "inpath"}) != config_key(old)
+# config_key's obstacle handling is tested in tests/test_sweep.py (test_config_key_ignores_absent_obstacle),
+# which loads atlas/sweep.py with fake heavy dependencies so it also runs in CI without libero/lerobot.
 
 
 # --- substep check in the pilot summaries --------------------------------------------------------------------

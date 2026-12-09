@@ -733,3 +733,10 @@ def test_cli_stop_by_sets_the_deadline_and_exits_3_when_reached(sweep, cli):
     cli.raise_ = RuntimeError("boom")
     with pytest.raises(RuntimeError):
         cli.run(*ARGS)
+
+
+def test_config_key_ignores_absent_obstacle(sweep):
+    """Runs recorded before the `obstacle` field existed still resume; an in-path obstacle changes the key."""
+    old = {"run_id": "x", "shield": {"mode": "monitor"}}
+    assert sweep.config_key({**old, "obstacle": None}) == sweep.config_key(old)
+    assert sweep.config_key({**old, "obstacle": "inpath"}) != sweep.config_key(old)
