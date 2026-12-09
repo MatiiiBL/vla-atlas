@@ -191,3 +191,133 @@ edit `PREREG.md`. Where those amendments are recorded from now on, given the tag
 
 - appended to `PREREG.md` after `prereg-v1`, with the tag keeping the frozen text;
 - or in a separate amendments file.
+
+## D2 (2026-12-08, Tuesday night): RUNSHA, the smoke test, the reuse check and the launch of night 1
+
+**Recorded by** W3 at about 23:55 EST on 2026-12-08, from the coordinator's brief. Items marked "(W3)" were
+checked by W3 at that time. W3 looked only at directory names, times and file sizes, and opened no run. The rest is
+as the coordinator reports it.
+
+**1. `RUNSHA`** (`PREREG.md` sections 2, 5 and 11; the amendment the pre-registration allows):
+
+```sh
+RUNSHA=e43ad45d2541fab3162e83e5209b3c6e4e2b28bd
+```
+
+- It is the head of branch `MatiiiBL/qr-run`: tag `prereg-v1` merged into `MatiiiBL/qr-quantize` at `ddd3f2c`
+  (the quantiser). Its parents are `ddd3f2c` and `3341f78`, and it is dated 2026-12-08 22:35 EST (W3).
+- These files are identical at `RUNSHA` and at `prereg-v1` (W3): `PREREG.md`, `PREREG_EXTENSION.md`,
+  `power.json`, `power.txt`, `checkpoints.sha256`, `scripts/qr_chain.sh`, `scripts/analyze_quant.py`,
+  `scripts/power_quant.py`, `tests/test_analyze_quant.py`, `scripts/failure_modes.py` and
+  `scripts/extension_e1.py`.
+- What `RUNSHA` adds to `prereg-v1` is the quantiser branch: `atlas/quantize.py`; changes to `atlas/sweep.py`,
+  `scripts/run_sweep.py`, `scripts/overnight.sh` and `scripts/summarize.py`; their tests; and W2's fidelity
+  results under `results/quantization/`. This file is not in `RUNSHA`, and nothing in the queue reads it.
+- 440 tests pass at `RUNSHA`. W3 counted 443 collected there, but only collected them and did not run them.
+- The runs use the clean checkout `/Users/matias/orca/workspaces/vla-atlas/qr-run-e43ad45`. It is detached at
+  `RUNSHA`, with no tracked or untracked change (W3, 23:47). Only ignored files are present: `__pycache__` and
+  `.venv`, which is a symlink to the `scope-and-slice` venv.
+- The analysis commands of `PREREG.md` sections 5 and 6, and those of `PREREG_EXTENSION.md`, take this value.
+
+**2. The smoke test of the frozen checkout** (`PREREG.md` section 15) passed.
+
+- It ran one episode per arm, from the checkout. Nobody read the outcomes.
+- Its runs are `qr-smoke-fp32`, `qr-smoke-w8a8`, `qr-smoke-w4g32a8`, `qr-smoke-fp32lin` and
+  `qr-smoke-render-fp32`. Their directories are dated 22:39–22:51 on Dec 8 (W3).
+- It was not run by W3.
+
+Measured cost per policy step, relative to `fp32`:
+
+| arm | `w8a8` | `w4g32a8` | `fp32lin` | `fp32` on the `render` policy |
+| --- | --- | --- | --- | --- |
+| cost per step | 1.70× | 1.71× | 1.27× | 1.07× |
+
+**3. The reuse check** (queue step 0; `PREREG.md` sections 4 and 9) passed for both policies.
+
+- All 12 shared cells were byte-identical in `poses.npy` and in the actions: 6 from `camft-stock-a`, and 2 each
+  from `camft-stock-b`, `camft-render-a` and `camft-render-b`.
+- Block set A therefore reuses `camft-stock-a/b` and `camft-render-a/b` as pre-registered. No flag file was
+  created, and `qr-flags/` does not exist (W3).
+- It ran under the queue's own run IDs: `qr-repro-stockA`, `qr-repro-stockB`, `qr-repro-renderA` and
+  `qr-repro-renderB`. Their directories are dated 23:24–23:41 on Dec 8 (W3).
+- It ran on the evening of Tue Dec 8, not in the daytime as D1 item 3 put it.
+- `qr_chain.sh` skips a run whose `episodes.jsonl` already holds all its episodes. All 12 exist, because the check
+  compared all 12 cells. So night 1 does not repeat step 0, has no flagged run, and starts at step 1
+  (`qr-camA-w8a8`).
+
+**4. The launch of night 1** (D1 item 1):
+
+- **The job.** The one-shot launchd job `com.matias.qr-night1` (`~/Library/LaunchAgents/com.matias.qr-night1.plist`)
+  fires on Thu Dec 10 at 21:58. It runs `~/vla-atlas-data/qr-arm/launch_night.sh`.
+- **The launcher's guards (W3).** It acts only on 2026-12-10, and only once (marker `qr-arm/night1.launched`). It
+  refuses if a chain is already alive or if the checkout is not at `RUNSHA`, and it logs a process check.
+- **What it starts (W3).** From the checkout, under `nice -n 15` and `caffeinate -i`:
+  `scripts/qr_chain.sh "2026-12-10 22:00" "2026-12-11 07:30"`. That is D1's night-1 window. Output goes to
+  `qr-chain.log`, and the pid to `qr-chain.pid`.
+- **It has fired once.** When the job was loaded (23:45:57 on Dec 8), it fired and exited with "not 2026-12-10"
+  (`qr-arm/launch.log`, W3).
+- **Skip and rerun files.** `~/vla-atlas-data/qr-skip.txt` and `qr-rerun.txt` exist and are empty (0 bytes, W3):
+  nothing is skipped and nothing is rerun.
+- **Later nights.** Only night 1 is armed. The coordinator launches each later night with D1 item 1's window.
+
+**What had run or been seen.** Besides the runs in items 2 and 3, W3 found, by name and time only:
+
+- `qr-verify2-base`, `qr-verify2-ck` and `qr-verify2-ckfp32` (23:13–23:15 on Dec 8). They are not queue runs: no
+  run ID in the queue's dry run matches them. The brief for this entry does not describe them.
+- `qr-results/` (23:43 on Dec 8), which is the `RESULTS_DIR` of the reuse check's command in `PREREG.md` section
+  15.
+- No `qr-chain.log`, `qr-chain.pid`, `qr-flags/` or `qr-viewer/`.
+
+No queue run past step 0 exists. The machine still reports macOS 27.2.1.
+
+**Correction to D1.** W3's check in D1 ("What had run or been seen") ran at 22:35:47 EST, not "22:40". The first
+smoke-test directory, `qr-smoke-fp32`, is dated 22:39, after the check.
+
+**What is unchanged:**
+
+- the design, the arms, the queue and its order, the sample sizes, the hypotheses, the tests and the stopping
+  rules;
+- the analysis;
+- D1's five nights (Thu Dec 10 to Mon Dec 14) and their windows.
+
+**Known, pending Matías's decision (to be D3).** The quantised arms run about 1.7× slower than `PREREG.md`
+assumed: its budget planned for 1.0×, 1.15× and 1.5×. So the planned queue needs about 7 nights, to Wed Dec 16,
+not 5. The queue order and the stopping rules do not change. Two things are pending:
+
+- the number of nights;
+- the `fp32lin` arm. On MPS it is bit-identical to `fp32`, so it measures zero by construction.
+
+W3 checked the estimate with `power_quant.py`'s fill rule. The inputs were `power.json`'s seconds per episode,
+its per-run overheads and its 9.43 h windows, with the measured costs above (render runs × 1.07) and the four
+step-0 runs removed. Each cost comes from a single episode.
+
+| stage (cumulative) | completes after night |
+| --- | --- |
+| camera 40 × 1 (A + B), and the determinism check | 2 (Fri Dec 11) |
+| camera 40 × 2 (+ C) | 4 (Sun Dec 13) |
+| camera 40 × 3 (+ D) | 5 (Mon Dec 14) |
+| lighting | 6 (Tue Dec 15) |
+| planned queue (+ descriptive arms) | 7 (Wed Dec 16), using about 7.8 h of its 9.4 h window |
+| block set E (camera 40 × 4), if granted | 9 (Fri Dec 18) |
+
+What this means for D3:
+
+- **Little margin.** If the quantised arms run about 3% or more slower than measured, the planned queue spills
+  into night 8 (Thu Dec 17).
+- **When the `fp32lin` decision is due.** `qr-camA-fp32lin` is the last run of the planned queue. Dropping it
+  does not save a night (the queue still ends in night 7, after about 5.5 h). It is not reached before night 7,
+  so the decision is not needed before then.
+- **When the nights decision is due.** A sixth night must be recorded before Tue Dec 15 22:00.
+- **E2 and E3.** They start after the last night granted to the frozen queue (D1 item 7). With 7 nights granted,
+  that is Thu Dec 17 at the earliest.
+
+**Open before night 1 (Thu Dec 10 22:00), for the coordinator:**
+
+- **macOS automatic updates are on.** W3 read `/Library/Preferences/com.apple.SoftwareUpdate` at 23:50 on Dec 8:
+  `AutomaticallyInstallMacOSUpdates = 1`, `AutomaticDownload = 1`, and "Automatic checking for updates is turned
+  on". `PREREG.md` section 11 needs automatic macOS updates off from night 1 until the analysis. W3 did not change
+  anything.
+- **E1's blind video validation** still has no record in the repository. It is due before the floor-stop count,
+  which can be run from Fri Dec 11 07:30 (D1 item 6).
+- **The `qr-verify2-*` runs.** For the record: what they are, which cells they used, and whether anyone read an
+  outcome.
