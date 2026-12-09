@@ -424,3 +424,101 @@ Nobody has read the outcome of any study cell. The machine still reports macOS 2
     after `qr-camA-fp32lin`, decides this.
 - **When E2 and E3 start.** "After the planned queue" means Thu Dec 17 at the earliest, or Fri Dec 18 if the
   reserve night is used. `PREREG_EXTENSION.md` also puts them after block set E if E is granted.
+
+## D4 (2026-12-09, Wednesday morning): E1's blind video validation packet is ready; Matías is the rater
+
+**Decision (coordinator, 2026-12-09).** Matías rates the clips. He has not seen any per-episode label. This is
+E1's "Validation before adoption" (`PREREG_EXTENSION.md`), with the packet built as below. W3 prepared it at
+about 09:00–09:40 EST, and is not the rater.
+
+**The sample.** `scripts/e1_validation_sample.py` at `prereg-v1` (unchanged since), with its defaults:
+
+- 20 episodes per phase, seed 0;
+- drawn from `camera1-5x20x2`, `camera2-7x20x2-fresh` and `lighting3-3x20x3`, which are seen data and not the
+  study.
+
+No study run was opened.
+
+**The packet:** `~/vla-atlas-data/e1-blind-packet/`. It holds 43 files: 40 clips, `clip_01.mp4` to `clip_40.mp4`,
+plus `category_definitions.md`, `answer_sheet.csv` and `README.md`.
+
+- **Clip numbers.** A random permutation of the sampler's order. Its seed was drawn at random and is stored only
+  in the key.
+- **Clips.** Each is the source `agentview.mp4` remuxed with stream copy, so the frames are unchanged and the
+  container and stream metadata are stripped. Every clip is 14.05 s long, 360 × 360, 20 fps.
+- **File times.** All set to the same time.
+- **The answer sheet.** Columns `clip_id`, `category`, `gripper` and `notes`.
+  - `category` is the pre-registered split: `carried` / `never_carried`.
+  - `gripper` is the pre-registered descriptive label: `closed_at_bowl` / `other`.
+- **The definitions.** They use the pre-registered wording: carried means "lifted off the table and held". They
+  add two clarifications taken from the classifier's own definition, not from any sampled episode:
+  - tipped, pushed or bumped for an instant is not carried;
+  - another object lifted is not the target.
+- **Due:** before Fri Dec 11 07:30, which is before the floor-stop count (D1 item 6).
+- **Where the filled sheet goes:** `~/vla-atlas-data/e1-blind-answers/answer_sheet.csv`, outside the packet.
+
+**The manifest:** `~/vla-atlas-data/e1-blind-packet.sha256`. It lists the SHA-256 of each of the 43 files.
+
+```
+sha256(e1-blind-packet.sha256) = 678a11a5e87f7fabe8a68d2a8434c49913fc80e4641786800dc5927f3e5b0eac
+```
+
+**The key:** `~/vla-atlas-data/e1-blind-key/key.json`.
+
+- Its directory is mode 700 and its files are mode 600. It is not committed.
+- For each clip it holds the source run, the episode, the classifier's labels and the hashes. It also holds the
+  sampler's settings and the clip-shuffle seed.
+- The sampler's own key and its printed list are in the same directory.
+
+```
+sha256(key.json) = 8edd960331a64518197157b2f4a4c54911d94abf57d478404c3d875d9f3679cb
+```
+
+**Leak check.** An adversarial subagent, briefed to report aggregates only, checked the packet before release.
+
+- **Passed:**
+  - the directory holds only the 43 files;
+  - the names are neutral;
+  - the container and stream metadata are constant, with no tags, paths or IDs;
+  - none of the 120 frames inspected (first, middle and last of every clip) shows text, a caption, a border or
+    a watermark;
+  - duration and format are identical across clips;
+  - clip order is unrelated to phase (AUC 0.55), to source run and to episode;
+  - the file times are all one value;
+  - the documents give no counts, sources or examples;
+  - the key is not reachable from the packet.
+- **Low concern:** file size tracks the motion in the clip, so it separates the phases only weakly (AUC 0.65,
+  0.63 out of sample). That is not a practical leak for someone watching the clips.
+- **Fixed after the check:** the README now says to judge each clip on its own, not to aim for a count, that
+  lighting and angle are not hints, and that dark clips may be brightened. The manifest hash above is after
+  this fix.
+
+What the check could not rule out, by design:
+
+- **The sample is reproducible.** Anyone who reruns the public sampler (seed 0), or matches clip payloads or sizes
+  against the source videos, can rebuild the key. The rater is also the same Unix user as the key's owner. The
+  blinding therefore rests on the README's rules, which forbid all of this.
+- **The visible condition correlates with phase.** Lighting and camera angle predict phase at 0.69 out of
+  sample. This is inherent to the pre-registered sample, which draws from several conditions.
+
+**Two pairs of clips are the same episode.** In each pair the two clips are byte-identical. The cause is in the
+pre-registered sampler's pool: `camera1-5x20x2` at 0° and `lighting3-3x20x3` at ×1.0 share 40 cells, and those
+episodes are byte-identical (`PREREG.md` section 3). The pool holds each of them twice, and the sample drew two
+such pairs. The sample is kept as the frozen script drew it.
+
+- Each pair has the same classifier label, so this leaks nothing.
+- It does give two trajectories double weight.
+- κ is reported on all 40 clips, as pre-registered, and also on the 38 distinct episodes, as a sensitivity
+  check.
+- The README tells the rater that a clip may repeat another.
+
+**Scoring.** Scoring happens only after the filled sheet is returned, as `PREREG_EXTENSION.md` (E1, step 3)
+specifies.
+
+- The measure is Cohen's κ on carried / never carried, against the classifier's phase: `lift_no_place` /
+  `no_lift`.
+- If κ is below 0.8, the lift rule is revised on these old runs only, then re-committed and re-validated before
+  the deadline.
+- The gripper column is descriptive.
+- `prereg-v1` has no scoring script: the sampler only draws the sample. Any scoring code is to be committed
+  before the sheet is returned.
