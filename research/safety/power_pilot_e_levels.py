@@ -1,3 +1,5 @@
+# REVIEW NOTE 2026-12-09: scratch check. Uses equally spaced level scores {0, 1, 2}, not the registered delta
+# {0, 10, 15}, and caps rate/f at 1 (marginal not held in some cells). Superseded by power_part1.py part D.
 # Power of H1 under pilot-e-like rates: 75 scenes x 3 seeds x 3 levels, within-(scene,seed) permutation of
 # level labels (exact: 6 orderings per block -> use normal approx of the stratified statistic) and the cluster t.
 import numpy as np

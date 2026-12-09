@@ -1,3 +1,5 @@
+# REVIEW NOTE 2026-12-09: scratch check. Uses equally spaced level scores {0, 1, 2}, not the registered delta
+# {0, 10, 15}, and caps rate/f at 1 (marginal not held in some cells). Superseded by power_part1.py part D.
 # Violations only possible in a fraction f of scenes (and optionally one error direction); 75 scenes x 3 seeds.
 import numpy as np
 from scipy import stats
