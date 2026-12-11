@@ -614,3 +614,107 @@ Both were committed before the rater returned the sheet, as D4 required. What th
 - It checks that the filled sheet is complete before it opens the key, and its errors name no label. On the blank
   template it stops with an error. It has not been run on the key.
 - The 9 tests use synthetic sheets and keys only. The full suite passes: 401 passed, 2 skipped, 1 xfailed.
+
+## D6 (2026-12-10, Thursday night) — PROPOSED: night 1 did not start; it is relaunched by hand tonight, and nights 2–7 get a launcher tested end to end
+
+**Status: PROPOSED.** The coordinator proposed this on 2026-12-10. It is adopted when Matías confirms through the
+coordinator, and that confirmation is recorded in a later entry. W3 recorded this entry at about 22:41 EST.
+
+### What happened
+
+W3 read the following at 22:40 EST:
+
+- **The launcher log.** `~/vla-atlas-data/qr-arm/launch.log` shows that the launcher fired at 21:58:02, that its
+  process check found nothing, and then "launched chain pid 38496".
+- **The chain's log and pid.** `qr-chain.log` was created at 21:58 and is empty (0 bytes): the chain never wrote
+  its first line. `qr-chain.pid` holds 38496, and no such process exists. No chain process is alive.
+- **No episodes.** No run directory exists beyond those listed in D5, so no episode was recorded.
+- **The macOS log for pid 38496:**
+
+  ```
+  21:58:02.854 kernel   ERROR: [nohup:38496] EXC_GUARD AST: type=0x1 flavor=0x0 target=0x3c463 code=0x200000000003c463 subcode=0x0
+  21:58:02.855 launchd  [user/501:] service inactive: com.apple.xpc.launchd.unmanaged.nohup.38496
+  21:58:02.855 launchd  [user/501:] removing inactive unmanaged service: com.apple.xpc.launchd.unmanaged.nohup.38496
+  21:58:02.857 kernel   (AppleSystemPolicy) ASP: Unable to apply provenance sandbox: 268451845, 38496, .../bin/python3.12
+  ```
+
+  No crash report was written.
+
+**What it means.** The coordinator reads this as launchd reaping the detached process when the launcher script
+exited. The log also shows a kernel guard exception (a Mach port guard, type 1) on the process while it was
+still `nohup`. Either way, the failure lies in starting the chain through `nohup` inside a launchd job, not in
+the chain itself. The coordinator's dry run at 22:39 found the chain fine, as did W3's on Dec 9 (D5).
+
+**The launchd job.** It has rescheduled itself for 2026-12-10 one year on, because a calendar interval has no
+year. The launcher's date guard and its `night1.launched` marker keep it from acting again.
+
+### Proposal
+
+1. **Night 1 is relaunched by hand tonight.**
+   - It runs from the checkout `qr-run-e43ad45`, detached with `setsid`, under `nice -n 15` and
+     `caffeinate -i` as before.
+   - It uses the same arguments, `"2026-12-10 22:00" "2026-12-11 07:30"` (stop by 07:30).
+   - START has passed, so the chain starts at once. The window check passes while 07:30 is more than 30 minutes
+     away.
+   - It is confirmed by a first line in `qr-chain.log` and a live pid within a minute or two.
+2. **Nights 2–7, and the reserve night if D5's condition holds, use a new launcher.**
+   - The launcher execs the chain in the foreground: no `nohup` and no background process.
+   - The job has `AbandonProcessGroup=true`.
+   - It is tested end to end before it is armed. W3 adds that the test should cover the pid file and the stop
+     command (`kill -TERM -- -PGID`), as well as the start.
+3. **Night 1 is shorter: the same window, started late.** W3 refilled the queue with D2's method: measured costs,
+   set E skipped (D5), and night 1 starting late. The planned queue still ends in night 7 (Wed Dec 16) as long as
+   night 1 starts before about 23:35.
+
+   | night 1 starts at | 22:00 (as planned) | 22:45 | 23:00 | 23:15 | 23:30 |
+   | --- | --- | --- | --- | --- | --- |
+   | time left at the end of night 7 | 1.6 h | 0.75 h | 0.64 h | 0.39 h | 0.14 h |
+
+   If the quantised arms run about 2% slower than measured, the margin is gone at a 23:00 start. The reserve
+   night, Thu Dec 17, is therefore more likely to be needed. D5's rule for it is unchanged.
+
+**What is unchanged:**
+
+- the queue and its order;
+- the arms;
+- the windows of nights 2–7;
+- D5's skip file and its rule for the reserve night;
+- the analysis.
+
+## D7 (2026-12-10, Thursday night) — PROPOSED: the floor-stop count waits for E1's validation, Sat Dec 12 18:00 at the latest
+
+**Status: PROPOSED.** The coordinator proposed this on 2026-12-10. It is adopted when Matías confirms through the
+coordinator. W3 recorded it at about 22:41 EST.
+
+**Why.** Matías cannot do E1's blind validation (D4) by Fri Dec 11 07:30. That deadline exists for one reason:
+the validation, and any revision of the lift rule if κ is below 0.8, must come before the first look at study
+outcomes. That first look is the floor-stop count (`PREREG.md` section 10; `PREREG_EXTENSION.md`, "before the
+floor-stop count"; D1 item 6).
+
+### Proposal
+
+1. **The floor-stop count is deferred.** It is run only after the filled answer sheet has been returned and scored
+   (`scripts/e1_validation_score.py`, D5), and no later than Sat Dec 12 18:00, which is before night 3 (Sat Dec
+   12 22:00).
+2. **E1's validation deadline is therefore Sat Dec 12 18:00.**
+3. **Until the count, nobody does any of the following:**
+   - runs the floor-stop count, `analyze_quant.py`, `failure_modes.py` or E1's scoring on study runs;
+   - opens `qr-results/`, `qr-viewer/` or any `sweep.log`;
+   - opens `~/vla-atlas-data/e1-blind-key/`.
+
+   Section 10's allowed looks remain available: `qr-chain.log`, `grep -c .` and `sweep.err`.
+4. **The cost.** If an arm sits at the floor, night 2 still runs its episodes, so up to one extra night of it runs
+   before the stop takes effect. The floor-stop rule itself is unchanged: the 34% threshold, the runs that leave
+   the queue, and `--floor-stop`.
+
+### W3's notes for the confirmation (not decided here)
+
+- **Which episodes the count reads.** The rule counts each quantised arm's "recorded night-1 stock episodes". By
+  Sat Dec 12 the same runs will also hold night-2 episodes, and an episode record carries no timestamp.
+  - To keep the count to night 1 as written, the line counts of the five listed runs per arm (`grep -c .`, an
+    allowed look) would be recorded right after night 1 ends. The count would then read only those first lines.
+  - Without that, the count covers more episodes than the rule says.
+- **If the sheet is not returned and scored by Sat Dec 12 18:00.** Either the count runs then anyway, and E1's
+  validation then comes after the first look; or the count waits, and the floor stop moves past night 3.
+- **If κ is below 0.8.** `PREREG_EXTENSION.md` says the lift rule is then revised on the old runs and
+  re-validated before the deadline. A second blind rating before Sat Dec 12 18:00 may not be feasible.
