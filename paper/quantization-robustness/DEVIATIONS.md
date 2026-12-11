@@ -755,3 +755,72 @@ floor-stop count"; D1 item 6).
   validation then comes after the first look; or the count waits, and the floor stop moves past night 3.
 - **If κ is below 0.8.** `PREREG_EXTENSION.md` says the lift rule is then revised on the old runs and
   re-validated before the deadline. A second blind rating before Sat Dec 12 18:00 may not be feasible.
+
+## D8 (2026-12-10, Thursday night) — ADOPTED: nights 2–7 start from a launchd job that runs the chain in the foreground
+
+**Status: ADOPTED on 2026-12-10.** Matías instructed that the launcher be fixed and re-armed after an end-to-end
+test, and the coordinator relayed that. This entry carries out item 2 of D6's proposal. W3 recorded it at about
+22:50 EST.
+
+**The files**, committed with this entry. W3 compared each with its armed copy at 22:45, and they are identical:
+
+- `scripts/night_launch/launch_nights.sh` is armed as `~/vla-atlas-data/qr-arm/launch_nights.sh`;
+- `scripts/night_launch/com.matias.qr-nights.plist` is armed as
+  `~/Library/LaunchAgents/com.matias.qr-nights.plist`, and is loaded.
+
+**The job** `com.matias.qr-nights`:
+
+- It fires at 21:58 on Dec 11, 12, 13, 14, 15 and 16, which are nights 2–7.
+- The reserve night, Thu Dec 17, is not in it. It is launched by hand, and only if D5's condition holds.
+- It has `AbandonProcessGroup=true`.
+- It uses no `nohup`.
+
+**What the launcher does, in order:**
+
+1. It logs that it fired. It acts only on a planned date (2026-12-11 to 2026-12-16), and only once per date, using
+   the marker `qr-arm/night-<date>.launched`.
+2. It refuses to start in three cases:
+   - the pid in `qr-chain.pid` is alive;
+   - the checkout `qr-run-e43ad45` is not at `e43ad45d2541fab3162e83e5209b3c6e4e2b28bd`;
+   - the checkout has any change.
+3. It appends to `~/vla-atlas-data/qr-arm/line-counts.txt` each `qr-*` run's episode line count (`grep -c .`).
+   This records counts only, with no outcome.
+4. It logs a check for blocking processes. The check is logged only and stops nothing.
+5. It writes its own pid to `qr-chain.pid`. From the checkout it then runs, by exec, in the foreground:
+   `nice -n 15 caffeinate -i bash scripts/qr_chain.sh "<today> 22:00" "<tomorrow> 07:30"`. Output is appended to
+   `qr-chain.log`.
+
+**How to stop a night.** Because the launcher execs the chain, the pid file holds the chain's process-group
+leader. The stop command is `kill -TERM -- -$(cat ~/vla-atlas-data/qr-chain.pid)`. The launcher's own header
+comment gives `kill -TERM $(cat qr-chain.pid)`, which signals only the leader; the group form above is the one
+to use.
+
+**D7's count of night-1 episodes.** The line counts are taken before each night. The entry written on Fri Dec 11
+at 21:58 is therefore the end-of-night-1 count that D7's deferred floor-stop count needs, because no chain runs
+between 07:30 and 21:58. These counts cover every `qr-*` run, including the smoke, verify and reuse-check runs.
+
+**The tests.** The coordinator ran two end-to-end tests under launchd, at 22:42–22:50 on Dec 10. They used a scratch
+data directory and the launcher's test mode.
+
+- **Test 1:** the dry chain ran under launchd, survived 75 s, and exited cleanly.
+- **Test 2:** the process group's ID equalled the pid file, and `kill -TERM -- -<pid>` stopped the whole group.
+- **Night 1 untouched:** the chain (process group 43385) was not affected. At 22:45 W3 saw all its processes alive
+  at nice 15.
+
+**Known risks (W3):**
+
+- **Pid reuse.** The "chain already alive" guard tests the pid in `qr-chain.pid` with `kill -0`.
+  - Before night 2, that file still holds 43386, the `caffeinate` process of night 1 (D6).
+  - Process IDs wrap on this machine within a day. Tonight about 6,700 new processes started per hour: pid 38496
+    at 21:58 and 43385 at 22:41.
+  - If any live process holds the old pid at 21:58, the launcher logs "chain already alive" and exits. The
+    calendar job does not fire again that night.
+  - The chance is under 1% per night, and a few percent over six nights.
+- **One attempt per date.** Any refusal skips the night until someone notices.
+- **The check for both.** Each evening after 22:00, `qr-chain.log` should show a new header line. If it does not,
+  `qr-arm/launch.log` says why, and the night is launched by hand as in D6.
+- **The old job.** `com.matias.qr-night1` is no longer loaded, but its plist is still in `~/Library/LaunchAgents`
+  and would load at the next login. Its launcher acts only on 2026-12-10 and only once, and its marker exists, so
+  it cannot start a chain.
+
+**What is unchanged:** D5, D6 and D7.
