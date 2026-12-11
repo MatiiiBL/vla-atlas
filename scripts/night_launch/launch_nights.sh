@@ -1,6 +1,6 @@
 #!/bin/bash
 # launchd launcher for quantisation nights 2-7 (Dec 11-16). Stays in the foreground: the chain is exec'd,
-# so launchd's job is the chain itself and nothing is reaped. No nohup. Stop: kill -TERM $(cat qr-chain.pid)
+# so launchd's job is the chain itself and nothing is reaped. No nohup. Stop: kill -TERM -- -$(cat ~/vla-atlas-data/qr-chain.pid)  (process group)
 set -u
 DATA=${QR_DATA:-$HOME/vla-atlas-data}; ARM=${QR_ARM:-$DATA/qr-arm}; LOG=$ARM/launch.log
 TODAY=$(date +%F)
@@ -9,7 +9,7 @@ case "$TODAY" in 2026-12-1[1-6]) ;; *) [ "${QR_TEST:-0}" = 1 ] || { echo "not a 
 MARK=$ARM/night-$TODAY.launched
 [ -e "$MARK" ] && { echo "already launched for $TODAY; exit" >> "$LOG"; exit 0; }
 PIDF=$DATA/qr-chain.pid
-if [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null; then echo "chain already alive (pid $(cat "$PIDF")); exit" >> "$LOG"; exit 0; fi
+if [ -f "$PIDF" ] && ps -o command= -p "$(cat "$PIDF")" 2>/dev/null | grep -q "qr_chain\.sh"; then echo "chain already alive (pid $(cat "$PIDF")); exit" >> "$LOG"; exit 0; fi
 CK=/Users/matias/orca/workspaces/vla-atlas/qr-run-e43ad45
 [ "$(/usr/bin/git -C "$CK" rev-parse HEAD)" = e43ad45d2541fab3162e83e5209b3c6e4e2b28bd ] || { echo "checkout not at RUNSHA; refusing" >> "$LOG"; exit 1; }
 [ -z "$(/usr/bin/git -C "$CK" status --porcelain)" ] || { echo "checkout dirty; refusing" >> "$LOG"; exit 1; }

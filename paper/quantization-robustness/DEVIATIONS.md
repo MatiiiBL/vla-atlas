@@ -824,3 +824,33 @@ data directory and the launcher's test mode.
   it cannot start a chain.
 
 **What is unchanged:** D5, D6 and D7.
+
+### Addendum (2026-12-10, about 22:50 EST): both launcher findings fixed
+
+The coordinator fixed the two findings above in the armed launcher, `~/vla-atlas-data/qr-arm/launch_nights.sh`. It
+placed a copy at `scripts/night_launch/launch_nights.sh`, which is committed with this addendum. W3 checked that
+the two are identical at 22:46, and that the plist is unchanged and still loaded.
+
+**The pid-reuse finding is fixed.** The "chain already alive" guard now counts the pid in `qr-chain.pid` only if
+that process's command line (`ps -o command=`) contains `qr_chain.sh`. A reused pid therefore no longer skips a
+night.
+
+- The coordinator checked that the guard ignores an unrelated pid and detects the running night-1 chain (43385).
+- W3 ran the guard's line on its own at 22:47:
+
+  | pid tested | result |
+  | --- | --- |
+  | 43386 and 43385 (night 1's `caffeinate` and its chain) | alive |
+  | an unrelated shell | not alive |
+  | a pid that does not exist | not alive |
+  | an empty pid file | not alive |
+  | a missing pid file | not alive |
+
+**The stop-command finding is fixed.** The launcher's header comment now gives the process-group form:
+`kill -TERM -- -$(cat ~/vla-atlas-data/qr-chain.pid)`.
+
+`bash -n` passes on the launcher. The plist and the guards are otherwise unchanged.
+
+**The evening check stays.** On each night from Dec 11 to Dec 16, after 22:00, someone checks that `qr-chain.log`
+has a new header line for that night's window. If it does not, `qr-arm/launch.log` says why, and the night is
+launched by hand as in D6. This still covers the one-attempt-per-date risk above.
