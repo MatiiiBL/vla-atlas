@@ -615,10 +615,13 @@ Both were committed before the rater returned the sheet, as D4 required. What th
   template it stops with an error. It has not been run on the key.
 - The 9 tests use synthetic sheets and keys only. The full suite passes: 401 passed, 2 skipped, 1 xfailed.
 
-## D6 (2026-12-10, Thursday night) — PROPOSED: night 1 did not start; it is relaunched by hand tonight, and nights 2–7 get a launcher tested end to end
+## D6 (2026-12-10, Thursday night) — ADOPTED: night 1 did not start; it is relaunched by hand tonight, and nights 2–7 get a launcher tested end to end
 
-**Status: PROPOSED.** The coordinator proposed this on 2026-12-10. It is adopted when Matías confirms through the
-coordinator, and that confirmation is recorded in a later entry. W3 recorded this entry at about 22:41 EST.
+**Status: ADOPTED on 2026-12-10.**
+
+- The coordinator proposed it on 2026-12-10, and it was committed as PROPOSED at `e49378b`.
+- Matías confirmed it that evening, through the coordinator.
+- W3 recorded the proposal at about 22:41 EST, and the adoption and the relaunch below at about 22:45 EST.
 
 ### What happened
 
@@ -681,10 +684,44 @@ year. The launcher's date guard and its `night1.launched` marker keep it from ac
 - D5's skip file and its rule for the reserve night;
 - the analysis.
 
-## D7 (2026-12-10, Thursday night) — PROPOSED: the floor-stop count waits for E1's validation, Sat Dec 12 18:00 at the latest
+### The relaunch (2026-12-10, 22:41)
 
-**Status: PROPOSED.** The coordinator proposed this on 2026-12-10. It is adopted when Matías confirms through the
-coordinator. W3 recorded it at about 22:41 EST.
+The coordinator relaunched night 1 by hand at 22:41:43, from the checkout `qr-run-e43ad45`. The checkout's SHA
+was checked first.
+
+- **Settings.** It runs under `nice -n 15` and `caffeinate -i`, with the window `"2026-12-10 22:00"` and a stop by
+  `"2026-12-11 07:30"`.
+- **The pid file.** `qr-chain.pid` holds 43386.
+- **The first run** is `qr-camA-w8a8`.
+
+**W3's checks at 22:42**, using only the allowed looks (`qr-chain.log` and the process table):
+
+- **The checkout** is at `e43ad45d2541fab3162e83e5209b3c6e4e2b28bd`, with no change.
+- **`qr-chain.log`:**
+  - its header line names the checkout at `e43ad45`, macOS 27.2.1 and the window;
+  - the next line lists the 12 run IDs of set E from `qr-skip.txt`;
+  - the next is `qr-camA-w8a8: start` at 22:41:43;
+  - there is no start line for step 0, which the chain skipped as complete (D2).
+- **The process group** is 43385, led by `bash scripts/qr_chain.sh`. Every process in it runs at nice 15, including
+  `overnight.sh` and the policy process.
+- **The pid file does not hold the group's ID.** 43386 is the `caffeinate` process inside that group.
+  - The stop command in `qr_chain.sh`'s header is `kill -TERM -- -$(cat qr-chain.pid)`. It would signal process
+    group 43386, which does not exist.
+  - This night's chain is stopped with `kill -TERM -- -43385`.
+- **The margin.** Night 1 lost 0.69 h. Refilled as in the proposal above, the planned queue still ends in night 7
+  (Wed Dec 16), with about 0.8 h of that window left. If the quantised arms run about 2% slower than measured, the
+  queue spills into the reserve night (D5's rule).
+
+**Nights 2–7.** The fixed launcher follows. The coordinator records it as D8 once it has been tested end to end.
+
+## D7 (2026-12-10, Thursday night) — ADOPTED: the floor-stop count waits for E1's validation, Sat Dec 12 18:00 at the latest
+
+**Status: ADOPTED on 2026-12-10.**
+
+- The coordinator proposed it on 2026-12-10, and it was committed as PROPOSED at `e49378b`.
+- Matías confirmed it that evening, through the coordinator. The proposal below is adopted as written.
+- The three notes at the end of this entry were not decided with it and stay open.
+- W3 recorded the proposal at about 22:41 EST and the adoption at about 22:45 EST.
 
 **Why.** Matías cannot do E1's blind validation (D4) by Fri Dec 11 07:30. That deadline exists for one reason:
 the validation, and any revision of the lift rule if κ is below 0.8, must come before the first look at study
