@@ -1066,3 +1066,130 @@ that completed, on night 1 and in the Dec 8 runs:
 
 It writes only to `qr-results/` and `qr-viewer/`, after the episodes are recorded. It changes no episode and is
 not part of the analysis.
+
+## D10 (2026-12-13, Sunday morning) — PROPOSED, needs Matías: the crashes do not trigger the technical stop; the rest of the planned queue gets six nights, Sun Dec 13 to Fri Dec 18, with Sat Dec 19 in reserve
+
+**Status: PROPOSED.** W3 drafted it at about 11:50 EST, at the coordinator's request. Nothing in it takes effect
+until Matías confirms it. Item 1 is needed before tonight's 22:00. Items 2 and 3 are needed before Thu Dec 17
+21:58.
+
+### 1. The technical-stop rule is not applied to the crashes of nights 2 and 3
+
+D9 found that the rule "if the same cell crashes twice, the run goes into `qr-skip.txt`" (`PREREG.md` section 10)
+was triggered as written for all 46 runs not yet complete. Applied, it would leave only night 1's runs.
+
+**The proposal.** The rule is not applied to these crashes. Nothing goes into `qr-skip.txt`, and every run
+resumes tonight as D9 describes.
+
+**Why:**
+
+- **The crashes are not tied to any cell.** All 46 runs crashed in the same place, the first video write,
+  whatever the cell, arm or policy, and after the episode had run. Nothing about the episode itself could
+  cause them.
+- **The cause is known, fixed and verified (D9).** The fix changes nothing that decides an outcome.
+- **The rule's purpose does not fit.** It stops a run from retrying a cell that crashes on its own. Here every
+  cell would have crashed.
+- **No outcome is involved.** `PREREG.md` section 10 says "nothing is stopped, extended or rerun because of an
+  outcome", and this crash happened whatever the outcome was.
+
+**From tonight the rule applies as written,** counting only crashes after the fix. A cell that crashes twice from
+Sun Dec 13 on sends its run to `qr-skip.txt` by amendment, and the problem goes to the coordinator.
+
+**If Matías does not decide by 22:00 tonight,** the chain runs these runs, because no amendment changes
+`qr-skip.txt`. In effect that would be this proposal, taken without confirmation. To apply the rule instead,
+the 46 run IDs go into `qr-skip.txt` by amendment before 21:58.
+
+### 2. The schedule: six more nights, Sun Dec 13 to Fri Dec 18, with Sat Dec 19 in reserve
+
+**The method.** This uses the fill model of D2 and D3:
+
+- the time per episode for each level, from `power.json`, and 9.43 usable hours per 22:00–07:30 window;
+- the measured cost per step against fp32: `w8a8` 1.70×, `w4g32a8` 1.71×, `fp32lin` 1.27×, the fine-tuned
+  policy 1.07×;
+- 15 s to load a run and 30 s to quantise it, paid again when a run is split across nights.
+
+The inputs:
+
+- set E is skipped (D5);
+- night 1's work is removed: 10 complete runs and 3 episodes of `qr-camB2-w4g32a8`;
+- each night starts at 22:00.
+
+The model is not calibrated on night 1's run times, because those depend on episode outcomes: a failed episode
+runs to its step limit.
+
+**What remains:** 46 runs, 1,261 episodes, 55.5 h of modelled work.
+
+| night | how it starts | runs that finish (time into the window) |
+| --- | --- | --- |
+| Sun Dec 13 | `com.matias.qr-nights`, armed | block sets A and B (5.4 h), the determinism check (5.7 h), then block set C from `qr-camC1-ref` to `qr-camC1-w8a8` (8.1 h) |
+| Mon Dec 14 | armed | block set C, through `qr-camC4-ref` (9.2 h) |
+| Tue Dec 15 | armed | C complete (`qr-camC4-w8a8`); D through `qr-camD2-w4g32a8` (9.4 h) |
+| Wed Dec 16 | armed | D through `qr-camD4-w4g32a8` (8.0 h) |
+| Thu Dec 17 | D5's reserve night, now a planned night (item 3) | D complete (`qr-camD4-w8a8`, 0.1 h); lighting complete (9.0 h) |
+| Fri Dec 18 | new night (item 3) | the `render` arms (6.2 h) and `fp32lin` (8.5 h): the planned queue is complete at about 06:31 on Sat Dec 19 |
+| Sat Dec 19 | reserve, by D5's rule moved on two nights | only if the planned queue is incomplete after the Fri Dec 18 night |
+
+**How much margin there is:**
+
+- **The margin** in the Fri Dec 18 window is 0.91 h.
+- **Slower arms.** If the quantised arms run 2.4% slower than measured, the queue spills into the reserve night.
+  It still ends in the reserve night up to 23.1% slower.
+- **A late start.** If tonight starts 0.5 h late, the margin is 0.54 h; 1 h late leaves 0.01 h.
+- **A lost night.** Any further lost night moves everything one night later, into the reserve.
+- **The latest finish:** Sat Dec 19 about 06:31 as modelled, and Sun Dec 20 07:30 if the reserve is used.
+
+**The alternative: stop after Thu Dec 17** (D5's reserve, with no new night).
+
+- The primary block sets A–D complete.
+- Lighting completes that night only if the arms are no more than 1.2% slower than measured.
+- The `render` arms and `fp32lin`, which are descriptive, do not run.
+
+W3 recommends the six-night plan, because it costs one more night and runs the queue as pre-registered.
+
+### 3. The launcher covers Dec 17 and Dec 18; the reserve night is launched by hand
+
+- **What is armed now.** The armed launcher acts only on 2026-12-11 to 2026-12-16, and the plist fires only on those
+  dates.
+- **The proposal.** Both are extended to Dec 17 and Dec 18.
+  - The coordinator makes the change, because W3 schedules nothing.
+  - The change is tested with `bash -n`, `plutil -lint` and a reload, and the repo copies are updated.
+  - It is recorded as an entry before Thu Dec 17 21:58.
+- **The reserve night, Sat Dec 19**, is launched by hand, as D5 had it for Dec 17, and only if the condition holds.
+- **D5's check moves with it.** The planned queue (every run outside set E) is incomplete after the Fri Dec 18
+  night, by the chain's line-count test or `qr-skip.txt`, and the check is recorded before the reserve night
+  starts.
+
+### 4. The evening check also looks at the first run's exit
+
+D8's addendum check, a new header line after 22:00, passed on both failed nights. The proposal adds two checks:
+
+- **By about 22:15:** `qr-chain.log` shows the night's first run started, with no `exit 1` right after it. An
+  `exit 1` within minutes of a start means the night stops, and the cause is read from `sweep.err`'s exception
+  lines (item 5).
+- **Each morning:** `grep -c .` has grown for the runs started that night.
+
+### 5. The look at `sweep.err` is narrowed to exception lines
+
+`sweep.err` holds the rollout progress bar, which prints a running success rate (D9's disclosure). The look
+`PREREG.md` section 10 allows there ("a crash shows there as a traceback") is therefore taken only through:
+
+```sh
+tr '\r' '\n' < ~/vla-atlas-data/runs/RUN/sweep.err | grep -E '^Traceback|^  File |^[A-Za-z_.]+(Error|Exception)'
+```
+
+Nobody prints `sweep.err` with `tail`, `cat`, `less` or an editor.
+
+### What follows from this, and what is unchanged
+
+- **The analysis** runs once, after the last night granted: the Fri Dec 18 night, or Sat Dec 19 if the reserve is
+  used.
+- **E2 and E3** start after the planned queue: Sat Dec 19 at the earliest, or Sun Dec 20 if the reserve is used.
+- **No known bookings collide.** Wed Dec 9 was motion-diffusion's only night. Its launchd job is fixed to that
+  date, and no other launchd job or crontab entry is scheduled for Dec 13 to 19.
+- **The floor stop (D7).**
+  - This plan assumes the full planned queue. If the floor-stop count stops an arm, that arm's runs leave the
+    queue, and the plan is redone with fewer nights.
+  - On which episodes the count reads, see D9: before 22:00 tonight, all recorded episodes are night 1's; after
+    that, only the first lines are.
+- **What is unchanged:** the queue and its order, the arms, the 22:00–07:30 windows, set E skipped (D5), the
+  frozen checkout and `RUNSHA`, the floor-stop rule, and the technical-stop rule for crashes from tonight on.
