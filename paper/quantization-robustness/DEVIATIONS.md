@@ -1073,6 +1073,10 @@ not part of the analysis.
 until Matías confirms it. Item 1 is needed before tonight's 22:00. Items 2 and 3 are needed before Thu Dec 17
 21:58.
 
+**Updated by D11 (Sun Dec 13, 16:45).** An extra window ran by hand on Sun Dec 13 from 16:35 to 21:50. D11 gives
+item 2's table again with that window: the nights are the same, Sun Dec 13 to Fri Dec 18, but the margin is
+larger. The table in item 2 below is the one without the extra window.
+
 ### 1. The technical-stop rule is not applied to the crashes of nights 2 and 3
 
 D9 found that the rule "if the same cell crashes twice, the run goes into `qr-skip.txt`" (`PREREG.md` section 10)
@@ -1193,3 +1197,101 @@ Nobody prints `sweep.err` with `tail`, `cat`, `less` or an editor.
     that, only the first lines are.
 - **What is unchanged:** the queue and its order, the arms, the 22:00–07:30 windows, set E skipped (D5), the
   frozen checkout and `RUNSHA`, the floor-stop rule, and the technical-stop rule for crashes from tonight on.
+
+## D11 (2026-12-13, Sunday afternoon): an extra window run by hand, Sun Dec 13 16:35 to 21:50, at Matías's request
+
+**Status: done at Matías's request, and recorded after the fact.**
+
+- The window started at 16:35, and W3 recorded this entry at about 16:45 EST. Unlike the rule at the top, the
+  entry therefore comes after the run it affects.
+- The coordinator relayed the facts. W3 checked them with the allowed looks: `qr-chain.log`, the process table,
+  the pid file, `grep -c .`, file presence and the checkout.
+- **The label.** JARVIS wrote this window's note into `qr-chain.log` as "D10". D10 in this file is the schedule
+  proposal (`f73a6ad`), so this entry is D11. The log line is left as it is.
+
+### What was started
+
+- **The chain.** JARVIS started it by hand at 16:35:02 from the checkout `qr-run-e43ad45`, with
+  `bash scripts/qr_chain.sh "2026-12-13 16:35" "2026-12-13 21:50"`.
+- **`qr-chain.log`** shows, in order:
+  - JARVIS's note at 16:35:02: "D10: early window by Matias's request, 2026-12-13 16:35 -> 2026-12-13 21:50,
+    launched by JARVIS by hand with Homebrew PATH";
+  - the chain's header at 16:35:03, naming the checkout at `e43ad45`, macOS 27.2.1 and the window;
+  - the set E skip line;
+  - `qr-camB2-w4g32a8: start` at 16:35:03.
+- **The process.** The chain, pid 63926, leads its own process group, and `qr-chain.pid` holds 63926. So the
+  stop command `kill -TERM -- -$(cat ~/vla-atlas-data/qr-chain.pid)` works.
+  - Every process in the group runs at nice 15: `caffeinate`, `overnight.sh` and the policy process.
+  - The policy process's PATH is `/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin`, the same as
+    the launcher's since D9.
+- **The checkout**, checked at 16:37, is at `e43ad45d2541fab3162e83e5209b3c6e4e2b28bd`, with no change.
+- **The first sign that D9's fix works.** By 16:40, `qr-camB2-w4g32a8` had 4 lines in `episodes.jsonl`, up from 3.
+  - Its 4 recorded episodes each have `meta.json`, a video and `poses.npy`, and a 5th episode is running.
+  - The cell that crashed on nights 2 and 3 is therefore now recorded with its video.
+  - Its `sweep.err` still holds only the two tracebacks from those nights.
+
+### The crash-twice rule
+
+This window resumes the 46 runs that crashed on nights 2 and 3. It therefore goes ahead as if the rule "if the
+same cell crashes twice, the run goes into `qr-skip.txt`" (`PREREG.md` section 10) were not applied to those
+crashes, which is D10 item 1. Matías's explicit decision on that item is still awaited.
+
+### How the window ends, and tonight's launchd night
+
+- **The window's end.** Its stop time is 21:50.
+  - The chain starts no run after 21:40.
+  - `run_sweep.py` starts no episode after about 21:46, which leaves its 240 s reserve.
+  - A quantised episode under a shifted camera can run longer than 240 s, because a failed one takes about 1.7
+    times the fp32 run's roughly 170 s. So the last episode may end at about 21:51.
+  - The chain then logs the remaining runs as not started and exits. Pid 63926 should be gone by about 21:52.
+- **Tonight's night.** The launchd night, 22:00 to 07:30, follows. At 21:58 the launcher checks three things:
+  - the date: 2026-12-13 is a planned date;
+  - the marker: `qr-arm/night-2026-12-13.launched` does not exist (checked at 16:37);
+  - the "chain already alive" guard: it refuses only if the pid in `qr-chain.pid` (63926) is live and its command
+    line contains `qr_chain.sh`, so only if this window's chain is still running at 21:58.
+- **If the guard refuses.** The launcher logs "chain already alive", touches no marker, and launchd does not try
+  again that night. The evening check then applies (D8's addendum, D10 item 4): if `qr-chain.log` has no 21:58
+  header for the 22:00 window, the night is launched by hand as in D6.
+- **Tonight's line counts.** The counts the launcher writes at 21:58 include the episodes recorded in this
+  window.
+
+### D7's night-1 counts: D9's timing note no longer holds
+
+D9 said that a floor-stop count run before 22:00 tonight would read exactly night 1's episodes. From 16:35 today,
+the floor-stop runs grow, starting with `qr-camB2-w4g32a8`, which went from 3 lines to 4 by 16:40.
+
+The night-1 counts are therefore only those in `line-counts.txt`, in the entries of Fri Dec 11 21:58 and Sat Dec
+12 21:58, which are identical (D9). Any floor-stop count from now on reads only these first lines:
+
+- `w8a8`: `qr-camA-w8a8` 60 and `qr-camB1-w8a8` 15;
+- `w4g32a8`: `qr-camA-w4g32a8` 60, `qr-camB1-w4g32a8` 15 and `qr-camB2-w4g32a8` 3.
+
+### D10's schedule with this window
+
+**The method.** This is D10 item 2's fill model, unchanged, with one window added before tonight's:
+
+- the window is 16:35 to 21:50, which is 5.25 h, or 5.18 h usable with the same end-of-window reserve as the
+  9.43 h nights;
+- every window starts on time;
+- the model is not calibrated on run times, for the reason given in D10.
+
+| window | runs that finish (time into the window) |
+| --- | --- |
+| Sun Dec 13, 16:35–21:50 | `qr-camB2-w4g32a8` to `qr-camB4-w4g32a8`, 7 runs (4.7 h); `qr-camB4-w8a8` starts and runs on into the night |
+| Sun Dec 13 night | block sets A and B (0.3 h), the determinism check (0.5 h), then block set C through `qr-camC3-ref` (9.4 h) |
+| Mon Dec 14 | C complete (7.1 h); D through `qr-camD1-ref` (8.0 h) |
+| Tue Dec 15 | D through `qr-camD3-w8a8` (8.1 h) |
+| Wed Dec 16 | D complete (4.3 h); lighting through `qr-lightB2-w8a8` (8.7 h) |
+| Thu Dec 17 | lighting complete (3.8 h); `qr-camA-render-w8a8` (7.0 h) |
+| Fri Dec 18 | `qr-camA-render-w4g32a8` (1.0 h) and `fp32lin` (3.25 h): the planned queue is complete at about 01:15 on Sat Dec 19 |
+
+**What changes from D10:**
+
+- **The nights are the same**, Sun Dec 13 to Fri Dec 18, with Sat Dec 19 in reserve. D10 item 3, extending the
+  launcher to Dec 17 and 18, is still needed.
+- **The margin** in the Fri Dec 18 window grows from 0.91 h to 6.18 h.
+- **Slower arms.** The queue now spills into the reserve night only if the quantised arms run 13.7% slower than
+  measured, up from 2.4%. It still ends in the reserve night up to 34.5% slower.
+- **Ending one night earlier**, in the Thu Dec 17 night, would take about 3.2 h more capacity before then.
+- **D10's alternative of stopping after Thu Dec 17** now completes block sets A–D, lighting and
+  `qr-camA-render-w8a8`. Only `qr-camA-render-w4g32a8` and `fp32lin` would not run.
