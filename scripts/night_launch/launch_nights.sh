@@ -2,6 +2,7 @@
 # launchd launcher for quantisation nights 2-7 (Dec 11-16). Stays in the foreground: the chain is exec'd,
 # so launchd's job is the chain itself and nothing is reaped. No nohup. Stop: kill -TERM -- -$(cat ~/vla-atlas-data/qr-chain.pid)  (process group)
 set -u
+export PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin  # D9: launchd gives a bare PATH; ffmpeg lives in /opt/homebrew/bin
 DATA=${QR_DATA:-$HOME/vla-atlas-data}; ARM=${QR_ARM:-$DATA/qr-arm}; LOG=$ARM/launch.log
 TODAY=$(date +%F)
 echo "$(date '+%F %T') nights launcher fired (test=${QR_TEST:-0})" >> "$LOG"

@@ -854,3 +854,215 @@ night.
 **The evening check stays.** On each night from Dec 11 to Dec 16, after 22:00, someone checks that `qr-chain.log`
 has a new header line for that night's window. If it does not, `qr-arm/launch.log` says why, and the night is
 launched by hand as in D6. This still covers the one-attempt-per-date risk above.
+
+## D9 (2026-12-13, Sunday morning) — ADOPTED: nights 2 and 3 recorded nothing because launchd's PATH has no `ffmpeg`; the launcher now sets PATH
+
+**Status: ADOPTED on 2026-12-13.** Matías found the cause, fixed the armed launcher and verified the fix. The
+coordinator relayed this and asked for the entry. W3 recorded it at about 11:45 EST. The question this raises
+about `PREREG.md` section 10's technical-stop rule is not decided here; it is item 1 of D10.
+
+### What happened
+
+- **Both nights started on time** from `com.matias.qr-nights`.
+  - `qr-arm/launch.log` shows the launcher firing at 21:58:02 on Fri Dec 11 and 21:58:04 on Sat Dec 12, and
+    exec'ing the chain (pids 30531 and 703).
+  - `qr-chain.log` has a header line for each window, the set E skip line, and a first start at 22:00:04 and
+    22:00:06.
+- **Every run crashed.** Each night, all 46 runs not yet complete started in queue order and exited 1 within 1 to
+  5 minutes. The queue ran out at 23:34:23 on night 2 and 23:28:03 on night 3; set E was skipped as in D5.
+- **The error.** Each of the 46 runs' `sweep.err` holds exactly two tracebacks, one per night, and no other
+  exception:
+
+  ```
+  atlas/sweep.py, line 241, in run_episode:  write_mp4(frames, ep_dir / "agentview.mp4")
+  atlas/sweep.py, line 161, in write_mp4:    proc = subprocess.Popen(
+  FileNotFoundError: [Errno 2] No such file or directory: 'ffmpeg'
+  ```
+
+- **The cause.** launchd starts a job with `PATH=/usr/bin:/bin:/usr/sbin:/sbin`. `write_mp4` calls `ffmpeg` by
+  name, and `ffmpeg` is installed only in `/opt/homebrew/bin`.
+  - Night 1 was launched by hand from a shell whose PATH reached `ffmpeg`, and its runs wrote their videos.
+  - D8's end-to-end tests ran the chain dry (`QR_DRY=1`), which never reaches `write_mp4`.
+  - The evening check of D8's addendum looks only for the night's header line, and both nights wrote one.
+- **No episode was recorded on either night** (the audit below).
+
+### The fix
+
+- **The launcher.** Matías added one line, line 5 of the armed launcher `~/vla-atlas-data/qr-arm/launch_nights.sh`:
+
+  ```
+  export PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin  # D9: launchd gives a bare PATH; ffmpeg lives in /opt/homebrew/bin
+  ```
+
+  The previous version is kept as `launch_nights.sh.bak-d9`.
+- **The copy committed with this entry.** W3 copied the armed launcher to `scripts/night_launch/launch_nights.sh`
+  at 11:30 and checked three things:
+  - the copy is byte-identical to the armed launcher;
+  - its diff against the copy committed at `1b891cf` is that one line;
+  - the backup is byte-identical to the copy at `1b891cf`.
+  `bash -n` passes.
+- **The job is unchanged.** The plist is identical to `scripts/night_launch/com.matias.qr-nights.plist`, and
+  `com.matias.qr-nights` is loaded. It fires tonight, Sun Dec 13, at 21:58.
+- **Matías's verification.** Matías verified `write_mp4` under a one-off launchd job. The coordinator relayed
+  this; W3 did not see that job, and no plist of it remains in `~/Library/LaunchAgents`.
+- **W3's check, at 11:29, outside launchd.** In the frozen checkout, with `env -i` and only HOME, PATH and
+  PYTHONPATH set, W3 called `write_mp4` on 20 blank frames:
+  - with launchd's PATH it raises `FileNotFoundError: ... 'ffmpeg'`, the nights' error;
+  - with the launcher's new PATH it writes the file (`/opt/homebrew/bin/ffmpeg`, version 8.1.1).
+  The checkout is still clean afterwards.
+- **What else the new PATH changes.** W3 compared what each name resolves to under the two PATHs.
+  - `git` now resolves to `/opt/homebrew/bin/git`, not `/usr/bin/git`. It records the commit and the tree's
+    status in `run.json`. The run.json checks below pass across runs that used either.
+  - `node` and `npx` become available to `overnight.sh`'s post-processing.
+  - `python3` resolves to Homebrew's, but the chain runs the checkout's `.venv/bin/python` only.
+  - `sysctl`, `date`, `grep`, `tr`, `sw_vers`, `pgrep`, `caffeinate`, `nice` and `shasum` are unchanged.
+
+### The audit of the crashed runs (no outcome read)
+
+**The looks used:**
+
+- `qr-chain.log`, `qr-arm/launch.log` and `qr-arm/line-counts.txt`;
+- `grep -c .` on each `episodes.jsonl`;
+- the names, presence and sizes of the files in each run directory;
+- the exception lines of `sweep.err`;
+- from `sweep.log`, only the wrapper's exit lines (`grep "exited with"`: exit code and episode count). The
+  coordinator's brief allowed this; D7 item 3 otherwise keeps `sweep.log` closed;
+- the sha256 of each run's `scene/` files;
+- `run.json`, through `analyze_quant.check_runs` only, which prints pass or fail and session counts.
+
+No episode record, `meta.json`, `poses.npy`, video, summary, `qr-results/` or `qr-viewer/` was opened.
+
+**One outcome was seen; W3 discloses it here.** To see the traceback's form, W3 printed the last lines of
+`qr-camB3-ref`'s `sweep.err`.
+
+- They included the rollout progress bar, which shows a running success rate. W3 therefore saw the outcome of
+  that run's crashed, unrecorded first episode on night 3.
+- That episode is in the reference arm (fp32), at camera 0° (the stock view), layout 10, seed 40010.
+- It is recorded nowhere. The same cell runs again tonight as that run's first episode.
+- W3 saw no other outcome and does not report this one.
+- **The consequence:** `sweep.err` is not free of outcomes. The look `PREREG.md` section 10 allows there is
+  narrowed to exception lines in D10 item 5.
+
+**What the crashes left.** `atlas/sweep.py` writes an episode in this order:
+
+1. `poses.npy`;
+2. `agentview.mp4`;
+3. `meta.json`;
+4. after `run_episode` returns, the episode's line in `episodes.jsonl`.
+
+The crash came at step 2, so neither `meta.json` nor a line was written. The files show exactly that:
+
+- **45 runs:**
+  - The runs: `qr-camB2-w8a8`; `qr-camB3-*`; `qr-camB4-*`; `qr-repro-camA-w8a8` and `qr-repro-camA-w4g32a8`;
+    `qr-camC1-*` to `qr-camC4-*`; `qr-camD1-*` to `qr-camD4-*`; `qr-lightB1-*`, `qr-lightB2-*` and
+    `qr-lightA-*`; `qr-camA-render-w8a8`, `qr-camA-render-w4g32a8` and `qr-camA-fp32lin`.
+  - None existed before night 2.
+  - Each now holds:
+    - a `run.json` with two sessions;
+    - a `scene/` export;
+    - an empty `episodes.jsonl` (0 lines, 0 bytes);
+    - one episode directory, for the run's first cell, holding `poses.npy` only (no `meta.json`, no video);
+    - `sweep.log`, and `sweep.err` with the two tracebacks.
+- **`qr-camB2-w4g32a8`:**
+  - Its `sweep.log` exit lines read 3 (night 1's stop before its deadline, at 07:26:13), then 1 and 1.
+  - It has 3 lines in `episodes.jsonl`, 3 complete episode directories (`poses.npy`, video and `meta.json`
+    each), and a 4th directory, `camera-0_init06_r0`, with `poses.npy` only.
+  - Its `sweep.err` holds the two tracebacks of nights 2 and 3, and none from night 1.
+- **In every `qr-*` run** (64 directories), the number of lines equals the number of `meta.json` files and of
+  videos. Every other episode directory is one of the 46 above, with no `meta.json`.
+  - So no episode record exists without its video and poses.
+  - No crash left a partial record.
+
+**What `--resume` does tonight, by the frozen code** (`atlas/sweep.py`, lines 287–360):
+
+- **What counts as done.** An episode is done only if `episodes.jsonl` has a line for it and its `meta.json`
+  exists. None of the 46 left-over directories has either, so each cell is run again:
+  - `np.save` overwrites the stale `poses.npy`;
+  - `ffmpeg -y` writes the video;
+  - then `meta.json` and the line are written.
+- **The empty `episodes.jsonl`** passes the "keep only done lines" step unchanged.
+- **`run.json`.** Its config and arm match the chain's settings; night 3's resume checked them, and the
+  mismatch error would have come before the crash. Tonight's session is appended.
+- **`scene/`** is not exported again, because `scene.json` exists. Every `qr-*` run's `scene.json` and
+  `meshes.bin` have the same sha256 (13 files each), so the crashed sessions' exports equal the clean ones.
+- **Tonight, per run:**
+  - the 10 complete runs are skipped by the chain's line-count test: `qr-repro-stockA/B` and
+    `qr-repro-renderA/B`, `qr-camA-w8a8`, `qr-camA-w4g32a8`, `qr-camB1-ref`, `qr-camB1-w8a8`,
+    `qr-camB1-w4g32a8` and `qr-camB2-ref`;
+  - `qr-camB2-w4g32a8` resumes at its 4th of 15 episodes (camera 0°, layout 6);
+  - each of the 45 runs starts at its first episode.
+  This is what `PREREG.md` section 10 says should happen: "Nothing is recorded for the episode, and the next
+  night resumes it."
+- **Nothing reads the left-over `poses.npy` files.** Every analysis path reaches episodes through
+  `episodes.jsonl` records: `analyze_quant.read_episodes`, `repro`, `failure_modes.py` and `summarize.py`. A
+  `poses.npy` without a record is never read.
+
+**The `run.json` checks.** W3 ran `analyze_quant.check_runs` on all 52 study runs: block sets A–D, lighting,
+`render`, `fp32lin` and the determinism check. It was given the expected arm, the policy for the `render` arms,
+and commit `e43ad45`.
+
+- **The result is pass.** Every session is at `e43ad45d25`, none has uncommitted outcome code, and all runs are on
+  macOS 27.2.1 with the same machine and versions.
+- **Sessions per run:** 45 runs have 2, `qr-camB2-w4g32a8` has 3, and 6 have 1.
+- **One record carries over.** `PREREG.md` section 12 notes that "a resumed run keeps its first session's
+  record". For the 45 runs, that record is the crashed night-2 session: its `started` reads Dec 11, although
+  none of their episodes is recorded before Dec 13. Which night ran what should be taken from `qr-chain.log`,
+  not from `started`.
+
+**Cleanup: none needed.** The proposal is to leave everything in place, because resume overwrites each left-over
+file before anything could read it. Moving the 46 left-over directories aside before tonight would gain nothing,
+since resume would create them again. A run that later leaves the queue (a floor stop, for example) keeps its
+left-over directory. That directory is not a record and nothing reads it.
+
+**The chain's own rules did not fire.**
+
+- `qr_chain.sh` has no automatic stop or skip. `qr-skip.txt` is unchanged (sha256 `f522b0f1…`, the 12 set E IDs),
+  `qr-rerun.txt` is empty, and there is no `qr-flags/` directory.
+- `overnight.sh` wrote only inside the run directories. Its post-processing runs only after a complete run.
+- Tonight's queue is therefore unchanged.
+
+**Tonight's dry run.** W3 ran `QR_DRY=1 bash scripts/qr_chain.sh "2026-12-13 22:00" "2026-12-14 07:30"` from
+`qr-run-e43ad45` at 11:26. It printed:
+
+- the header line, at `e43ad45` on macOS 27.2.1;
+- the set E skip line;
+- the 58 queue lines, two of them "only if flagged";
+- the 12 set E "skipped" lines and "queue done", with no flag line.
+
+With the line counts above, tonight's chain starts with `qr-camB2-w4g32a8` (resumed), then `qr-camB2-w8a8`,
+`qr-camB3-ref`, `qr-camB3-w8a8`, `qr-camB3-w4g32a8`, `qr-camB4-ref`, and so on in queue order.
+
+**But `PREREG.md` section 10's technical-stop rule was triggered as written.** The rule reads: "If the same cell
+crashes twice, the run goes into `qr-skip.txt` (amendment)".
+
+- In each of the 45 runs, the first cell crashed on night 2 and again on night 3. So did `qr-camB2-w4g32a8`'s 4th
+  cell.
+- Read literally, all 46 remaining runs leave the queue.
+- The rule acts only through an amendment, and none is made here. D10 item 1 proposes not applying it to these
+  crashes.
+- That decision is needed before tonight's 22:00, because tonight's chain runs these runs unless `qr-skip.txt`
+  changes.
+
+**D7's line counts.**
+
+- **What the counts show.**
+  - The `line-counts.txt` entry of Fri Dec 11 21:58 is the count at the end of night 1.
+  - The entry of Sat Dec 12 21:58 has the same count for every run that existed on Dec 11, and 0 for each run
+    first created on night 2.
+  - The counts now, after night 3, are the same again.
+  - So nights 2 and 3 added no episode. Both entries are night-1 counts, and so is everything recorded now.
+- **The floor-stop runs:**
+  - `w8a8`: `qr-camA-w8a8` 60 and `qr-camB1-w8a8` 15; `qr-camB2-w8a8` to `qr-camB4-w8a8` have 0;
+  - `w4g32a8`: `qr-camA-w4g32a8` 60, `qr-camB1-w4g32a8` 15 and `qr-camB2-w4g32a8` 3.
+- **The timing.** A count run before 22:00 tonight therefore reads exactly night 1's episodes. From tonight these
+  runs grow, starting with `qr-camB2-w4g32a8`. A count run later must read only their first lines, in the numbers
+  above.
+
+**Unrelated to the crashes, from night 1 and Dec 8.** `overnight.sh`'s post-processing failed after every run
+that completed, on night 1 and in the Dec 8 runs:
+
+- `summarize.py`'s pack-scene could not find the node package `meshoptimizer` in the frozen checkout's `viewer/`;
+- in some runs `levels_strip.py` then raised an `IndexError`.
+
+It writes only to `qr-results/` and `qr-viewer/`, after the episodes are recorded. It changes no episode and is
+not part of the analysis.
