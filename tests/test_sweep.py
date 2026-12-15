@@ -813,3 +813,10 @@ def test_cli_quant(sweep, cli, monkeypatch, fake_quantize):
     with pytest.raises(SystemExit, match="unknown quantisation arm"):
         cli.run(*ARGS, "--quant", "int8")
     assert len(seen) == 3 and len(cli.git_repos) == 3  # a bad arm fails before anything else
+
+
+def test_config_key_ignores_absent_obstacle(sweep):
+    """Runs recorded before the `obstacle` field existed still resume; an in-path obstacle changes the key."""
+    old = {"run_id": "x", "shield": {"mode": "monitor"}}
+    assert sweep.config_key({**old, "obstacle": None}) == sweep.config_key(old)
+    assert sweep.config_key({**old, "obstacle": "inpath"}) != sweep.config_key(old)
