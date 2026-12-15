@@ -1,0 +1,18 @@
+{
+ "K960_w8": {
+  "mps_max_err_acc_LSB": 0.05150222899147821,
+  "mps_median_err_acc_LSB": 0.0018702373872238633
+ },
+ "K2560_w8": {
+  "mps_max_err_acc_LSB": 0.059723703126382026,
+  "mps_median_err_acc_LSB": 0.0024876126266014657
+ },
+ "K12288_w8": {
+  "mps_max_err_acc_LSB": 0.0900809862791341,
+  "mps_median_err_acc_LSB": 0.004205737529573257
+ },
+ "K12288_w4": {
+  "mps_max_err_acc_LSB": 0.0033703531938609164,
+  "mps_median_err_acc_LSB": 0.0002033582129499783
+ }
+}

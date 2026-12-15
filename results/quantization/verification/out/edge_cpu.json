@@ -1,0 +1,44 @@
+{
+ "w8gNone": {
+  "bit_equal_mine": true,
+  "max_unique": 96,
+  "max_code": 127,
+  "row7_codes_nonzero": 1,
+  "nan": false
+ },
+ "w8g32": {
+  "bit_equal_mine": true,
+  "max_unique": 32,
+  "max_code": 127,
+  "row7_codes_nonzero": 1,
+  "nan": false
+ },
+ "w4gNone": {
+  "bit_equal_mine": true,
+  "max_unique": 15,
+  "max_code": 7,
+  "row7_codes_nonzero": 1,
+  "nan": false
+ },
+ "w4g32": {
+  "bit_equal_mine": true,
+  "max_unique": 15,
+  "max_code": 7,
+  "row7_codes_nonzero": 1,
+  "nan": false
+ },
+ "act_per_tensor=False": {
+  "bit_equal_mine": true,
+  "value_equal_mine": true,
+  "max_unique_per_row": 150,
+  "nan": false,
+  "inf": false
+ },
+ "act_per_tensor=True": {
+  "bit_equal_mine": true,
+  "value_equal_mine": true,
+  "max_unique_per_row": 142,
+  "nan": false,
+  "inf": false
+ }
+}

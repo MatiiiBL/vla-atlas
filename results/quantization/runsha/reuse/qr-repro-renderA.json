@@ -1,0 +1,8 @@
+{
+  "shared": 2,
+  "same_outcome": 2,
+  "identical_actions": 2,
+  "identical_poses": 2,
+  "differ": [],
+  "pass": true
+}

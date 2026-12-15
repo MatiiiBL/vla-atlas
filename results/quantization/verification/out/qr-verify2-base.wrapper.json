@@ -1,0 +1,31 @@
+{
+ "checkout": "/private/tmp/claude-501/s/970826154629/scratchpad/verify2/base220",
+ "args": [
+  "--run-id",
+  "qr-verify2-base",
+  "--factor",
+  "lighting",
+  "--levels",
+  "1.0",
+  "--init-states",
+  "0",
+  "--seed-base",
+  "1000"
+ ],
+ "status": "returned",
+ "wall_s": 64.8,
+ "modules": {
+  "atlas": "/private/tmp/claude-501/s/970826154629/scratchpad/verify2/base220/atlas/__init__.py",
+  "atlas.paths": "/private/tmp/claude-501/s/970826154629/scratchpad/verify2/base220/atlas/paths.py",
+  "atlas.sweep": "/private/tmp/claude-501/s/970826154629/scratchpad/verify2/base220/atlas/sweep.py",
+  "atlas.integration": "/private/tmp/claude-501/s/970826154629/scratchpad/verify2/base220/atlas/integration.py",
+  "atlas.quantize": null
+ },
+ "all_atlas_modules_from_checkout": true,
+ "atlas_quantize_imported": false,
+ "env": {
+  "PYTHONPATH": "/private/tmp/claude-501/s/970826154629/scratchpad/verify2/base220",
+  "HF_HUB_OFFLINE": "1",
+  "PYTHONDONTWRITEBYTECODE": "1"
+ }
+}

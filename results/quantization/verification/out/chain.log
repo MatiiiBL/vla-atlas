@@ -1,0 +1,15 @@
+23:12:58 start qr-verify2-base
+23:14:04 qr-verify2-base exit 0
+23:14:04 start qr-verify2-ck
+23:15:09 qr-verify2-ck exit 0
+23:15:09 start qr-verify2-ckfp32
+23:16:15 qr-verify2-ckfp32 exit 0
+23:16:15 c2 compare exit 0
+23:16:15 start P_stock
+23:19:35 P_stock exit 0
+23:19:35 start P_ft
+23:22:18 P_ft exit 0
+23:22:18 start R_stock
+23:23:12 R_stock exit 0
+23:23:12 start R_ft
+23:23:40 R_ft exit 0

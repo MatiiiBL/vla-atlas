@@ -1,0 +1,5 @@
+qr-smoke-fp32lin vs qr-smoke-fp32: {'shared': 1, 'identical_poses': 1, 'identical_actions': 1, 'pass': True}
+qr-smoke-w8a8 vs qr-smoke-fp32: {'shared': 1, 'identical_poses': 0, 'identical_actions': 0, 'pass': False}
+qr-smoke-w4g32a8 vs qr-smoke-fp32: {'shared': 1, 'identical_poses': 0, 'identical_actions': 0, 'pass': False}
+49783e33e853c39c /Users/matias/vla-atlas-data/runs/qr-smoke-fp32/episodes/lighting-1_init45_r0/poses.npy
+49783e33e853c39c /Users/matias/vla-atlas-data/runs/qr-smoke-fp32lin/episodes/lighting-1_init45_r0/poses.npy

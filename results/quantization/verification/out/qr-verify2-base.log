@@ -1,0 +1,8 @@
+Loading  HuggingFaceTB/SmolVLM2-500M-Instruct weights ...
+Loading weights from local directory
+23:13:09 qr-verify2-base: 1 episodes planned, 0 already done, 1 to run
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+23:14:03 [1/1] lighting-1_init00_r0 seed=1000: success=True steps=101 wall=53.74s policy=465.3ms | session 0.9 min, ETA 0 min, peak RSS 2.9 GB
+23:14:03 qr-verify2-base: complete, 1/1 episodes
+done: /Users/matias/vla-atlas-data/runs/qr-verify2-base
+wrapper: {"checkout": "/private/tmp/claude-501/s/970826154629/scratchpad/verify2/base220", "args": ["--run-id", "qr-verify2-base", "--factor", "lighting", "--levels", "1.0", "--init-states", "0", "--seed-base", "1000"], "status": "returned", "wall_s": 64.8, "modules": {"atlas": "/private/tmp/claude-501/s/970826154629/scratchpad/verify2/base220/atlas/__init__.py", "atlas.paths": "/private/tmp/claude-501/s/970826154629/scratchpad/verify2/base220/atlas/paths.py", "atlas.sweep": "/private/tmp/claude-501/s/970826154629/scratchpad/verify2/base220/atlas/sweep.py", "atlas.integration": "/private/tmp/claude-501/s/970826154629/scratchpad/verify2/base220/atlas/integration.py", "atlas.quantize": null}, "all_atlas_modules_from_checkout": true, "atlas_quantize_imported": false, "env": {"PYTHONPATH": "/private/tmp/claude-501/s/970826154629/scratchpad/verify2/base220", "HF_HUB_OFFLINE": "1", "PYTHONDONTWRITEBYTECODE": "1"}}

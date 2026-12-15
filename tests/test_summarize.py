@@ -137,6 +137,16 @@ def test_summarize_timing_header_and_files(data, tmp_path):
     assert (out / "episodes.jsonl").read_bytes() == (run / "episodes.jsonl").read_bytes()
 
 
+def test_summarize_names_the_quantisation_arm(data, tmp_path):
+    report = {"arm": "w8a8", "quantised_modules": 527}
+    write_run(data, "q", header() | {"quant": "w8a8", "quantization": report}, EPISODES)
+    s = S.summarize("q", tmp_path / "results")
+    assert s["quant"] == "w8a8" and s["quantization"] == report and s["what"].endswith(", quantised: w8a8")
+    write_run(data, "plain", header(), EPISODES)  # an fp32 run: no new keys, the same "what"
+    s = S.summarize("plain", tmp_path / "results")
+    assert "quant" not in s and "quantization" not in s and "quantised" not in s["what"]
+
+
 def test_summarize_a_run_with_no_episodes_yet(data, tmp_path):
     write_run(data, "empty", header(), [])
     s = S.summarize("empty", tmp_path / "results")

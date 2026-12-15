@@ -1,0 +1,522 @@
+{
+ "policy": "toy",
+ "checkout": "/Users/matias/orca/workspaces/vla-atlas/qr-run-e43ad45",
+ "frames": [
+  0,
+  1,
+  2,
+  3
+ ],
+ "noise_seed": 9310000,
+ "started": "2026-12-08 22:50:43",
+ "arms": {
+  "ck:fp32": {
+   "load_s": 0.0,
+   "linear_conv_by_component_mine": {
+    "vision": 2,
+    "connector": 1,
+    "llm": 1,
+    "lm_head": 1,
+    "expert": 2,
+    "heads": 5
+   },
+   "linear_conv_subclasses": [],
+   "instance_forwards_before": [],
+   "n_targets_mine": 0,
+   "impl_file": "/Users/matias/orca/workspaces/vla-atlas/qr-run-e43ad45/atlas/quantize.py",
+   "quantise_s": 0.0,
+   "report": {
+    "arm": "fp32",
+    "spec": {
+     "name": "fp32",
+     "w_bits": null,
+     "a_bits": null,
+     "w_group": null,
+     "a_per_tensor": false,
+     "pow2": false,
+     "components": [
+      "vision",
+      "connector",
+      "llm",
+      "expert",
+      "heads"
+     ],
+     "reference": true
+    },
+    "quantised_modules": 0
+   },
+   "instance_forward_set_equals_targets": true,
+   "instance_forwards_not_targets": [],
+   "targets_without_instance_forward": [],
+   "forward_funcs": {},
+   "qr_attr_modules": 0,
+   "state": {
+    "state_dict_keys_equal": true,
+    "state_dict_dtypes_equal": true,
+    "n_state_dict_values_changed": 0,
+    "changed_kinds": {},
+    "changed_by_component": {},
+    "changed_equals_expected": true,
+    "changed_not_expected": [],
+    "expected_not_changed": [],
+    "param_dtypes_unchanged": true,
+    "module_types_unchanged": true,
+    "global_functions_unchanged": true,
+    "state_dict_entries_by_kind": {
+     "embedding_same": 2,
+     "bias_same": 8,
+     "other_weight_same": 11,
+     "norm_same": 1,
+     "lm_head_same": 1
+    }
+   },
+   "fp32": {
+    "module_dicts_unchanged": true,
+    "policy_dict_unchanged": true
+   },
+   "chunk_s": 0.0,
+   "chunk_digest": "a8c082b03efe5c091b8d96223d47839ec28d3d61fc8ca2b8a27bb53ab84d0527",
+   "compare": {},
+   "total_s": 0.0
+  },
+  "ck:w4g32a8": {
+   "load_s": 0.0,
+   "linear_conv_by_component_mine": {
+    "vision": 2,
+    "connector": 1,
+    "llm": 1,
+    "lm_head": 1,
+    "expert": 2,
+    "heads": 5
+   },
+   "linear_conv_subclasses": [],
+   "instance_forwards_before": [],
+   "n_targets_mine": 11,
+   "impl_file": "/Users/matias/orca/workspaces/vla-atlas/qr-run-e43ad45/atlas/quantize.py",
+   "quantise_s": 0.0,
+   "report": {
+    "arm": "w4g32a8",
+    "spec": {
+     "name": "w4g32a8",
+     "w_bits": 4,
+     "a_bits": 8,
+     "w_group": 32,
+     "a_per_tensor": false,
+     "pow2": false,
+     "components": [
+      "vision",
+      "connector",
+      "llm",
+      "expert",
+      "heads"
+     ],
+     "reference": false
+    },
+    "quantised_modules": 11,
+    "quantised_weights": 40960,
+    "components": {
+     "vision": {
+      "modules": 2,
+      "weights": 6144,
+      "dtypes": [
+       "torch.bfloat16"
+      ]
+     },
+     "connector": {
+      "modules": 1,
+      "weights": 4096,
+      "dtypes": [
+       "torch.bfloat16"
+      ]
+     },
+     "llm": {
+      "modules": 1,
+      "weights": 4096,
+      "dtypes": [
+       "torch.bfloat16"
+      ]
+     },
+     "expert": {
+      "modules": 2,
+      "weights": 8192,
+      "dtypes": [
+       "torch.float32",
+       "torch.bfloat16"
+      ]
+     },
+     "heads": {
+      "modules": 5,
+      "weights": 18432,
+      "dtypes": [
+       "torch.float32"
+      ]
+     }
+    },
+    "kept_as_loaded": {
+     "embeddings": 1664,
+     "norms": 128,
+     "biases": 416,
+     "lm_head (not executed)": 640,
+     "weights of other components": 0
+    },
+    "activation_sites": 11,
+    "storage_mb": {
+     "reference": 0.126,
+     "at_arm_bits": 0.027
+    }
+   },
+   "instance_forward_set_equals_targets": true,
+   "instance_forwards_not_targets": [],
+   "targets_without_instance_forward": [],
+   "forward_funcs": {
+    "_linear_forward": 10,
+    "_conv_forward": 1
+   },
+   "qr_attr_modules": 12,
+   "state": {
+    "state_dict_keys_equal": true,
+    "state_dict_dtypes_equal": true,
+    "n_state_dict_values_changed": 11,
+    "changed_kinds": {
+     "weight": 11
+    },
+    "changed_by_component": {
+     "heads": 5,
+     "expert": 2,
+     "connector": 1,
+     "llm": 1,
+     "vision": 2
+    },
+    "changed_equals_expected": true,
+    "changed_not_expected": [],
+    "expected_not_changed": [],
+    "param_dtypes_unchanged": true,
+    "module_types_unchanged": true,
+    "global_functions_unchanged": true,
+    "state_dict_entries_by_kind": {
+     "target_weight_changed": 11,
+     "bias_same": 8,
+     "other_weight_same": 1,
+     "embedding_same": 1,
+     "norm_same": 1,
+     "lm_head_same": 1
+    }
+   },
+   "report_check": {
+    "modules_by_comp_match": true,
+    "weights_by_comp_match": true,
+    "total_modules": 11,
+    "activation_sites": 11
+   },
+   "weights": {
+    "n_checked": 11,
+    "qr_buffer_bad": [],
+    "eff_value_mismatch": [],
+    "eff_bit_mismatch": [],
+    "weight_field_bit_mismatch": [],
+    "max_unique_eff_per_channel": 56,
+    "max_unique_eff_per_group": 15,
+    "max_unique_weight_field_per_channel": 56,
+    "max_abs_code": 7,
+    "channels_maxcode_ne_qmax": 0,
+    "all_zero_channels": 0,
+    "eff_dtypes": {
+     "torch.float32": 11
+    },
+    "orig_dtypes": {
+     "torch.bfloat16": 5,
+     "torch.float32": 6
+    },
+    "qr_weight_none_for_fp32": 6,
+    "n_qr_buffer_bad": 0,
+    "n_eff_value_mismatch": 0,
+    "n_eff_bit_mismatch": 0,
+    "n_weight_field_bit_mismatch": 0,
+    "unique_bound": 15,
+    "unique_within_bound": true
+   },
+   "eff_digest": "d560e3a2f8e54b4ba225698e339d635f68f484f0b0d50b1989c0f6f419dc4b72",
+   "weight_field_digest": "d4f6cd232cedcec7d84ad73a7c270bbad1a390403a5ea9f87f7734b4a62953b3",
+   "chunk_s": 0.0,
+   "chunk_digest": "d5cd5c8d88d6d106778d0dbb8bb9f84ae88d624b6b7e08fb453978787f24436d",
+   "hooked": {
+    "frame": 0,
+    "targets_never_called": [],
+    "n_targets_never_called": 0,
+    "non_targets_called": {},
+    "lm_head_calls": 0,
+    "calls_by_component": {
+     "vision": {
+      "modules": 2,
+      "min": 1,
+      "max": 1,
+      "total": 2
+     },
+     "connector": {
+      "modules": 1,
+      "min": 1,
+      "max": 1,
+      "total": 1
+     },
+     "llm": {
+      "modules": 1,
+      "min": 1,
+      "max": 1,
+      "total": 1
+     },
+     "expert": {
+      "modules": 2,
+      "min": 1,
+      "max": 3,
+      "total": 4
+     },
+     "heads": {
+      "modules": 5,
+      "min": 1,
+      "max": 3,
+      "total": 13
+     }
+    },
+    "fake_quant_act_calls": 21,
+    "fake_quant_act_outside_target_forward": 0,
+    "fake_quant_act_on_non_targets": [],
+    "fake_quant_act_signatures": {
+     "bits=8,per_tensor=True,pow2=False": 1,
+     "bits=8,per_tensor=False,pow2=False": 20
+    },
+    "fq_calls_ne_expected": [],
+    "out_mismatch": {},
+    "out_maxabs": 0.0,
+    "qx_mismatch": {},
+    "fq_count_bad": {},
+    "max_unique_per_token": 62,
+    "max_unique_per_token_by_comp": {
+     "vision": 59,
+     "connector": 59,
+     "llm": 59,
+     "heads": 62,
+     "expert": 61
+    },
+    "max_unique_patch_conv": 225,
+    "calls_where_rounding_changed_input": 21,
+    "calls_where_rounding_left_input": 0,
+    "calls_out_differs_from_layer_dtype_path": 0,
+    "calls_checked": 21,
+    "codes_differ_vs_numpy_cpu": 0,
+    "elements_vs_numpy_cpu": 22944,
+    "patch_conv_inputs": [
+     {
+      "shape": [
+       1,
+       2,
+       16,
+       16
+      ],
+      "dtype": "torch.bfloat16",
+      "min": -1.0,
+      "max": 0.98828125,
+      "unique": 225
+     }
+    ],
+    "x_dtypes_by_comp": {
+     "vision": [
+      "torch.bfloat16->torch.bfloat16"
+     ],
+     "connector": [
+      "torch.bfloat16->torch.bfloat16"
+     ],
+     "llm": [
+      "torch.bfloat16->torch.bfloat16"
+     ],
+     "heads": [
+      "torch.float32->torch.float32"
+     ],
+     "expert": [
+      "torch.bfloat16->torch.bfloat16",
+      "torch.float32->torch.float32"
+     ]
+    },
+    "a8_flags_seen": {},
+    "hooked_chunk_equals_plain_chunk": true
+   },
+   "compare": {
+    "max_abs_vs_ck:fp32": 0.005754560232162476
+   },
+   "total_s": 0.1
+  },
+  "old:w4g32a8": {
+   "load_s": 0.0,
+   "linear_conv_by_component_mine": {
+    "vision": 2,
+    "connector": 1,
+    "llm": 1,
+    "lm_head": 1,
+    "expert": 2,
+    "heads": 5
+   },
+   "linear_conv_subclasses": [],
+   "instance_forwards_before": [],
+   "n_targets_mine": 11,
+   "impl_file": "/private/tmp/claude-501/s/970826154629/scratchpad/verify2/bfcf55a/quantize_bfcf55a.py",
+   "quantise_s": 0.0,
+   "report": {
+    "arm": "w4g32a8",
+    "spec": {
+     "name": "w4g32a8",
+     "w_bits": 4,
+     "a_bits": 8,
+     "w_group": 32,
+     "a_per_tensor": false,
+     "pow2": false,
+     "components": [
+      "vision",
+      "connector",
+      "llm",
+      "expert",
+      "heads"
+     ],
+     "reference": false
+    },
+    "quantised_modules": 11,
+    "quantised_weights": 40960,
+    "components": {
+     "vision": {
+      "modules": 2,
+      "weights": 6144,
+      "dtypes": [
+       "torch.bfloat16"
+      ]
+     },
+     "connector": {
+      "modules": 1,
+      "weights": 4096,
+      "dtypes": [
+       "torch.bfloat16"
+      ]
+     },
+     "llm": {
+      "modules": 1,
+      "weights": 4096,
+      "dtypes": [
+       "torch.bfloat16"
+      ]
+     },
+     "expert": {
+      "modules": 2,
+      "weights": 8192,
+      "dtypes": [
+       "torch.float32",
+       "torch.bfloat16"
+      ]
+     },
+     "heads": {
+      "modules": 5,
+      "weights": 18432,
+      "dtypes": [
+       "torch.float32"
+      ]
+     }
+    },
+    "kept_as_loaded": {
+     "embeddings": 1664,
+     "norms": 128,
+     "biases": 416,
+     "lm_head (not executed)": 640,
+     "weights of other components": 0
+    },
+    "activation_sites": 11,
+    "storage_mb": {
+     "reference": 0.126,
+     "at_arm_bits": 0.027
+    }
+   },
+   "instance_forward_set_equals_targets": true,
+   "instance_forwards_not_targets": [],
+   "targets_without_instance_forward": [],
+   "forward_funcs": {
+    "_linear_forward": 10,
+    "_conv_forward": 1
+   },
+   "qr_attr_modules": 12,
+   "state": {
+    "state_dict_keys_equal": true,
+    "state_dict_dtypes_equal": true,
+    "n_state_dict_values_changed": 11,
+    "changed_kinds": {
+     "weight": 11
+    },
+    "changed_by_component": {
+     "heads": 5,
+     "expert": 2,
+     "connector": 1,
+     "llm": 1,
+     "vision": 2
+    },
+    "changed_equals_expected": true,
+    "changed_not_expected": [],
+    "expected_not_changed": [],
+    "param_dtypes_unchanged": true,
+    "module_types_unchanged": true,
+    "global_functions_unchanged": true,
+    "state_dict_entries_by_kind": {
+     "target_weight_changed": 11,
+     "bias_same": 8,
+     "other_weight_same": 1,
+     "embedding_same": 1,
+     "norm_same": 1,
+     "lm_head_same": 1
+    }
+   },
+   "eff_digest": "d560e3a2f8e54b4ba225698e339d635f68f484f0b0d50b1989c0f6f419dc4b72",
+   "weight_field_digest": "d4f6cd232cedcec7d84ad73a7c270bbad1a390403a5ea9f87f7734b4a62953b3",
+   "chunk_s": 0.0,
+   "chunk_digest": "d5cd5c8d88d6d106778d0dbb8bb9f84ae88d624b6b7e08fb453978787f24436d",
+   "compare": {
+    "chunks_vs_ck:w4g32a8": {
+     "bit_identical": true,
+     "max_abs": 0.0
+    },
+    "hashes_vs_ck:w4g32a8": {
+     "eff_equal_modules": 11,
+     "weight_field_equal_modules": 11,
+     "of": 11
+    },
+    "max_abs_vs_ck:fp32": 0.005754560232162476
+   },
+   "total_s": 0.0
+  },
+  "ref:w4g32a8": {
+   "load_s": 0.0,
+   "linear_conv_by_component_mine": {
+    "vision": 2,
+    "connector": 1,
+    "llm": 1,
+    "lm_head": 1,
+    "expert": 2,
+    "heads": 5
+   },
+   "linear_conv_subclasses": [],
+   "instance_forwards_before": [],
+   "n_targets_mine": 11,
+   "chunk_s": 0.0,
+   "chunk_digest": "d5cd5c8d88d6d106778d0dbb8bb9f84ae88d624b6b7e08fb453978787f24436d",
+   "compare": {
+    "chunks_vs_ck:w4g32a8": {
+     "bit_identical": true,
+     "max_abs": 0.0
+    },
+    "chunks_vs_old:w4g32a8": {
+     "bit_identical": true,
+     "max_abs": 0.0
+    },
+    "max_abs_vs_ck:fp32": 0.005754560232162476
+   },
+   "total_s": 0.0
+  }
+ },
+ "env": {
+  "PYTHONPATH": "/Users/matias/orca/workspaces/vla-atlas/qr-run-e43ad45",
+  "HF_HUB_OFFLINE": null
+ },
+ "finished": "2026-12-08 22:50:44"
+}

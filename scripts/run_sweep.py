@@ -9,15 +9,18 @@ with scripts/summarize.py. --resume continues a stopped run with the same
 settings, skipping the episodes it already recorded.
 """
 import argparse
-from pathlib import Path
-
-import atlas.paths as P
 import sys
 import time
-
-from atlas.sweep import DeadlineReached, SweepConfig, git_state, run_sweep
+from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
+# This checkout's atlas/, whatever an editable install of the shared venv points at (it maps `atlas` to one
+# workspace; without this a run from another worktree would execute that workspace's code while run.json
+# records this checkout's commit).
+sys.path.insert(0, str(REPO))
+
+import atlas.paths as P  # noqa: E402
+from atlas.sweep import DeadlineReached, SweepConfig, git_state, run_sweep  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--run-id", required=True)
@@ -49,7 +52,16 @@ ap.add_argument("--resume", action="store_true", help="continue a run with the s
 ap.add_argument("--stop-by", help="HH:MM today (or YYYY-MM-DD HH:MM): start no episode that might end after it; "
                 "exit code 3 if it stopped there")
 ap.add_argument("--reserve-s", type=float, default=240.0, help="time an episode is given before --stop-by")
+ap.add_argument("--quant", default="fp32", help="quantisation arm (atlas/quantize.py): fp32 (default: the policy as "
+                "loaded, untouched), w8, w4, w8a8, w4a8, or a variant such as w4g32, w8a8t, fp32lin")
 a = ap.parse_args()
+if a.quant != "fp32":
+    from atlas.quantize import parse_arm
+
+    try:
+        parse_arm(a.quant)  # a typo fails here, before anything is loaded
+    except ValueError as e:
+        raise SystemExit(str(e))
 
 if git_state(REPO)["dirty_code"] and not a.allow_dirty:
     raise SystemExit("refusing to run with uncommitted changes in atlas/, scripts/, pyproject.toml or viewer/tools/ "
@@ -73,7 +85,9 @@ if a.stop_by:
     when = a.stop_by if " " in a.stop_by else time.strftime("%Y-%m-%d ") + a.stop_by
     deadline = time.mktime(time.strptime(when, "%Y-%m-%d %H:%M"))
 try:
-    run_sweep(cfg, run_dir, REPO, resume=a.resume, deadline=deadline, reserve_s=a.reserve_s)
+    # fp32 calls run_sweep exactly as before --quant existed
+    run_sweep(cfg, run_dir, REPO, resume=a.resume, deadline=deadline, reserve_s=a.reserve_s,
+              **({} if a.quant == "fp32" else {"quant": a.quant}))
 except DeadlineReached:
     sys.exit(3)
 print("done:", run_dir)

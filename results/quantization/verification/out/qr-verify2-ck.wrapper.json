@@ -1,0 +1,31 @@
+{
+ "checkout": "/Users/matias/orca/workspaces/vla-atlas/qr-run-e43ad45",
+ "args": [
+  "--run-id",
+  "qr-verify2-ck",
+  "--factor",
+  "lighting",
+  "--levels",
+  "1.0",
+  "--init-states",
+  "0",
+  "--seed-base",
+  "1000"
+ ],
+ "status": "returned",
+ "wall_s": 64.8,
+ "modules": {
+  "atlas": "/Users/matias/orca/workspaces/vla-atlas/qr-run-e43ad45/atlas/__init__.py",
+  "atlas.paths": "/Users/matias/orca/workspaces/vla-atlas/qr-run-e43ad45/atlas/paths.py",
+  "atlas.sweep": "/Users/matias/orca/workspaces/vla-atlas/qr-run-e43ad45/atlas/sweep.py",
+  "atlas.integration": "/Users/matias/orca/workspaces/vla-atlas/qr-run-e43ad45/atlas/integration.py",
+  "atlas.quantize": null
+ },
+ "all_atlas_modules_from_checkout": true,
+ "atlas_quantize_imported": false,
+ "env": {
+  "PYTHONPATH": "/Users/matias/orca/workspaces/vla-atlas/qr-run-e43ad45",
+  "HF_HUB_OFFLINE": "1",
+  "PYTHONDONTWRITEBYTECODE": "1"
+ }
+}

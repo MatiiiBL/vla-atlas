@@ -1,0 +1,16 @@
+night 1 (Thu Dec 10): 195 episodes, last ends 07:27; stops inside: qr-camB2-w8a8 not started
+night 2 (Fri Dec 11): 212 episodes, last ends 07:26; stops inside: qr-camC2-ref cut at 13/30
+night 3 (Sat Dec 12): 214 episodes, last ends 07:27; stops inside: qr-camC4-w4g32a8 cut at 17/30
+night 4 (Sun Dec 13): 207 episodes, last ends 07:27; stops inside: qr-camD2-w8a8 cut at 14/30
+night 5 (Mon Dec 14): 216 episodes, last ends 07:23; stops inside: qr-lightB1-w8a8 not started
+night 6 (Tue Dec 15): 240 episodes, last ends 07:27; stops inside: qr-camA-render-w8a8 cut at 20/60
+night 7 (Wed Dec 16): 210 episodes, last ends 07:27; stops inside: qr-camE1-w8a8 cut at 20/30
+night 8 (Thu Dec 17): 207 episodes, last ends 07:27; stops inside: qr-camE3-w4g32a8 cut at 17/30
+night 9 (Fri Dec 18): 103 episodes, last ends 02:42; stops inside: queue done
+  camera 40 x 1 (A + B)            complete after the night of Fri Dec 11
+  quantised determinism            complete after the night of Fri Dec 11
+  camera 40 x 2 (+ C)              complete after the night of Sun Dec 13
+  camera 40 x 3 (+ D)              complete after the night of Mon Dec 14
+  lighting                         complete after the night of Tue Dec 15
+  planned queue (+ descriptive)    complete after the night of Wed Dec 16
+  extension (+ E)                  complete after the night of Fri Dec 18

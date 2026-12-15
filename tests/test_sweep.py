@@ -735,6 +735,86 @@ def test_cli_stop_by_sets_the_deadline_and_exits_3_when_reached(sweep, cli):
         cli.run(*ARGS)
 
 
+# --- quantisation (--quant) -----------------------------------------------------------------------------------
+@pytest.fixture
+def fake_quantize(monkeypatch):
+    """A stand-in atlas.quantize (the real one needs torch): records what it was asked to quantise."""
+    import atlas
+
+    calls = []
+
+    def quantize_policy(policy, arm):
+        calls.append((policy, arm))
+        return {"arm": arm, "quantised_modules": 3}
+
+    def parse_arm(name):
+        if name not in ("fp32", "fp32lin", "w8", "w4", "w8a8", "w4a8"):
+            raise ValueError(f"unknown quantisation arm {name!r}")
+        return name
+
+    mod = _module("atlas.quantize", quantize_policy=quantize_policy, parse_arm=parse_arm)
+    monkeypatch.setitem(sys.modules, "atlas.quantize", mod)
+    monkeypatch.setattr(atlas, "quantize", mod, raising=False)
+    return calls
+
+
+def test_fp32_run_is_written_as_before_quantisation_existed(sweep, harness, fake_quantize):
+    cfg = _cfg(sweep)
+    harness.run(cfg)
+    harness.run(_cfg(sweep, levels=[0.5, 1.0, 1.5]), resume=True, quant="fp32")  # explicit fp32 resumes it
+    h = harness.header()
+    assert fake_quantize == []  # the policy was never handed to the quantiser
+    assert "quant" not in h and "quantization" not in h
+    assert h["config"] == asdict(cfg) and "quant" not in h["config"]
+
+
+def test_quantised_run_records_its_arm_and_refuses_another_on_resume(sweep, harness, fake_quantize):
+    cfg = _cfg(sweep)
+    harness.crash_after = 2
+    with pytest.raises(Crash):
+        harness.run(cfg, resume=True, quant="w8a8")
+    assert len(fake_quantize) == 1 and fake_quantize[0][1] == "w8a8"
+    h = harness.header()
+    assert h["quant"] == "w8a8" and h["quantization"] == {"arm": "w8a8", "quantised_modules": 3}
+    assert h["config"] == asdict(cfg)  # the arm is not in the config
+
+    harness.crash_after = None
+    for other in ("fp32", "w8"):
+        with pytest.raises(SystemExit, match="quantisation differs"):
+            harness.run(cfg, resume=True, quant=other)
+    assert harness.loads == 1  # refused before loading the policy
+    harness.run(cfg, resume=True, quant="w8a8")
+    assert harness.log() == [sweep.episode_id(cfg, *p) for p in sweep.plan(cfg)]
+    assert [arm for _, arm in fake_quantize] == ["w8a8", "w8a8"]  # every session quantises the fresh policy
+
+
+def test_fp32_run_recorded_before_quantisation_existed_cannot_resume_quantised(sweep, harness, fake_quantize):
+    harness.crash_after = 1
+    with pytest.raises(Crash):
+        harness.run(_cfg(sweep), resume=True)
+    harness.crash_after = None
+    with pytest.raises(SystemExit, match="quantisation differs"):
+        harness.run(_cfg(sweep), resume=True, quant="w4")
+    assert fake_quantize == []
+
+
+def test_cli_quant(sweep, cli, monkeypatch, fake_quantize):
+    seen = []
+
+    def run_sweep(cfg, run_dir, repo, resume=False, deadline=None, reserve_s=240.0, **kw):
+        seen.append(kw)
+        return []
+
+    monkeypatch.setattr(sys.modules["atlas.sweep"], "run_sweep", run_sweep)
+    cli.run(*ARGS, "--quant", "w4a8")
+    cli.run(*ARGS, "--quant", "fp32")
+    cli.run(*ARGS)
+    assert seen == [{"quant": "w4a8"}, {}, {}]  # fp32 calls run_sweep exactly as before
+    with pytest.raises(SystemExit, match="unknown quantisation arm"):
+        cli.run(*ARGS, "--quant", "int8")
+    assert len(seen) == 3 and len(cli.git_repos) == 3  # a bad arm fails before anything else
+
+
 def test_config_key_ignores_absent_obstacle(sweep):
     """Runs recorded before the `obstacle` field existed still resume; an in-path obstacle changes the key."""
     old = {"run_id": "x", "shield": {"mode": "monitor"}}

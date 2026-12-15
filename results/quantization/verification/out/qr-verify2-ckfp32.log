@@ -1,0 +1,8 @@
+Loading  HuggingFaceTB/SmolVLM2-500M-Instruct weights ...
+Loading weights from local directory
+23:15:19 qr-verify2-ckfp32: 1 episodes planned, 0 already done, 1 to run
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+23:16:15 [1/1] lighting-1_init00_r0 seed=1000: success=True steps=101 wall=55.48s policy=475.6ms | session 0.9 min, ETA 0 min, peak RSS 3.4 GB
+23:16:15 qr-verify2-ckfp32: complete, 1/1 episodes
+done: /Users/matias/vla-atlas-data/runs/qr-verify2-ckfp32
+wrapper: {"checkout": "/Users/matias/orca/workspaces/vla-atlas/qr-run-e43ad45", "args": ["--run-id", "qr-verify2-ckfp32", "--factor", "lighting", "--levels", "1.0", "--init-states", "0", "--seed-base", "1000", "--quant", "fp32"], "status": "returned", "wall_s": 65.6, "modules": {"atlas": "/Users/matias/orca/workspaces/vla-atlas/qr-run-e43ad45/atlas/__init__.py", "atlas.paths": "/Users/matias/orca/workspaces/vla-atlas/qr-run-e43ad45/atlas/paths.py", "atlas.sweep": "/Users/matias/orca/workspaces/vla-atlas/qr-run-e43ad45/atlas/sweep.py", "atlas.integration": "/Users/matias/orca/workspaces/vla-atlas/qr-run-e43ad45/atlas/integration.py", "atlas.quantize": null}, "all_atlas_modules_from_checkout": true, "atlas_quantize_imported": false, "env": {"PYTHONPATH": "/Users/matias/orca/workspaces/vla-atlas/qr-run-e43ad45", "HF_HUB_OFFLINE": "1", "PYTHONDONTWRITEBYTECODE": "1"}}

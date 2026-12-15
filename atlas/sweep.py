@@ -302,10 +302,16 @@ class DeadlineReached(Exception):
 
 
 def run_sweep(cfg: SweepConfig, run_dir: Path, repo: Path, resume: bool = False,
-              deadline: float | None = None, reserve_s: float = 240.0) -> list[dict]:
+              deadline: float | None = None, reserve_s: float = 240.0, quant: str = "fp32") -> list[dict]:
     """deadline: a Unix time. No episode starts unless it would still have reserve_s seconds (a failed
     episode takes up to ~170 s here) before it; then this raises DeadlineReached, with every episode run so
-    far recorded, and --resume continues the run later. Not part of the config, so it may change on resume."""
+    far recorded, and --resume continues the run later. Not part of the config, so it may change on resume.
+
+    quant: a quantisation arm of atlas/quantize.py, applied to the policy right after loading. The default,
+    fp32, leaves everything as it was before quantisation existed: the policy is not touched, atlas.quantize is
+    not imported and run.json is written as before. Any other arm is recorded in run.json ("quant" and the
+    "quantization" report); a resumed run must use the same arm. Kept out of SweepConfig so that fp32 run.json
+    files, and resuming runs recorded before this option, stay exactly as they were."""
     run_dir.mkdir(parents=True, exist_ok=True)
     log_path = run_dir / "episodes.jsonl"
     done, done_lines = {}, {}
@@ -325,12 +331,22 @@ def run_sweep(cfg: SweepConfig, run_dir: Path, repo: Path, resume: bool = False,
         if config_key(header["config"]) != config_key(asdict(cfg)):
             raise SystemExit(f"config differs from {header_path}; a resumed run must use the same settings:\n"
                              f"  stored: {header['config']}\n  given:  {asdict(cfg)}")
+        if header.get("quant", "fp32") != quant:
+            raise SystemExit(f"quantisation differs from {header_path}; a resumed run must use the same arm: "
+                             f"stored {header.get('quant', 'fp32')}, given {quant}")
         header.setdefault("sessions", []).append(session)
     else:
         header = None
     env_cfg = LiberoEnvConfig(task=cfg.suite, task_ids=[cfg.task_id],
                               observation_height=cfg.observation_size, observation_width=cfg.observation_size)
     policy, policy_cfg, pre, post, env_pre, env_post = load_policy(cfg, env_cfg)
+    quant_report = None
+    if quant != "fp32":
+        from atlas.quantize import quantize_policy
+
+        quant_report = quantize_policy(policy, quant)
+        print(f"{time.strftime('%H:%M:%S')} {cfg.run_id}: quantised the policy, arm {quant}: "
+              f"{quant_report['quantised_modules']} layers", flush=True)
     if header is None:
         header = {
             "config": asdict(cfg),
@@ -342,6 +358,9 @@ def run_sweep(cfg: SweepConfig, run_dir: Path, repo: Path, resume: bool = False,
             "started": session["started"],
             "sessions": [session],
         }
+        if quant_report is not None:
+            header["quant"] = quant
+            header["quantization"] = quant_report
     header_path.write_text(json.dumps(header, indent=2))
 
     todo = [(lv, i, r) for lv, i, r in plan(cfg) if episode_id(cfg, lv, i, r) not in done]

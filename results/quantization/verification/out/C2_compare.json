@@ -1,0 +1,114 @@
+{
+ "qr-verify2-base": {
+  "n_episodes": 1,
+  "episode": "lighting-1_init00_r0",
+  "success": true,
+  "n_steps": 101,
+  "n_policy_calls": 101,
+  "git_commit": "",
+  "git_dirty": false,
+  "header_keys": [
+   "config",
+   "git",
+   "machine",
+   "policy",
+   "sessions",
+   "started",
+   "versions"
+  ],
+  "has_quant_keys": false,
+  "poses_sha256": "f35089b28590b5900d258c1187f8b9ebe16bfa04aaae4d49fc6c2cb86643293f",
+  "mp4_sha256": "94503abdb1ea5fa903fd151d49bc4b3d195de208cd69b14bcbfba2afc8b5459e",
+  "files": [
+   "agentview.mp4",
+   "meta.json",
+   "poses.npy"
+  ]
+ },
+ "qr-verify2-ck": {
+  "n_episodes": 1,
+  "episode": "lighting-1_init00_r0",
+  "success": true,
+  "n_steps": 101,
+  "n_policy_calls": 101,
+  "git_commit": "e43ad45d2541fab3162e83e5209b3c6e4e2b28bd",
+  "git_dirty": false,
+  "header_keys": [
+   "config",
+   "git",
+   "machine",
+   "policy",
+   "sessions",
+   "started",
+   "versions"
+  ],
+  "has_quant_keys": false,
+  "poses_sha256": "f35089b28590b5900d258c1187f8b9ebe16bfa04aaae4d49fc6c2cb86643293f",
+  "mp4_sha256": "94503abdb1ea5fa903fd151d49bc4b3d195de208cd69b14bcbfba2afc8b5459e",
+  "files": [
+   "agentview.mp4",
+   "meta.json",
+   "poses.npy"
+  ],
+  "vs_qr-verify2-base": {
+   "poses_npy_bytes_identical": true,
+   "poses_shape": [
+    102,
+    38,
+    7
+   ],
+   "poses_max_abs_diff": 0.0,
+   "actions_identical": true,
+   "meta_keys_differing_except_timing": [],
+   "agentview_mp4_bytes_identical": true,
+   "config_identical_except_run_id": true,
+   "header_keys_identical": true,
+   "policy_block_identical": true,
+   "versions_identical": true,
+   "machine_identical": true
+  }
+ },
+ "qr-verify2-ckfp32": {
+  "n_episodes": 1,
+  "episode": "lighting-1_init00_r0",
+  "success": true,
+  "n_steps": 101,
+  "n_policy_calls": 101,
+  "git_commit": "e43ad45d2541fab3162e83e5209b3c6e4e2b28bd",
+  "git_dirty": false,
+  "header_keys": [
+   "config",
+   "git",
+   "machine",
+   "policy",
+   "sessions",
+   "started",
+   "versions"
+  ],
+  "has_quant_keys": false,
+  "poses_sha256": "f35089b28590b5900d258c1187f8b9ebe16bfa04aaae4d49fc6c2cb86643293f",
+  "mp4_sha256": "94503abdb1ea5fa903fd151d49bc4b3d195de208cd69b14bcbfba2afc8b5459e",
+  "files": [
+   "agentview.mp4",
+   "meta.json",
+   "poses.npy"
+  ],
+  "vs_qr-verify2-base": {
+   "poses_npy_bytes_identical": true,
+   "poses_shape": [
+    102,
+    38,
+    7
+   ],
+   "poses_max_abs_diff": 0.0,
+   "actions_identical": true,
+   "meta_keys_differing_except_timing": [],
+   "agentview_mp4_bytes_identical": true,
+   "config_identical_except_run_id": true,
+   "header_keys_identical": true,
+   "policy_block_identical": true,
+   "versions_identical": true,
+   "machine_identical": true
+  }
+ }
+}
