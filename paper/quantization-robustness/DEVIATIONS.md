@@ -1067,9 +1067,9 @@ that completed, on night 1 and in the Dec 8 runs:
 It writes only to `qr-results/` and `qr-viewer/`, after the episodes are recorded. It changes no episode and is
 not part of the analysis.
 
-## D10 (2026-12-13, Sunday morning) — PROPOSED, needs Matías: the crashes do not trigger the technical stop; the rest of the planned queue gets six nights, Sun Dec 13 to Fri Dec 18, with Sat Dec 19 in reserve
+## D10 (2026-12-13, Sunday morning) — ADOPTED 2026-12-15: the crashes do not trigger the technical stop; the rest of the planned queue gets six nights, Sun Dec 13 to Fri Dec 18, with Sat Dec 19 in reserve
 
-**Status: PROPOSED.** W3 drafted it at about 11:50 EST, at the coordinator's request. Nothing in it takes effect
+**Status: ADOPTED by Matías on Tue 2026-12-15 (see D12).** Originally PROPOSED: W3 drafted it at about 11:50 EST, at the coordinator's request. Nothing in it takes effect
 until Matías confirms it. Item 1 is needed before tonight's 22:00. Items 2 and 3 are needed before Thu Dec 17
 21:58.
 
@@ -1295,3 +1295,28 @@ The night-1 counts are therefore only those in `line-counts.txt`, in the entries
 - **Ending one night earlier**, in the Thu Dec 17 night, would take about 3.2 h more capacity before then.
 - **D10's alternative of stopping after Thu Dec 17** now completes block sets A–D, lighting and
   `qr-camA-render-w8a8`. Only `qr-camA-render-w4g32a8` and `fp32lin` would not run.
+
+
+## D12 (2026-12-15, Tuesday afternoon) — ADOPTED: D10 confirmed; launcher extended to Dec 17–18; code fixes deferred
+
+Matías confirmed on Tue 2026-12-15:
+
+1. **D10 item 1 is adopted.** The PREREG section 10 rule that a cell crashing twice sends its run to `qr-skip.txt`
+   does not apply to the night 2–3 crashes. They were environmental (no `ffmpeg` on launchd's PATH, D9), and no
+   episode was recorded. The runs resume as the chain has done since D11. `qr-skip.txt` is unchanged.
+2. **The D10 schedule is adopted.** Planned nights run through Fri Dec 18 (22:00–07:30). Sat Dec 19 is the reserve
+   night, used only under the D5 rule (a planned non-E run still incomplete after the Dec 18 night) and launched
+   by hand; E2 and E3 follow after the planned queue.
+3. **Launcher extended (12:43–12:50 EST).** In `~/vla-atlas-data/qr-arm/launch_nights.sh` the planned-date guard
+   now accepts 2026-12-11 to 2026-12-18 (was 11 to 16); the D9 PATH line is unchanged. The launchd plist
+   `com.matias.qr-nights` gains firings at 21:58 on Dec 17 and Dec 18; `AbandonProcessGroup` is kept. The job
+   was reloaded during the day with no chain running; `launchctl print` lists Days 11–18 and "abandon process
+   group". The date guard accepts Dec 17 and 18 and refuses Dec 19. Backups: `launch_nights.sh.bak-d10`,
+   `com.matias.qr-nights.plist.bak-d10` in `~/vla-atlas-data/qr-arm/`. The repo copies in `scripts/night_launch/`
+   are identical to the armed files.
+4. **Deferred to one small PR after the last night:** `run.json` writing `"shield": null` and `"obstacle": null`
+   (so the frozen commit cannot resume runs started by newer code), the stale comment at `atlas/sweep.py:67`, and
+   `analyze_quant.py check_runs` not comparing shield, obstacle or factor. None affects the study while every
+   study run starts and resumes from `qr-run-e43ad45`.
+
+No outcome was read for this entry. `PREREG.md` and `PREREG_EXTENSION.md` are unchanged from `prereg-v1`.

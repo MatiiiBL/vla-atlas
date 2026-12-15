@@ -11,6 +11,8 @@
     <dict><key>Month</key><integer>12</integer><key>Day</key><integer>14</integer><key>Hour</key><integer>21</integer><key>Minute</key><integer>58</integer></dict>
     <dict><key>Month</key><integer>12</integer><key>Day</key><integer>15</integer><key>Hour</key><integer>21</integer><key>Minute</key><integer>58</integer></dict>
     <dict><key>Month</key><integer>12</integer><key>Day</key><integer>16</integer><key>Hour</key><integer>21</integer><key>Minute</key><integer>58</integer></dict>
+    <dict><key>Month</key><integer>12</integer><key>Day</key><integer>17</integer><key>Hour</key><integer>21</integer><key>Minute</key><integer>58</integer></dict>
+    <dict><key>Month</key><integer>12</integer><key>Day</key><integer>18</integer><key>Hour</key><integer>21</integer><key>Minute</key><integer>58</integer></dict>
   </array>
   <key>StandardOutPath</key><string>/Users/matias/vla-atlas-data/qr-arm/nights.out</string>
   <key>StandardErrorPath</key><string>/Users/matias/vla-atlas-data/qr-arm/nights.err</string>
