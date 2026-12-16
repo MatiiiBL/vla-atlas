@@ -1,0 +1,28 @@
+\begin{abstract}
+\noindent
+Vision-language-action (VLA) policies headed for edge and FPGA hardware run in low-precision integer arithmetic,
+and quantised VLAs are mostly judged by their success on the distribution they were trained on. We ask whether
+quantisation also makes a policy lose \emph{more} success when the scene shifts: a precision~$\times$~shift
+interaction that an in-distribution check cannot show. We quantise the public SmolVLA-LIBERO checkpoint
+(605M parameters) by simulated post-training quantisation in two deployment-style arms, int8 weights with int8
+dynamic per-token activations (W8A8) and int4 weights in groups of 32 with int8 activations (W4G32A8), applied to
+every Linear and Conv2d layer that the policy executes in the vision encoder, connector, language model, action
+expert and heads. On
+LIBERO-Spatial task~0 we orbit the third-person camera by $+20\dg$ and $+30\dg$ (primary shift, the one direction
+in which the unquantised policy lost success in two earlier runs) and scale every light by
+$\times0.15$ and $\times1.6$ (secondary), and compare each arm's drop under the shift with the unquantised
+checkpoint's on paired (layout, seed) blocks. Everything was pre-registered before the first study episode:
+an integer difference-in-differences contrast per block, an exact sign-flip permutation test over layouts,
+Holm's correction over the two co-primary arms, and a decision rule that also requires a logit-scale estimate
+to agree in sign. On \TBD{H1a.blocks} (int8) and \TBD{H1b.blocks} (int4) complete
+camera blocks over \TBD{H1a.layouts} and \TBD{H1b.layouts} layouts, the int8 arm's drop under the camera shift
+minus the reference's was $\Dhat=\TBD{H1a.delta}$ points (negative: the quantised arm lost more; 95\% interval
+\TBD{H1a.ci}; Holm $p=\TBD{H1a.p-holm}$; \TBD{H1a.decision}) and the int4 arm's was $\Dhat=\TBD{H1b.delta}$ points
+(\TBD{H1b.ci}; Holm $p=\TBD{H1b.p-holm}$; \TBD{H1b.decision}). Under the lighting shift the differences were
+\TBD{H2a.delta} (int8; \TBD{H2a.decision}) and \TBD{H2b.delta} points (int4; \TBD{H2b.decision}), and int4 against
+int8 under the camera shift \TBD{H2c.delta} points (\TBD{H2c.decision}). The planned design had about 60\% power
+for an extra camera drop of 17 points at Holm's first threshold (\TBD{power.H1a} and \TBD{power.H1b} at the sample
+recorded), and an extra drop below about 10 points is beyond it, so a null result here excludes only large
+amplification. The pre-registration, the
+deviations log, the code and the analysis outputs are public with the paper.
+\end{abstract}

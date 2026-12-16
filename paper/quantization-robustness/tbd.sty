@@ -1,0 +1,81 @@
+% tbd.sty: result placeholders for a blinded draft.
+%
+% Every result in the paper is written as \TBD{id}. The id must be registered with \PH in placeholders.tex,
+% which names the pre-registered analysis it comes from and where the number is read (output file, JSON path).
+% An unregistered id stops the build, so no placeholder can exist without a pre-registered source.
+% A registered id that the text never uses gives a warning at the end of the run.
+%
+% Filling in the numbers after the analysis: write results-values.tex with one line per id,
+%   \PHval{H1a.delta}{\ensuremath{<value>}}
+% (numbers in \ensuremath, never in $...$: some placeholders sit inside math) and rebuild. An id with a value prints the value; an id without one prints a red box with its name.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{tbd}[2026/12/16 result placeholders]
+\RequirePackage{xcolor}
+
+\newcommand\ph@list{}
+\newcount\ph@count
+\newcount\ph@valcount
+
+% \PH{id}{pre-registered analysis}{source: file and JSON path}{what the number is}
+\newcommand{\PH}[4]{%
+  \ifcsname ph@an@#1\endcsname
+    \PackageError{tbd}{Placeholder `#1' registered twice}{}%
+  \fi
+  \expandafter\gdef\csname ph@an@#1\endcsname{#2}%
+  \expandafter\gdef\csname ph@src@#1\endcsname{#3}%
+  \expandafter\gdef\csname ph@desc@#1\endcsname{#4}%
+  \global\advance\ph@count by 1
+  \g@addto@macro\ph@list{\ph@item{#1}}%
+}
+
+% \PHval{id}{value}: the number, once the analysis has run (results-values.tex)
+\newcommand{\PHval}[2]{%
+  \expandafter\gdef\csname phval@#1\endcsname{#2}%
+  \global\advance\ph@valcount by 1
+}
+
+\newcommand{\ph@check}[1]{%
+  \ifcsname ph@an@#1\endcsname\else
+    \PackageError{tbd}{Placeholder `#1' is not registered in placeholders.tex}{Every result must map to a
+      pre-registered analysis: add \string\PH{#1}{...}{...}{...} to placeholders.tex}%
+  \fi
+  \expandafter\gdef\csname ph@used@#1\endcsname{}%
+}
+
+\newcommand{\ph@box}[1]{%
+  \begingroup\setlength{\fboxsep}{1pt}%
+  \fcolorbox{red!70!black}{red!6}{\textcolor{red!60!black}{\scriptsize\ttfamily\detokenize{#1}}}%
+  \endgroup}
+
+% \TBD{id}: a number (or verdict, or short text) from a registered analysis
+\DeclareRobustCommand{\TBD}[1]{%
+  \ph@check{#1}%
+  \ifcsname phval@#1\endcsname\csname phval@#1\endcsname\else\ph@box{#1}\fi}
+
+% \TBDfigure{id}{height}{what the figure shows}: a figure stub
+\newcommand{\TBDfigure}[3]{%
+  \ph@check{#1}%
+  \ifcsname phval@#1\endcsname
+    \csname phval@#1\endcsname
+  \else
+    \begingroup\setlength{\fboxsep}{6pt}%
+    \fcolorbox{red!70!black}{red!4}{%
+      \parbox[c][#2][c]{0.94\linewidth}{\centering
+        {\small\ttfamily\textcolor{red!60!black}{\detokenize{#1}}}\par\medskip
+        {\footnotesize #3}\par\smallskip
+        {\scriptsize\itshape Source: \csname ph@src@#1\endcsname}}}%
+    \endgroup
+  \fi}
+
+% The index of every placeholder, for the appendix (inside a longtable body). \ph@item is global so that it
+% survives the cell groups of the table.
+\gdef\ph@item#1{\texttt{\detokenize{#1}} & \csname ph@an@#1\endcsname & \csname ph@desc@#1\endcsname
+  & {\raggedright\scriptsize\csname ph@src@#1\endcsname\par}\\}
+\newcommand{\PHindexrows}{\ph@list}
+\newcommand{\PHcount}{\the\ph@count}
+
+\AtEndDocument{%
+  \def\ph@item#1{\ifcsname ph@used@#1\endcsname\else\PackageWarningNoLine{tbd}{Placeholder `#1' is registered but never used}\fi}%
+  \ph@list
+  \typeout{tbd: \the\ph@count\space placeholders registered, \the\ph@valcount\space values filled}}
+\endinput

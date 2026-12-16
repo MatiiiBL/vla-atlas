@@ -1,0 +1,27 @@
+\section{Limitations}
+\label{sec:limitations}
+
+The pre-registration lists what no outcome of this study supports a claim about (its section~14), and we keep to
+it:
+\begin{itemize}
+  \item \textbf{One task, one checkpoint.} Everything is LIBERO-Spatial task~0 with one public checkpoint
+  (\code{HuggingFaceVLA/\allowbreak smolvla\_libero}) and, descriptively, one fine-tuned descendant of it. Other LIBERO tasks and suites, other benchmarks and other
+  models are outside it.
+  \item \textbf{Two quantisation schemes.} Round-to-nearest post-training quantisation with symmetric scales, W8A8
+  with dynamic per-token activations and W4G32A8. Nothing is claimed about calibrated methods (GPTQ, AWQ,
+  SmoothQuant), quantisation-aware training, static activation scales (except through the extension's static-scale arm, tests E3a and E3b, if it runs), or lower bit
+  widths.
+  \item \textbf{Simulated, not executed.} The arithmetic is simulated in floating point on Apple's MPS backend. The
+  study says nothing about integer FPGA execution, its latency or energy, or the rounding, overflow and fixed-point
+  nonlinearities an FPGA datapath adds.
+  \item \textbf{Two shifts, fixed magnitudes.} The camera orbit at $+20\dg$ and $+30\dg$ in one direction about the
+  vertical, and every light scaled by $\times0.15$ and $\times1.6$. The negative camera direction, other camera moves
+  (height, distance, tilt, field of view), other lighting levels and other shifts are not tested.
+  \item \textbf{Simulation only.} No real robot, no real camera noise.
+  \item \textbf{Power.} The planned design detects an extra camera drop of 17 points about 60\% of the time and
+  one below about 10 points rarely. Smaller amplification, which may well matter in deployment, is beyond it; LoopQ's
+  paired tests detect losses of about 2--2.5 points at their scale~\cite{bukhari2026loopq}.
+  \item \textbf{One machine.} All episodes ran on one Apple M4 laptop with one software stack. Determinism across
+  machines or backends is not claimed; for instance, \arm{fp32lin}'s identity with the reference is a property of
+  MPS (\cref{sec:threats}).
+\end{itemize}

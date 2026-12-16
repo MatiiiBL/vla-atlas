@@ -1,0 +1,231 @@
+\section{Experimental setup}
+\label{sec:setup}
+
+\subsection{Machine, software and determinism}
+\label{sec:machine}
+
+Every episode of this study and of the earlier runs it builds on ran on one Apple M4 MacBook Air (Mac16,12, 16\,GB,
+fanless, macOS 27.2.1), in PyTorch on Apple's MPS backend, with lerobot 0.7.0, torch 2.15.0, transformers 5.22.2,
+MuJoCo 3.8.1~\cite{todorov2012mujoco}, robosuite 1.4.0~\cite{zhu2020robosuite}, hf-libero 0.1.5 and numpy 2.2.6,
+all from one shared virtual environment into which, by a pre-registered rule, nothing is installed during the
+study (the \code{run.json} version checks passed for every study run audited on Dec~13, deviation D9). LIBERO is marked
+Linux-only by lerobot; it installs and runs on macOS when required directly, an unsupported configuration, so the
+versions are pinned. As a calibration, lerobot's own evaluator, unchanged, succeeded on 6 of 10 stored initial states
+of the task (60\%, Wilson 31--83\%); that checks the setup, not the model.
+
+The quantised runs use one frozen checkout, \code{RUNSHA} $=$ \code{e43ad45}, the quantisation branch merged with the
+pre-registration tag. In it the pre-registration's frozen files (\code{PREREG.md}, the extension, the analysis
+script and its tests, the queue script, the power simulation and its outputs, the failure classifier and the
+checkpoint hashes) are byte-identical to the tag, and 440 tests pass there (443 are collected; deviation D2). The checkout is clean and
+detached for the whole study; the night launcher refuses to start if its \code{HEAD} is not \code{RUNSHA} or its tree is dirty.
+
+\paragraph{Determinism.}
+An episode of the unquantised policy is a deterministic function of its cell (layout, seed, level, weights and
+outcome code): wherever two earlier runs recorded the same cell, the stored body poses were byte-identical, in 84
+of 84 comparisons of 68 distinct cells across nights, commits and factor code paths, and 192 deliberately repeated
+episodes of the earlier atlas all repeated exactly. Time of night and heat changed only an episode's duration in every
+comparison. Load lengthens episodes (failures took up to 783\,s instead of about 155\,s while another job loaded the
+machine), but determinism under load was never checked, so the study's windows ran with no other policy process on
+the machine; given determinism, the order in which arms were recorded does not matter for their outcomes. Before block set A's reused reference runs entered the study, the run checkout,
+unquantised, reproduced 12 of their cells byte-identically in poses and actions (the reuse check,
+\cref{sec:reuse}). The quantised arms' determinism is checked by a fresh-process repeat (\cref{sec:res-data}).
+
+\subsection{The earlier unquantised study}
+\label{sec:setup-fp32}
+
+The hypothesis and the power analysis come from four earlier runs of the unquantised checkpoint on layouts 0--19
+(\cref{tab:fp32}). All four were analysed and published in the project's README before the pre-registration was
+written, and none of them is in any test here.
+
+\begin{table}[t]
+\centering
+\caption{The unquantised policy under the two shifts in the earlier runs (layouts 0--19; successes / episodes).
+\code{camera1} and \code{lighting3} used the earlier colour run's seeds and share 40 byte-identical stock cells;
+\code{camera2} used fresh seeds. $p$ is the paired sign-flip permutation over layouts of the run's own analysis.
+Lighting rows from \code{lighting3-3x20x3}; \code{lighting2-5x4x8} (4 layouts $\times$ 8 seeds) showed a monotone
+dim-is-better gradient that 20 layouts did not reproduce.}
+\label{tab:fp32}
+\small
+\fitwidth{%
+\begin{tabular}{@{}lllll@{}}
+\toprule
+run (commit) & stock & shifted & paired difference & note \\
+\midrule
+\code{camera1-5x20x2} (\code{697b16e}) & 0\dg: 28/40 & $+20\dg$: 16/40; $+30\dg$: 15/40 & $-30$, $-32$\pts & trend $p=0.007$ (chosen after the data) \\
+\code{camera2-7x20x2-fresh} (\code{0cb46c6}) & 0\dg: 21/40 & $+20\dg$: 11/40; $+30\dg$: 12/40 & $-25$, $-22$\pts & $+$ direction $p=0.006$ (Holm 0.012) \\
+ & & $-20\dg$: 27/40; $-30\dg$: 24/40 & $+15$, $+8$\pts & $-$ direction $p=0.51$ \\
+\code{lighting3-3x20x3} (\code{57fd185}) & $\times1.0$: 42/60 & $\times0.15$: 43/60; $\times1.6$: 34/60 & $+2$, $-13$\pts & $\times1.6$: $p=0.09$ (Holm 0.18) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+The confirmation run (\code{camera2}) was itself pre-specified: its primary test, a trend of success over $|$angle$|$
+with both directions together, gave $p=0.117$, so a general camera effect was \emph{not} confirmed; its secondary
+tests found the drop again in the positive direction only. That is why the camera shift of this study is the
+positive direction alone and why the claim it tests is about amplification of a one-sided drop.
+
+\subsection{The queue}
+\label{sec:queue}
+
+One script, \code{scripts/qr\_chain.sh}, holds the whole queue in priority order and is launched once per night with
+that night's window. Each line runs the atlas sweep for one run ID, with the factor, levels, layouts, seed base,
+\code{QUANT} and policy fixed in the script; it skips runs already complete, resumes a run cut short, and changes
+only through files outside git (a skip list, a rerun list and two flag files), never by a commit. In order:
+\begin{enumerate}[start=0]
+  \item the reuse check (\code{qr-repro-*}; 12 episodes), then two flag-only reruns of block set A's reference if
+  the check had failed (it passed, so they never ran);
+  \item block set A, quantised arms (\code{qr-camA-w8a8}, \code{qr-camA-w4g32a8});
+  \item block set B in four groups of five layouts, each group reference first and then the two quantised arms in
+  alternating order, so that a cut leaves both quantised arms with nearly the same blocks;
+  \item the quantised determinism check (\code{qr-repro-camA-*}: layout 20, levels 0 and 30, in a fresh process);
+  \item block sets C and D, each in four groups of ten layouts, in the same pattern;
+  \item lighting ($\times0.15$, $\times1.6$) on block sets B and A, reference first;
+  \item the descriptive arms: the fine-tuned policy quantised (\code{qr-camA-render-w8a8}, \code{-w4g32a8}), then
+  \code{qr-camA-fp32lin};
+  \item block set E (not granted; its 12 runs are in the skip list).
+\end{enumerate}
+Without set E the queue holds 56 runs; every quantised arm gets 360 camera episodes (40 layouts $\times$ 3 blocks
+$\times$ 3 levels) and 80 lighting episodes, and each descriptive arm 60.
+
+\subsection{Night-window protocol}
+\label{sec:night-protocol}
+
+The queue ran in night windows, 22:00--07:30, when the laptop did nothing else (9.43\,h of each can start
+episodes), with two exceptions on record: the reuse check ran by hand on the evening of Dec~8, before night~1
+(deviation D2), and one extra daytime window, Dec~13 16:35--21:50, was launched by hand (deviation D11). The sweep runner starts no episode within 240\,s of the stop time, the same reserve for every arm,
+and the queue script starts no run within 10 minutes of it. A run cut by the stop time resumes the next night; an
+episode is recorded only when it completes, so a cut or crash leaves no partial record.
+
+\paragraph{Launch.}
+From night 2 on, a launchd job fires at 21:58 on each planned date and runs a launcher that acts at most once per
+date; refuses if a chain is alive, if the checkout is not at \code{RUNSHA} or if its tree is dirty; appends each run's
+episode count to a log; from night~4 on (after nights 2 and 3 crashed for lack of \code{ffmpeg} on launchd's
+\code{PATH}, deviation D9) sets \code{PATH} to include Homebrew's tools; and then replaces itself, in the foreground, with
+\begin{center}\small\code{nice -n 15 caffeinate -i bash scripts/qr\_chain.sh "<today> 22:00" "<tomorrow> 07:30"}\end{center}
+with \code{AbandonProcessGroup} set so that launchd does not reap the chain. A night is stopped by signalling the
+chain's process group. The chain itself sets \code{REPEATS=1}, \code{HF\_HUB\_OFFLINE=1} (no model download or
+revision lookup) and \code{PYTHONPATH} to the run checkout (the shared environment's editable install points at
+another worktree), keeps its summaries outside the repository, and logs the commit, the macOS version and the
+window in a header line every night. Night~1's one-shot launchd launcher, which detached the chain with
+\code{nohup}, failed (read as launchd reaping it when the launcher exited; the log also shows a kernel guard
+exception; deviation D6); night~1 was relaunched by hand, detached with \code{setsid},
+and later nights use the foreground launcher (deviation D8).
+
+\paragraph{No competing process.}
+The sweep wrapper waits while any process command line on the machine names the sweep runner, lerobot's
+evaluator or the quantisation fidelity script, so a night is never shared with another policy process; this includes any shell command that merely
+mentions those names, which was therefore banned during a window.
+
+\paragraph{What could be looked at during collection.}
+\label{sec:blinding}
+Before the single analysis nobody computed $\Delta$, compared arms under a shift or read any arm's per-level success.
+The allowed looks were: the chain's log (timestamped run starts and exit codes; run durations, which depend on
+outcomes, were not used, deviations D10, D11), the line count of each run's episode file, a run's error stream
+(from deviation D10 on only through an exception-line filter; before it the whole stream, which also shows a
+progress bar), the reuse and determinism checks, and each quantised arm's stock-view successes for the floor
+stop. The status command, the
+summaries and the viewer data were not opened; the per-episode sweep log (which prints outcomes) was read only
+through the wrapper's exit lines (exit code and episode count), in the crash audit of deviation D9, which also read
+the names, presence and sizes of the files in each run directory (whether sizes of episode files, which encode an
+episode's length and so largely its outcome, were displayed is \TBD{data.d9-sizes}), scene-file hashes, the
+launcher's logs and \code{run.json} through the analysis script's checks.
+
+\paragraph{Exposures on record.}
+Before the study, the quantisation code's author had run smoke and fidelity checks on cells outside the study and seen their outcomes, including how far the
+quantised arms' actions moved from the reference's under camera and lighting shifts, open loop (\cref{sec:arms}).
+On Dec~8 a smoke test of the frozen checkout ran one episode of each arm on a cell planned outside the study
+(layout~45); only its exit codes and per-step cost were taken (deviation D2). Two exposures during collection are on
+record and disclosed in full in the deviations log. First, an adversarial verifier of the quantisation code saw the
+unquantised outcome of one cell outside the study (stock scene, layout~0, seed~1000), run three times (once at the
+base commit, twice at \code{RUNSHA}) with the same outcome each time (deviation D2a). Second, the pre-registration's
+drafter, auditing the crashes, saw in a progress bar, before the error stream was restricted to exception lines,
+the outcome of the crashed, unrecorded first episode of \code{qr-camB3-ref} (reference arm, stock view, layout~10,
+seed~40010; deviations D9, D10). That cell was queued to run again (deviation D9); if the rerun reproduced it, as
+determinism implies, its recorded outcome is the one seen. It is one reference stock cell of block set B, shared by
+the camera and the lighting tests. No outcome of a quantised arm on a study cell was seen during collection. Whether the fine-tune study's
+own analysis of block set A's reference runs was read before this study's analysis: \TBD{data.blockA-seen}.
+
+\subsection{Stopping rules}
+\label{sec:stopping}
+
+The sample is fixed and the analysis runs once, after the last night granted to the queue, on the complete blocks
+that exist then; nights can be added before it without bias because they are set from machine time only and nobody sees outcomes
+that bear on $\Delta$ (the one exception, a single reference stock cell, is disclosed in \cref{sec:blinding}). Three rules can end a
+part of the queue early.
+\begin{itemize}
+  \item \textbf{Floor stop.} After night~1, each quantised arm's stock-view successes are counted over its recorded
+  night-1 stock episodes (at least 20), reading nothing else. At or below 34\% (the reference's shifted rate in the
+  earlier runs, 54 of 160) the arm has little left to lose: its remaining runs go into the skip list, its tests run on
+  what exists with \code{floor\_stop: true}, and it stays in its families. Deviation D7 deferred the count until the
+  E1 validation sheet was returned and scored, at the latest Sat Dec~12 18:00; as of deviation D12 (Dec~15) neither
+  the scoring nor the count is on record, so when they happened is reported with the results
+  (\TBD{E1val.timing}). The count reads only the first lines recorded by night~1, fixed by the line-count log
+  (deviations D8, D11).
+  \item \textbf{Technical stops.} A crash or a dirty tree stops a run; nothing is recorded for the episode and the
+  next night resumes it. If the same cell crashes twice the run is skipped and its blocks stay incomplete (not
+  applied to the environmental crashes of nights 2--3, deviation D10). Episodes with non-finite actions are counted and stay
+  in.
+  \item \textbf{Run checks.} A run that fails the analysis script's \code{run.json} checks (one quantisation and
+  one policy per arm, no session with uncommitted outcome code, identical task settings, versions and machine) is
+  rerun under a new ID.
+\end{itemize}
+Nothing is stopped, extended or rerun because of an outcome, except as above.
+
+\subsection{Pre-registration, timeline and deviations}
+\label{sec:deviations}
+
+\code{PREREG.md} was committed at \code{4c839a5} on 2026-12-07 at 19:55 EST, before any study episode, and the
+extension (E1--E3) was adopted by the author at about 21:30 the same evening; both are timestamped by the annotated
+tag \code{prereg-v1} (on \code{3341f78}, 21:32 EST), which is public in the project's GitHub repository. The tag is
+dated before the first study episode (the fine-tune evaluation's unquantised runs that form block set A's reference,
+which the pre-registration places on the night that began at 22:00 that evening); its push time is not on record in
+the repository. Both files are unchanged since. Every later change is a dated, numbered entry in \code{DEVIATIONS.md} (the log as of \code{97ada64} on the
+\code{qr-prereg} branch; the copy beside this paper predates D12 and is updated when that branch merges), committed before
+the night it affects unless stated otherwise. After any outcome is seen the pre-registration allows only three kinds
+of amendment: recording \code{RUNSHA}, its own written contingencies, and the number of nights. Anything else is a
+deviation, and the analysis as written is still run and reported first. \Cref{tab:deviations} lists every entry.
+
+{\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{@{}p{0.07\linewidth}p{0.11\linewidth}p{0.52\linewidth}p{0.24\linewidth}@{}}
+\caption{Amendments and deviations after the pre-registration (\code{DEVIATIONS.md} at \code{97ada64}). ``Kind'':
+\textsc{amend} is one of the amendments the pre-registration allows (recording \code{RUNSHA}, its written
+contingencies, the nights); \textsc{dev} is a deviation; \textsc{record} records a fact and changes nothing.}
+\label{tab:deviations}\\
+\toprule
+entry & date, kind & what changed & effect on the analysis \\
+\midrule
+\endfirsthead
+\toprule
+entry & date, kind & what changed & effect on the analysis \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+D1 & Dec 8, \textsc{amend} (dates of nights; number unchanged) & The five planned nights move from Dec 8, 10--13 to Dec 10--14: the quantised arms' smoke test and \code{RUNSHA} were not ready. No queue episode had run. & None. \\
+D2 & Dec 8, \textsc{amend} & \code{RUNSHA} $=$ \code{e43ad45} recorded. Smoke test passed (one episode per arm, outcomes not read); measured cost per policy step relative to the reference, from one episode each: \arm{int8} $1.70\times$, \arm{int4} $1.71\times$, \arm{fp32lin} $1.27\times$. Reuse check passed for both policies (12/12 cells byte-identical), so block set A reuses the fine-tune evaluation's runs and the flag-only reruns never ran. & \code{--commit} set to \code{RUNSHA}. \\
+D2a & Dec 8, \textsc{record} & The \code{qr-verify2-*} runs were a verifier's identity check of the unquantised path (one non-study cell run three times, its outcome seen); excluded from every analysis. \arm{fp32lin} kept although it is bit-identical to the reference on MPS. & None; the descriptive comparison D3 is kept. \\
+D3 & Dec 9, \textsc{amend} & Seven nights (Dec 10--16) plus a reserve, because the quantised arms run $1.7\times$ slower; extension nights after the planned queue. & None. \\
+D4 & Dec 9, \textsc{dev} & E1 blind-validation packet (40 clips of earlier, seen runs; the author as rater). Adds a sensitivity $\kappa$ on the 38 distinct episodes (two clip pairs are the same episode) and two clarifications to the category definitions. & Adds one descriptive $\kappa$. \\
+D5 & Dec 9, \textsc{amend} & Block set E not granted (12 runs in the skip list), so the camera design is 40 $\times$ 3. Reserve night only if the planned queue is incomplete after the last night. E1 scoring code committed before the sheet. & The 12 block-set-E runs (groups E1--E4) appear in \code{missing\_runs}. \\
+D6 & Dec 10, \textsc{dev} & Night~1's launchd one-shot job did not start the chain (the \code{nohup}-detached process died at once, read as launchd reaping it); relaunched by hand at 22:41, losing 0.69\,h. & None. \\
+D7 & Dec 10, \textsc{dev} & Floor-stop count deferred until the E1 sheet is scored, at the latest Sat Dec 12 18:00, which also becomes E1's validation deadline; which episodes it reads was left open (night~1's lines, fixed by D8 and D11). No later entry through D12 records the scoring or the count. & Timing of a stopping rule and of E1's validation. \\
+D8 & Dec 10, \textsc{dev} & New launcher for nights 2 onward: launchd job at 21:58, foreground exec, \code{AbandonProcessGroup}, guards on \code{RUNSHA} and a clean tree. & None. \\
+D9 & Dec 13, \textsc{dev} & Nights 2 and 3 recorded nothing: launchd's \code{PATH} lacked \code{ffmpeg}, so every run crashed when writing its first video, before any record. The launcher now sets \code{PATH}. Audit: no partial records; every study run passes the \code{run.json} checks. & None. \\
+D10 & Dec 13 (adopted Dec 15), \textsc{dev} & The crash-twice rule is not applied to the environmental night 2--3 crashes, which were tied to no cell (applied literally, it would have left only night~1's runs); six more nights, Dec 13--18, with Dec 19 as reserve; error streams read only through an exception-line filter. & Deviation from the stopping rule as written; tests and families unchanged. \\
+D11 & Dec 13, \textsc{dev} & An extra daytime window, 16:35--21:50, launched by hand at the author's request and recorded after it began (the chain's log labels it ``D10''). & None (deterministic cells). \\
+D12 & Dec 15, \textsc{amend} (nights) and adoption of D10's \textsc{dev} & D10 adopted; launcher extended to Dec 17--18. Three code issues that do not affect runs started and resumed from \code{RUNSHA} are deferred to after the last night. & None. \\
+\end{longtable}
+}
+
+Two of the deviations concern pre-registered rules rather than scheduling. D10 does not apply the crash-twice
+rule as literally written, because the crashes of nights 2--3 came from the environment and were tied to no cell;
+the rule's purpose, to stop spending nights on a cell that cannot be recorded, did not apply. D7 moves the floor-stop
+count later than ``after night~1'' but keeps what it reads fixed. Two records were committed after the window they
+describe had begun (D6/D7 at night~1's late start, D11), and D10's first item was in effect before it was adopted:
+the extra window of Dec~13 and the nights of Dec~13 and 14 resumed the crashed runs, as D10 said would happen without
+a decision, and the author confirmed it only on Dec~15 (D11, D12). D7's deadline for the floor-stop count and E1's
+validation passed with neither on record. Several entries' stated times are up to about 25 minutes later than their
+commit times (D4, D9, D10); the commit hashes and timestamps are the evidence of order. Automatic macOS updates, which the
+pre-registration requires off from night~1 until the analysis, were recorded on during the setup days and never
+recorded off; every recorded check shows macOS 27.2.1 (\cref{sec:res-data}).

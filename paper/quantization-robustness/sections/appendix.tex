@@ -1,0 +1,92 @@
+\section{The analysis commands}
+\label{app:commands}
+
+The analysis runs once, after the last night granted to the queue, from the run checkout, in bash (zsh does not split
+\code{\$G} and would build wrong run lists). These are the pre-registration's commands (sections 5, 6 and
+the extension's E1), unchanged; \code{RUNSHA} is \code{e43ad45}. Their output files are the sources named in
+\cref{app:placeholders}. A run never started (block set E, the two flag-only reruns) or that never wrote its
+\code{run.json} is left out by \code{--allow-missing} and listed under \code{missing\_runs}. If an arm was
+floor-stopped, \code{--floor-stop int8} (or \code{int4}) is added to the primary, secondary and E1 calls; if the macOS
+version changed during the study, \code{--allow-os-change}. The run groups \code{B1}--\code{E4} in \code{G} are
+groups of block sets B--E, not the descriptive comparisons D1--D3 or the extension's E1.
+
+\begin{footnotesize}
+\begin{verbatim}
+RUNSHA=e43ad45d2541fab3162e83e5209b3c6e4e2b28bd; PY=.venv/bin/python
+G="B1 B2 B3 B4 C1 C2 C3 C4 D1 D2 D3 D4 E1 E2 E3 E4"
+REF=camft-stock-a,camft-stock-b,qr-camA-ref$(for g in $G; do printf ',qr-cam%s-ref' $g; done)
+INT8=qr-camA-w8a8$(for g in $G; do printf ',qr-cam%s-w8a8' $g; done)
+INT4=qr-camA-w4g32a8$(for g in $G; do printf ',qr-cam%s-w4g32a8' $g; done)
+M=$HOME/vla-atlas-data/models/smolvla_libero
+A="--quant ref=fp32 --quant int8=w8a8 --quant int4=w4g32a8 \
+   --policy ref=$M --policy int8=$M --policy int4=$M \
+   --commit int8=$RUNSHA --commit int4=$RUNSHA --allow-missing"
+
+# Primary (H1a, H1b): results/quant/primary.json
+"$PY" scripts/analyze_quant.py --arm ref=$REF --arm int8=$INT8 --arm int4=$INT4 $A \
+  --test H1a=ref:int8:camera:20,30 --test H1b=ref:int4:camera:20,30 \
+  --out results/quant/primary.json
+
+# Secondary (H2a, H2b, H2c): results/quant/secondary.json
+LREF=$REF,qr-lightB1-ref,qr-lightB2-ref,qr-lightA-ref
+LINT8=$INT8,qr-lightB1-w8a8,qr-lightB2-w8a8,qr-lightA-w8a8
+LINT4=$INT4,qr-lightB1-w4g32a8,qr-lightB2-w4g32a8,qr-lightA-w4g32a8
+"$PY" scripts/analyze_quant.py --arm ref=$LREF --arm int8=$LINT8 --arm int4=$LINT4 $A \
+  --test H2a=ref:int8:lighting:0.15,1.6 --test H2b=ref:int4:lighting:0.15,1.6 \
+  --test H2c=int8:int4:camera:20,30 --optional H2a --optional H2b --optional H2c \
+  --out results/quant/secondary.json
+
+# Descriptive (D1, D2, D3; p_holm and decision ignored): results/quant/descriptive.json
+R=$HOME/vla-atlas-data/finetune/runs/render/policy
+"$PY" scripts/analyze_quant.py \
+  --arm render-ref=camft-render-a,camft-render-b,qr-camA-render-ref \
+  --arm render-int8=qr-camA-render-w8a8 --arm render-int4=qr-camA-render-w4g32a8 \
+  --arm ref=camft-stock-a,camft-stock-b,qr-camA-ref --arm fp32lin=qr-camA-fp32lin --allow-missing \
+  --quant render-ref=fp32 --quant render-int8=w8a8 --quant render-int4=w4g32a8 \
+  --quant ref=fp32 --quant fp32lin=fp32lin \
+  --policy render-ref=$R --policy render-int8=$R --policy render-int4=$R \
+  --policy ref=$M --policy fp32lin=$M \
+  --test D1=render-ref:render-int8:camera:20,30 --test D2=render-ref:render-int4:camera:20,30 \
+  --test D3=ref:fp32lin:camera:20,30 --optional D1 --optional D2 --optional D3 \
+  --out results/quant/descriptive.json
+
+# Per-level (descriptive; p_holm and decision ignored): results/quant/per-level.json
+"$PY" scripts/analyze_quant.py --arm ref=$REF --arm int8=$INT8 --arm int4=$INT4 $A \
+  --test int8-20=ref:int8:camera:20 --test int8-30=ref:int8:camera:30 \
+  --test int4-20=ref:int4:camera:20 --test int4-30=ref:int4:camera:30 \
+  --out results/quant/per-level.json
+
+# Extension E1 (F-E1), after the primary: results/quant/extension_e1.json
+"$PY" scripts/extension_e1.py --ref $REF --int8 $INT8 --int4 $INT4 --commit $RUNSHA \
+  --policy $M --allow-missing --out results/quant/extension_e1.json
+\end{verbatim}
+\end{footnotesize}
+
+The extension's E2 and E3 analyses use the same frozen \code{analyze\_quant.py} with new arm labels
+(\code{--quant fx8}, \code{bfp8}, \code{w8a8s}), \code{--commit} set to the extension's own commit for the new arms
+and to \code{RUNSHA} for the frozen ones; their exact commands are fixed when their queue is committed.
+
+\section{Placeholder index}
+\label{app:placeholders}
+
+Every result in this draft is a placeholder \TBD{index.example}. Each is registered (in \code{placeholders.tex})
+with the pre-registered analysis it comes from and the output it is read from; the build stops on any placeholder
+that is not registered, and warns about any registered one the text does not use. To fill them, write
+\code{results-values.tex} with one line \code{\string\PHval\{id\}\{value\}} per placeholder and rebuild. There are
+\PHcount{} placeholders.
+
+{\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.235\linewidth}>{\raggedright\arraybackslash}p{0.16\linewidth}>{\raggedright\arraybackslash}p{0.29\linewidth}>{\raggedright\arraybackslash}p{0.255\linewidth}@{}}
+\toprule
+placeholder & pre-registered analysis & quantity & source \\
+\midrule
+\endfirsthead
+\toprule
+placeholder & pre-registered analysis & quantity & source \\
+\midrule
+\endhead
+\PHindexrows
+\bottomrule
+\end{longtable}
+}

@@ -1,0 +1,450 @@
+\section{Results}
+\label{sec:results}
+
+% Blinded skeleton. Every number below is a placeholder registered in placeholders.tex with the pre-registered
+% analysis it comes from. Order of reporting is the pre-registration's: a determinism failure first (section 11),
+% then the primary test, then the secondary family, then the descriptive analyses, then the extension.
+
+\newcommand{\EstRow}[2]{#2 & \TBD{#1.blocks} (\TBD{#1.layouts}) & \TBD{#1.drop-ctrl} & \TBD{#1.drop-cmp} & \TBD{#1.delta} & \TBD{#1.ci} & \TBD{#1.layout-split} \\}
+\newcommand{\InfRow}[2]{#2 & \TBD{#1.p} & \TBD{#1.p-holm} & \TBD{#1.logit} & \TBD{#1.logit-p} & \TBD{#1.decision} & \TBD{#1.flags} \\}
+\newcommand{\RateRow}[5]{#1 & #2 & \TBD{#3.#4.#5} \\}
+
+The analysis was run once, after the last night granted to the queue, with the commands of \cref{app:commands};
+every number in this section is read from their output files (\cref{app:placeholders}). Success-rate differences
+are in points.
+
+\FloatBarrier
+\subsection{Recorded data and integrity checks}
+\label{sec:res-data}
+
+\Cref{tab:res-data} summarises what was recorded and the checks the pre-registration requires before any test is
+read. The reuse check had already passed before the study used block set A (deviation D2). In this table
+``\S'' is a section of the pre-registration and ``dev.'' an entry of the deviations log.
+
+\begin{table}[!htbp]
+\centering
+\caption{Recorded data and integrity checks. Each row is a reporting requirement of the pre-registration or of a
+deviation entry (\cref{app:placeholders}).}
+\label{tab:res-data}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.42\linewidth}X@{}}
+\toprule
+item & result \\
+\midrule
+Windows that recorded study episodes (\S8, \S10; dev.\ D3, D10--D12) & \TBD{data.nights} \\
+Reserve night used (dev.\ D5, D12) & \TBD{data.reserve} \\
+Episodes recorded per arm & \TBD{data.episodes} \\
+Runs missing beyond block set E and the two flag-only reruns, and runs short of their planned episodes (\S5) & \TBD{data.missing-runs} \\
+Planned blocks not complete, per comparison, with reason (\S10, \S11) & \TBD{data.incomplete} \\
+Runs skipped by the crash-twice rule after the dev.\ D9 fix (\S10) & \TBD{data.skips} \\
+Runs rerun as \code{-r2} after failing the run checks (\S11) & \TBD{data.reruns} \\
+\code{run.json} checks for every analysed run (\S5, \S11) & \TBD{data.runchecks} \\
+Commits not covered by \code{--commit}, checked by hand (\S5, \S11) & \TBD{data.ref-commits} \\
+Duplicate cells agree (\S11) & \TBD{data.duplicates} \\
+Quantised determinism, fresh-process repeat of two cells (\S9): \arm{int8}; \arm{int4} & \TBD{det.int8}; \TBD{det.int4} \\
+Episodes with non-finite actions, kept as recorded (\S10) & \TBD{data.nonfinite} \\
+macOS version per night; \code{--allow-os-change} needed (\S11) & \TBD{data.macos} \\
+Floor-stop count, night-1 stock successes (\S10, dev.\ D7): \arm{int8}; \arm{int4} & \TBD{floor.int8}; \TBD{floor.int4} \\
+E1 lift-rule validation: $\kappa$ (40 clips); $\kappa$ (38 episodes); rule (E1, dev.\ D4) & \TBD{E1val.kappa40}; \TBD{E1val.kappa38}; \TBD{E1val.rule} \\
+E1 validation, rater's gripper label by phase (E1, descriptive; dev.\ D4, D5) & \TBD{E1val.gripper} \\
+When the E1 sheet was scored and the floor-stop count run; whether D7's limit was met (E1; dev.\ D7) & \TBD{E1val.timing} \\
+Fine-tune study's own analysis of block set A read before this analysis? (\S12) & \TBD{data.blockA-seen} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\FloatBarrier
+\subsection{Primary: does quantisation increase the camera drop? (H1a, H1b)}
+\label{sec:res-primary}
+
+\Cref{tab:res-camera-rates} gives each arm's success at each camera level over the tests' complete blocks, and
+\cref{fig:res-camera-rates} plots them. \Cref{tab:res-primary} gives the tests. The Holm family was
+\TBD{H1.holm-over}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Success by camera level on each test's complete blocks: successes / episodes (rate, Wilson 95\% interval).}
+\label{tab:res-camera-rates}
+\small
+\begin{tabular}{@{}llccc@{}}
+\toprule
+test & arm & $0\dg$ (stock) & $+20\dg$ & $+30\dg$ \\
+\midrule
+H1a & \arm{ref}  & \TBD{H1a.ref.0}  & \TBD{H1a.ref.20}  & \TBD{H1a.ref.30} \\
+    & \arm{int8} & \TBD{H1a.int8.0} & \TBD{H1a.int8.20} & \TBD{H1a.int8.30} \\
+H1b & \arm{ref}  & \TBD{H1b.ref.0}  & \TBD{H1b.ref.20}  & \TBD{H1b.ref.30} \\
+    & \arm{int4} & \TBD{H1b.int4.0} & \TBD{H1b.int4.20} & \TBD{H1b.int4.30} \\
+\midrule
+H2c & \arm{int8} & \TBD{H2c.int8.0} & \TBD{H2c.int8.20} & \TBD{H2c.int8.30} \\
+    & \arm{int4} & \TBD{H2c.int4.0} & \TBD{H2c.int4.20} & \TBD{H2c.int4.30} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{The interaction tests. Top: estimates (points). ``Drop'' is the shifted-level rate minus the stock rate over the
+complete blocks; $\Dhat$ is the compared arm's drop minus the control's, with its 95\% percentile cluster-bootstrap
+interval; ``layouts'' counts layouts whose total shows more / less / equal drop for the compared arm ($T_i<0$ / $>0$ / $=0$). Bottom:
+inference. $p$ is the exact two-sided sign-flip over layouts; Holm within the family; the logit column is the
+conditional-logistic interaction (log ratio of odds ratios, clustered SE) and its raw Wald $p$; the verdict is the
+decision rule's (\cref{sec:stats}); flags: floor, differs at stock (the scale note applies only if significant),
+logit sign agrees, floor stop.}
+\label{tab:res-primary}
+\small
+\setlength{\tabcolsep}{4pt}
+\fitwidth{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+test & blocks (layouts) & drop, control & drop, compared & $\Dhat$ & 95\% interval & layouts more/less/tied \\
+\midrule
+\EstRow{H1a}{H1a: \arm{int8} vs \arm{ref}}
+\EstRow{H1b}{H1b: \arm{int4} vs \arm{ref}}
+\midrule
+\EstRow{H2a}{H2a: \arm{int8} vs \arm{ref}, light}
+\EstRow{H2b}{H2b: \arm{int4} vs \arm{ref}, light}
+\EstRow{H2c}{H2c: \arm{int4} vs \arm{int8}}
+\bottomrule
+\end{tabular}}
+
+\medskip
+\fitwidth{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+test & $p$ & Holm $p$ & logit (SE) & Wald $p$ & verdict & flags \\
+\midrule
+\InfRow{H1a}{H1a}
+\InfRow{H1b}{H1b}
+\midrule
+\InfRow{H2a}{H2a}
+\InfRow{H2b}{H2b}
+\InfRow{H2c}{H2c}
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\TBDfigure{fig.camera-rates}{4.2cm}{Success rate by camera level ($0\dg$, $+20\dg$, $+30\dg$) for \arm{ref},
+\arm{int8} and \arm{int4} on the complete blocks of H1a and H1b, with Wilson 95\% intervals; \arm{ref} is drawn once per test (on H1a's
+and on H1b's blocks) if those differ.}
+\caption{Success under the camera shift, per arm (from \code{primary.json}).}
+\label{fig:res-camera-rates}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\TBDfigure{fig.T-by-layout}{4.2cm}{Per-layout contrast totals $T_i$ for H1a and H1b (\TBD{H1a.layouts} and \TBD{H1b.layouts} layouts, in
+layout order), the quantities the sign-flip test permutes; negative means the quantised arm lost more on that
+layout.}
+\caption{Where the interaction comes from: layout totals of the primary contrast.}
+\label{fig:res-layouts}
+\end{figure}
+
+\paragraph{Reading (H1a, int8).}
+The pre-registered verdict is \TBD{H1a.decision}. $\Dhat=\TBD{H1a.delta}$ points (\TBD{H1a.ci}), sign-flip
+$p=\TBD{H1a.p}$, Holm $p=\TBD{H1a.p-holm}$; the logit-scale estimate is \TBD{H1a.logit}. Its flags
+(\TBD{H1a.flags}) say whether the floor flag or the floor stop applies; either means the arm is not read as
+robust. If not significant, the
+pre-registered wording applies: \emph{no evidence that int8 quantisation, as simulated here, increases the camera drop;
+an extra drop larger than \TBD{H1a.excluded} points is excluded at 95\%.} At the sample actually recorded the design
+had power \TBD{power.H1a} for an extra drop of 17 points (\cref{sec:power}).
+
+\paragraph{Reading (H1b, int4).}
+The verdict is \TBD{H1b.decision}: $\Dhat=\TBD{H1b.delta}$ points (\TBD{H1b.ci}), $p=\TBD{H1b.p}$, Holm
+$p=\TBD{H1b.p-holm}$, logit \TBD{H1b.logit}; if not significant, an extra drop larger than \TBD{H1b.excluded} points is
+excluded at 95\%; power at the recorded sample \TBD{power.H1b}. Its flags (\TBD{H1b.flags}) say whether the floor flag
+or the floor stop applies; either means the arm is not read as robust.
+
+\FloatBarrier
+\subsection{Secondary: lighting, and int4 against int8 (H2a--H2c)}
+\label{sec:res-secondary}
+
+The secondary family is Holm-controlled over the tests that have data (\TBD{H2.holm-over}).
+\Cref{tab:res-lighting-rates} gives the lighting rates and \cref{fig:res-layouts-h2} the layout totals; the tests
+are in the lower rows of \cref{tab:res-primary}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Success by lighting level on each test's complete blocks (block sets A and B). The stock cell is the
+stock camera cell of the same blocks.}
+\label{tab:res-lighting-rates}
+\small
+\begin{tabular}{@{}llccc@{}}
+\toprule
+test & arm & $\times1.0$ (stock) & $\times0.15$ & $\times1.6$ \\
+\midrule
+H2a & \arm{ref}  & \TBD{H2a.ref.1.0}  & \TBD{H2a.ref.0.15}  & \TBD{H2a.ref.1.6} \\
+    & \arm{int8} & \TBD{H2a.int8.1.0} & \TBD{H2a.int8.0.15} & \TBD{H2a.int8.1.6} \\
+H2b & \arm{ref}  & \TBD{H2b.ref.1.0}  & \TBD{H2b.ref.0.15}  & \TBD{H2b.ref.1.6} \\
+    & \arm{int4} & \TBD{H2b.int4.1.0} & \TBD{H2b.int4.0.15} & \TBD{H2b.int4.1.6} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\TBDfigure{fig.lighting-rates}{4.2cm}{Success rate by lighting level ($\times0.15$, $\times1.0$, $\times1.6$) for
+\arm{ref}, \arm{int8} and \arm{int4} on the complete blocks of H2a and H2b, with Wilson 95\% intervals; \arm{ref} is drawn once per test if their
+blocks differ.}
+\caption{Success under the lighting shift, per arm (from \code{secondary.json}).}
+\label{fig:res-lighting-rates}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\TBDfigure{fig.T-by-layout-H2}{3.6cm}{Per-layout contrast totals $T_i$ for H2a, H2b and H2c, in layout order (the
+quantities their sign-flip tests permute).}
+\caption{Layout totals of the secondary contrasts.}
+\label{fig:res-layouts-h2}
+\end{figure}
+
+\paragraph{Reading.}
+Lighting, int8 (H2a): \TBD{H2a.decision}, $\Dhat=\TBD{H2a.delta}$ (\TBD{H2a.ci}), Holm $p=\TBD{H2a.p-holm}$; excluded
+beyond \TBD{H2a.excluded} points; power at the recorded sample \TBD{power.H2a} at $\alpha=0.025$, an upper bound,
+since the three-test family's first Holm threshold is $0.05/3$. Lighting, int4 (H2b): \TBD{H2b.decision},
+$\Dhat=\TBD{H2b.delta}$ (\TBD{H2b.ci}), Holm $p=\TBD{H2b.p-holm}$; excluded beyond \TBD{H2b.excluded}; power
+\TBD{power.H2b}, likewise an upper bound. The lighting result is about dynamic per-token activation scales, which partly normalise a global
+brightness change (\cref{sec:threats}). Int4 against int8 under the camera shift (H2c): \TBD{H2c.decision},
+$\Dhat=\TBD{H2c.delta}$ (\TBD{H2c.ci}), Holm $p=\TBD{H2c.p-holm}$; excluded beyond \TBD{H2c.excluded}; power at the
+recorded sample \TBD{power.H2c} (the power simulation models a quantised arm against the reference, not against
+\arm{int8}). H2c compares two
+deployment configurations, which differ in bit width and in weight granularity.
+
+\FloatBarrier
+\subsection{Descriptive analyses}
+\label{sec:res-desc}
+
+None of these is in a test family and none supports a claim; their Holm-adjusted $p$-values and verdicts are
+not read.
+
+\begin{table}[!htbp]
+\centering
+\caption{Descriptive comparisons (camera, $+20\dg/+30\dg$ pooled unless stated): the fine-tuned policy quantised
+against its unquantised self (D1, D2; block set A), the path-change control against the reference (D3; block set A),
+each camera level alone (on the blocks complete at $0\dg$ and that level), and the difference at the stock view (the
+main effect of quantisation; descriptive sign-flip $p$ in the source).}
+\label{tab:res-desc}
+\small
+\begin{tabular}{@{}llccc@{}}
+\toprule
+comparison & arms & blocks & drops (control, compared) & $\Dhat$ [95\% interval] \\
+\midrule
+D1 & \arm{render-int8} vs \arm{render-ref} & \TBD{D1.blocks} & \TBD{D1.drop-ctrl}, \TBD{D1.drop-cmp} & \TBD{D1.delta-ci} \\
+D2 & \arm{render-int4} vs \arm{render-ref} & \TBD{D2.blocks} & \TBD{D2.drop-ctrl}, \TBD{D2.drop-cmp} & \TBD{D2.delta-ci} \\
+D3 & \arm{fp32lin} vs \arm{ref} & \TBD{D3.blocks} & \TBD{D3.drop-ctrl}, \TBD{D3.drop-cmp} & \TBD{D3.delta-ci} \\
+\midrule
+int8-20 & \arm{int8} vs \arm{ref}, $+20\dg$ & \TBD{int8-20.blocks} & & \TBD{int8-20.delta-ci} \\
+int8-30 & \arm{int8} vs \arm{ref}, $+30\dg$ & \TBD{int8-30.blocks} & & \TBD{int8-30.delta-ci} \\
+int4-20 & \arm{int4} vs \arm{ref}, $+20\dg$ & \TBD{int4-20.blocks} & & \TBD{int4-20.delta-ci} \\
+int4-30 & \arm{int4} vs \arm{ref}, $+30\dg$ & \TBD{int4-30.blocks} & & \TBD{int4-30.delta-ci} \\
+\midrule
+\multicolumn{4}{@{}l}{stock view, compared minus control (points; sign-flip $p$)} & \\
+ & \arm{int8} $-$ \arm{ref} & & & \TBD{stock.int8} \\
+ & \arm{int4} $-$ \arm{ref} & & & \TBD{stock.int4} \\
+ & \arm{render-int8} $-$ \arm{render-ref} & & & \TBD{stock.render-int8} \\
+ & \arm{render-int4} $-$ \arm{render-ref} & & & \TBD{stock.render-int4} \\
+ & \arm{fp32lin} $-$ \arm{ref} & & & \TBD{stock.fp32lin} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Success by camera level for the descriptive arms (block set A, 20 layouts): successes / episodes (rate,
+Wilson 95\% interval).}
+\label{tab:res-desc-rates}
+\small
+\begin{tabular}{@{}llccc@{}}
+\toprule
+comparison & arm & $0\dg$ & $+20\dg$ & $+30\dg$ \\
+\midrule
+D1 & \arm{render-ref}  & \TBD{D1.render-ref.0}  & \TBD{D1.render-ref.20}  & \TBD{D1.render-ref.30} \\
+   & \arm{render-int8} & \TBD{D1.render-int8.0} & \TBD{D1.render-int8.20} & \TBD{D1.render-int8.30} \\
+D2 & \arm{render-ref}  & \TBD{D2.render-ref.0}  & \TBD{D2.render-ref.20}  & \TBD{D2.render-ref.30} \\
+   & \arm{render-int4} & \TBD{D2.render-int4.0} & \TBD{D2.render-int4.20} & \TBD{D2.render-int4.30} \\
+D3 & \arm{ref}         & \TBD{D3.ref.0}         & \TBD{D3.ref.20}         & \TBD{D3.ref.30} \\
+   & \arm{fp32lin}     & \TBD{D3.fp32lin.0}     & \TBD{D3.fp32lin.20}     & \TBD{D3.fp32lin.30} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\TBDfigure{fig.per-level}{4cm}{$\Dhat$ with 95\% intervals: \arm{int8} and \arm{int4} at $+20\dg$ and $+30\dg$
+separately, and D1--D3; a vertical line at 0 and at the pre-registered planning effect ($-17$ points).}
+\caption{Descriptive interaction estimates (not tests).}
+\label{fig:res-per-level}
+\end{figure}
+
+\paragraph{Reading.}
+D3 is expected to be zero, since \arm{fp32lin} computes bit-identically to the reference on MPS (deviation D2); a non-zero D3
+would itself be a determinism finding. D1 and D2 have 20 blocks and little power; $\Dhat<0$ there would mean
+quantisation erodes the fine-tuned policy's robustness, and nothing is claimed either way. The stock-view
+differences are the in-distribution check that a deployment test would run; set beside the interaction, they show
+whether that check would have caught what the shift does.
+
+\FloatBarrier
+\subsection{Extension E1: before or after the lift?}
+\label{sec:res-e1}
+
+E1 was read after the primary analysis, on the primary test's complete blocks (the end states over all recorded
+episodes), whatever H1's result; the lift rule
+was used as validated in \cref{tab:res-data}. \Cref{tab:res-e1} gives the family F-E1 and the descriptive
+categories; \cref{fig:res-e1} the composition of failures.
+
+\begin{table}[!htbp]
+\centering
+\caption{E1: change in the rate of each failure phase under the camera shift, quantised arm minus reference, points
+($\Delta_c>0$: the quantised arm gains more of that failure). Top: family F-E1 (Holm over four). Bottom: the four
+no-lift categories, descriptive, $\Delta_c$ [95\% interval].}
+\label{tab:res-e1}
+\small
+\fitwidth{%
+\begin{tabular}{@{}llcccccl@{}}
+\toprule
+test & phase, arm & blocks & $\Delta_c$ & 95\% interval & $p$ & Holm $p$ & reading \\
+\midrule
+E1a & \code{lift\_no\_place}, \arm{int8} & \TBD{E1a.blocks} & \TBD{E1a.delta} & \TBD{E1a.ci} & \TBD{E1a.p} & \TBD{E1a.p-holm} & \TBD{E1a.decision} \\
+E1b & \code{lift\_no\_place}, \arm{int4} & \TBD{E1b.blocks} & \TBD{E1b.delta} & \TBD{E1b.ci} & \TBD{E1b.p} & \TBD{E1b.p-holm} & \TBD{E1b.decision} \\
+E1c & \code{no\_lift}, \arm{int8} & \TBD{E1c.blocks} & \TBD{E1c.delta} & \TBD{E1c.ci} & \TBD{E1c.p} & \TBD{E1c.p-holm} & \TBD{E1c.decision} \\
+E1d & \code{no\_lift}, \arm{int4} & \TBD{E1d.blocks} & \TBD{E1d.delta} & \TBD{E1d.ci} & \TBD{E1d.p} & \TBD{E1d.p-holm} & \TBD{E1d.decision} \\
+\bottomrule
+\end{tabular}}
+
+\medskip
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+arm & \code{grasp\_miss} & \code{wrong\_object} & \code{freeze} & \code{drift} \\
+\midrule
+\arm{int8} & \TBD{E1-desc.int8.grasp-miss} & \TBD{E1-desc.int8.wrong-object} & \TBD{E1-desc.int8.freeze} & \TBD{E1-desc.int8.drift} \\
+\arm{int4} & \TBD{E1-desc.int4.grasp-miss} & \TBD{E1-desc.int4.wrong-object} & \TBD{E1-desc.int4.freeze} & \TBD{E1-desc.int4.drift} \\
+\bottomrule
+\end{tabular}
+
+\medskip
+\begin{tabular}{@{}lccc@{}}
+\multicolumn{4}{@{}l}{End states of \code{lift\_no\_place} episodes, all recorded episodes: held / on plate / elsewhere.}\\
+\toprule
+arm & $0\dg$ & $+20\dg$ & $+30\dg$ \\
+\midrule
+\arm{ref}  & \TBD{E1-end.ref.0}  & \TBD{E1-end.ref.20}  & \TBD{E1-end.ref.30} \\
+\arm{int8} & \TBD{E1-end.int8.0} & \TBD{E1-end.int8.20} & \TBD{E1-end.int8.30} \\
+\arm{int4} & \TBD{E1-end.int4.0} & \TBD{E1-end.int4.20} & \TBD{E1-end.int4.30} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\TBDfigure{fig.e1-composition}{4.2cm}{Stacked rates of success, \code{lift\_no\_place} and the four no-lift categories
+for \arm{ref}, \arm{int8} and \arm{int4} at $0\dg$, $+20\dg$ and $+30\dg$, on the primary test's complete blocks.}
+\caption{Failure composition under the camera shift (E1).}
+\label{fig:res-e1}
+\end{figure}
+
+\paragraph{Reading.}
+For each arm the two phase estimates add up to $-\Dhat$ of its primary test, so E1 says where an extra drop (or its
+absence) sits: \TBD{E1a.decision} and \TBD{E1c.decision} for int8, \TBD{E1b.decision} and \TBD{E1d.decision} for int4.
+Either component can be significant while their sum is not, and the reverse. The pre-registration also asks for the
+\code{stalled} condition on every failure, which no frozen script outputs; it is counted separately:
+\TBD{E1.stalled}.
+
+\FloatBarrier
+\subsection{Extensions E2 and E3: FPGA number formats and static scales}
+\label{sec:res-e2e3}
+
+These arms need code, a commit and nights after the frozen queue (\cref{sec:extension}). Status: E2
+\TBD{E2.status}; E3\,(b) \TBD{E3.status}. If they ran, the floor gates (20 stock-scene episodes outside the study, a
+format dropped at 6 or fewer successes) gave \arm{fx8} \TBD{E2.gate.fx8}, \arm{bfp8} \TBD{E2.gate.bfp8} and
+\arm{w8a8s} \TBD{E3.gate}; a format dropped by its gate leaves its family, which then runs over \TBD{E2.holm-over}
+(F-E2) and \TBD{E3.holm-over} (F-E3). Both families use the primary statistic and decision rule, so
+\cref{tab:res-e2e3} reports for them everything \cref{tab:res-primary} reports for H1 and H2, and
+\cref{fig:res-layouts-ext} their layout totals.
+
+\begin{table}[!htbp]
+\centering
+\caption{Extension families F-E2 (formats against the reference, camera) and F-E3 (static against dynamic activation
+scales, \arm{w8a8s} against \arm{int8}; two-sided), each Holm over the tests left after the floor gates, with the
+columns of \cref{tab:res-primary}; then their descriptive comparisons, $\Dhat$ [95\% interval] in points.}
+\label{tab:res-e2e3}
+\small
+\setlength{\tabcolsep}{4pt}
+\fitwidth{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+test & blocks (layouts) & drop, control & drop, compared & $\Dhat$ & 95\% interval & layouts more/less/tied \\
+\midrule
+\EstRow{E2a}{E2a: \arm{fx8} vs \arm{ref}, camera}
+\EstRow{E2b}{E2b: \arm{bfp8} vs \arm{ref}, camera}
+\midrule
+\EstRow{E3a}{E3a: \arm{w8a8s} vs \arm{int8}, light}
+\EstRow{E3b}{E3b: \arm{w8a8s} vs \arm{int8}, camera}
+\bottomrule
+\end{tabular}}
+
+\medskip
+\fitwidth{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+test & $p$ & Holm $p$ & logit (SE) & Wald $p$ & verdict & flags \\
+\midrule
+\InfRow{E2a}{E2a}
+\InfRow{E2b}{E2b}
+\midrule
+\InfRow{E3a}{E3a}
+\InfRow{E3b}{E3b}
+\bottomrule
+\end{tabular}}
+
+\medskip
+\begin{tabular}{@{}lll@{}}
+\toprule
+descriptive & arms, factor & $\Dhat$ [95\% interval] \\
+\midrule
+E2 & \arm{fx8} vs \arm{int8}, camera & \TBD{E2-desc.fx8} \\
+E2 & \arm{bfp8} vs \arm{int8}, camera & \TBD{E2-desc.bfp8} \\
+E2 & \arm{bfp4} vs \arm{ref}, camera (if run) & \TBD{E2-desc.bfp4} \\
+E3 & \arm{w8a8s} vs \arm{ref}, camera & \TBD{E3-desc.w8a8s} \\
+E3 & \arm{w8a8s} vs \arm{ref}, lighting & \TBD{E3-desc.w8a8s-light} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Success by level for the extension tests' arms on each test's complete blocks: successes / episodes (rate,
+Wilson 95\% interval).}
+\label{tab:res-e2e3-rates}
+\small
+\begin{tabular}{@{}llccc@{}}
+\toprule
+test & arm & stock & first shifted level & second shifted level \\
+\midrule
+E2a & \arm{ref}  & \TBD{E2a.ref.0} & \TBD{E2a.ref.20} ($+20\dg$) & \TBD{E2a.ref.30} ($+30\dg$) \\
+    & \arm{fx8}  & \TBD{E2a.fx8.0} & \TBD{E2a.fx8.20} & \TBD{E2a.fx8.30} \\
+E2b & \arm{ref}  & \TBD{E2b.ref.0} & \TBD{E2b.ref.20} & \TBD{E2b.ref.30} \\
+    & \arm{bfp8} & \TBD{E2b.bfp8.0} & \TBD{E2b.bfp8.20} & \TBD{E2b.bfp8.30} \\
+\midrule
+E3a & \arm{int8}  & \TBD{E3a.int8.1.0} & \TBD{E3a.int8.0.15} ($\times0.15$) & \TBD{E3a.int8.1.6} ($\times1.6$) \\
+    & \arm{w8a8s} & \TBD{E3a.w8a8s.1.0} & \TBD{E3a.w8a8s.0.15} & \TBD{E3a.w8a8s.1.6} \\
+E3b & \arm{int8}  & \TBD{E3b.int8.0} & \TBD{E3b.int8.20} ($+20\dg$) & \TBD{E3b.int8.30} ($+30\dg$) \\
+    & \arm{w8a8s} & \TBD{E3b.w8a8s.0} & \TBD{E3b.w8a8s.20} & \TBD{E3b.w8a8s.30} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\TBDfigure{fig.T-by-layout-ext}{3.4cm}{Per-layout contrast totals $T_i$ for E2a, E2b, E3a and E3b, in layout order.}
+\caption{Layout totals of the extension tests (if run).}
+\label{fig:res-layouts-ext}
+\end{figure}
+
+\paragraph{Reading.}
+E2: the verdict for \arm{fx8} is \TBD{E2a.decision} and for \arm{bfp8} \TBD{E2b.decision}; if not
+significant, extra drops larger than \TBD{E2a.excluded} and \TBD{E2b.excluded} points, respectively, are excluded at
+95\%. E3 (two-sided): the verdict under lighting is \TBD{E3a.decision} and under the camera shift
+\TBD{E3b.decision}; the corresponding bounds are \TBD{E3a.excluded} and \TBD{E3b.excluded} points.
+Power at the recorded sample: \TBD{power.E2a} and \TBD{power.E2b} for E2 ($\alpha=0.025$); \TBD{power.E3a} and
+\TBD{power.E3b} for E3, whose control is \arm{int8}.

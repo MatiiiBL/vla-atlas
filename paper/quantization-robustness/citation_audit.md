@@ -456,3 +456,33 @@ cite the entry.
 | 101 | `zheng2026spar` | arXiv:2610.26487<br>https://arxiv.org/abs/2610.26487 | Structured pruning shows a similar aggregate gap: after RL recovery, a π0.5 with a pruned language backbone matches the RL-tuned unpruned model on LIBERO (97.80% against 97.70%) but scores 78.20% against 84.45% on LIBERO-Plus, with its largest drops under robot-initial-state and language rather than camera perturbations. / Outside LIBERO-Plus the evidence comes from pooled variation. | Sec. V-B, p. 7: “Even at ρhid = 0.9 and ρint = 0.1, the recovered policy scores 78.20% versus the baseline’s 84.45%. This 6.25-point gap, despite nearly matched standard LIBERO performance, indicates greater sensitivity to perturbations after compression.”<br>Table III, p. 6: “π0.5 PAT+RL 90% / 10% 65.92 62.00 76.06 95.27 91.82 82.01 83.28 78.20 (+5.52)” | **yes** (P2: 2 overstated; P3: 1 supported; P4: 1 supported; spans flagged in P2/P3 were rewritten and re-checked in the next pass) |
 | 102 | `zhou2025liberopro` | arXiv:2510.03827<br>https://arxiv.org/abs/2510.03827v2<br>Version 2 (2026-05-25); version 1 does not describe lighting perturbations | LIBERO-PRO perturbs objects, initial states, instructions and environments (backgrounds and lighting, not the camera) and reports that the models it evaluates, which exceed 90% on standard LIBERO, nearly collapse under its object-position and task perturbations. | Abstract, p. 1 (v2): “under reasonable perturbations across four dimensions: manipulated objects, initial states, task instructions, and environments.”<br>p. 7 (v2): “For environment variation, we vary visual context such as backgrounds and lighting.”<br>Findings (1), p. 8 (v2): “Despite achieving success rates above 90% on the standard LIBERO benchmark, models nearly collapse under changes to object positions or minor task modifications, even when constructed from training components.” | **yes** (P2: 1 overstated, 1 supported; P3: 1 supported; P4: 1 supported; spans flagged in P2/P3 were rewritten and re-checked in the next pass) |
 | 103 | `zhou2026characterizing` | arXiv:2604.24447<br>https://proceedings.mlr.press/v306/zhou26e.html | Zhou et al. profile π0, SmolVLA and GR00T on edge accelerators and a desktop GPU and, ranking by cost and energy alone, find the Jetson AGX Orin the best match for small models such as SmolVLA (Jetson Thor when latency is also weighted); LiteVLA-Edge runs a 4-bit VLA with a SmolVLM-256M backbone on a Jetson Orin at about 6.6 Hz without measuring task success; and Huang et al. find that weight-only PTQ of SmolVLA, which dequantises the weights before floating-point linear layers, did not reduce mean policy latency below FP16 with inference served from a Jetson Orin Nano. | Sec. 3.2 Leaderboard for Model–Hardware Pairing, PMLR PDF p. 4: “Figure 3 gives a representative comparison of three VLA workloads (π0, SmolVLA, and Gr00t) across platforms from the Standard to the Ultra tier.”<br>Sec. 3.1 Model and Hardware Tier Classification, PMLR PDF p. 3: “Standard Producers (e.g., Intel B60 Pro, AGX Orin, Ascend 310P), and Ultra Producers (e.g., Jetson Thor, RTX 4090).”<br>Sec. 3.2, Finding #2, PMLR PDF p. 4: “CE Sorted (Cost-Energy Priority): When latency is not a critical factor and the focus is instead on task completion and operational expenditure (hardware cost and electricity), users should prioritize cheaper, energy-efficient hardware. Here, the Orin is optimal for small consumers like SmolVLA”<br>Sec. 3.2, Finding #2, PMLR PDF p. 4: “CET Sorted (All-Round): When all three factors are balanced, the optimal hardware choice diverges: Thor for SmolVLA, 310P for Gr00t, and 4090 for π0.” | **yes** (P2: 1 overstated; P3: 1 supported; spans flagged in P2/P3 were rewritten and re-checked in the next pass) |
+
+## Draft references
+
+Added with the full draft on 2026-12-16 for the methods, statistics and software, all cited outside
+`related_work.tex`. A blinded verifier checked each entry's metadata on 2026-12-16 against the record named here.
+JSTOR, DBLP and OpenReview refused automated fetches, so Holm (1979) was confirmed through a search for its JSTOR
+stable ID and DOI.
+
+| key | checked against | result |
+| --- | --- | --- |
+| `zhai2023sigmoid` | arXiv 2303.15343; CVF Open Access (ICCV 2023) | verified; pages 11975--11986 are the CVF version's (the IEEE Xplore version, DOI 10.1109/ICCV51070.2023.01100, runs 11941--11952) |
+| `lipman2023flow` | arXiv 2210.02747; ICLR 2023 listing | verified |
+| `todorov2012mujoco` | Crossref, DOI 10.1109/IROS.2012.6386109 | verified |
+| `zhu2020robosuite` | arXiv 2009.12293 (v3, Jan 2025) | author list corrected to v3's nine authors; v2 had seven |
+| `holm1979simple` | JSTOR stable 4615733, DOI 10.2307/4615733 | verified; DOI added |
+| `wilson1927probable` | Crossref, DOI 10.1080/01621459.1927.10502953 | verified |
+| `fisher1935design` | library catalogues (Oliver and Boyd, Edinburgh, 1935) | verified |
+| `efron1993introduction` | library catalogues (Chapman and Hall, New York, 1993; Monographs on Statistics and Applied Probability 57) | verified; the Springer DOI was removed because its record names another publisher |
+| `field2007bootstrapping` | Crossref, DOI 10.1111/j.1467-9868.2007.00593.x | verified |
+| `liang1986longitudinal` | Crossref, DOI 10.1093/biomet/73.1.13 | verified |
+| `breslow1980statistical` | IARC catalogue (IARC Scientific Publications No. 32, Lyon, 1980) | verified |
+| `ai2003interaction` | Crossref, DOI 10.1016/S0165-1765(03)00032-6 | verified |
+| `nosek2018preregistration` | Crossref, DOI 10.1073/pnas.1708274114 | verified |
+| `rouhani2023microscaling` | arXiv 2310.10537 | verified (first ten of 33 authors, then "others") |
+
+A second blinded check read every citation in the introduction, methods, statistics, setup, threats, limitations
+and conclusion against this audit and the sources. The over-claims it found were corrected, among them: "quantisation-aware" for four
+post-training methods, CHASE-VLA's near-full-precision success, Islam et al.'s export counted as quantisation, an
+absence claim stated as fact, an unlabelled unreviewed source, and groups of 32 attributed to GPTQ and AWQ (both use
+128 in their main results).
