@@ -1,0 +1,115 @@
+\subsection{Hypotheses and analyses, as pre-registered}
+\label{sec:hypotheses}
+
+\Cref{tab:hypotheses} lists every test and descriptive comparison the pre-registration and its adopted extension
+name. Each row is one or two \code{--test}s of \code{analyze\_quant.py} (E1's four tests are fixed inside
+\code{extension\_e1.py}); rows with the same output file come from one call, which is their Holm family. The
+extension's further descriptive comparisons (E1's no-lift categories and end states, E2's formats against
+\arm{int8}, \arm{w8a8s} against the reference) are in \cref{sec:res-e1,sec:res-e2e3}. Each analysis has its own
+section and placeholders in \cref{sec:results}.
+
+\begin{description}[leftmargin=0pt,itemsep=3pt]
+  \item[H1, primary (two co-primary arms).] Quantisation increases the drop under the camera shift ($+20\dg$ and
+  $+30\dg$ pooled, against $0\dg$): $\Delta<0$ for \arm{int8} against the reference (H1a) and for \arm{int4} (H1b).
+  \item[H2, secondary.] H2a, H2b: the same for the lighting shift ($\times0.15$ and $\times1.6$ pooled, against
+  $\times1.0$), for \arm{int8} and \arm{int4}. The two lighting levels are pooled on purpose: the test is on the
+  interaction, so the reference's own responses to dim and bright light, which go in opposite directions, do not
+  cancel in it, while an effect at only one level is diluted by half. H2c: \arm{int4} increases the camera drop more
+  than \arm{int8} does (\arm{int8} is the control). The two arms differ in bit width and in weight granularity, so H2c
+  compares two deployment configurations, not bit width alone.
+  \item[Descriptive (no test family, no claim).] D1, D2: the camera-robust fine-tuned policy, quantised to
+  \arm{int8} and \arm{int4}, against its unquantised self ($\Delta<0$ would mean quantisation erodes its robustness;
+  20 blocks, little power). D3: \arm{fp32lin} against the reference. The main effect of quantisation at the stock
+  view. $\Delta$ at $+20\dg$ and at $+30\dg$ separately. Per-arm, per-level rates with Wilson intervals.
+  \item[Extension E1 (family F-E1).] Where an extra drop happens: E1a, E1b test $\Delta_{\text{lift\_no\_place}}\ne0$
+  for \arm{int8} and \arm{int4}; E1c, E1d test $\Delta_{\text{no\_lift}}\ne0$ (\cref{sec:e1-method}).
+  \item[Extension E2 (family F-E2), if run.] E2a, E2b: the FPGA number formats \arm{fx8} and \arm{bfp8} increase
+  the camera drop relative to the reference.
+  \item[Extension E3 (family F-E3), if run.] E3a, E3b: static activation scales (\arm{w8a8s}) change the lighting
+  (E3a) and camera (E3b) drop relative to \arm{int8} (two-sided).
+\end{description}
+
+\begin{table}[t]
+\centering
+\caption{Every pre-registered test and descriptive comparison. ``Blocks'' are the block sets of
+\cref{tab:blocksets} (A/B: layouts 20--39 from A and 0--19 from B); ``family'' is the Holm family (\textsc{desc}:
+descriptive, no family). Rows with the same output file come from one call of the frozen analysis.}
+\label{tab:hypotheses}
+\small
+\fitwidth{%
+\begin{tabular}{@{}llllllll@{}}
+\toprule
+ID & family & compared & control & factor & levels $S$ vs stock & blocks & output file \\
+\midrule
+H1a & primary & \arm{int8} & \arm{ref} & camera & $+20\dg,+30\dg$ vs $0\dg$ & A/B, C, D & \code{primary.json} \\
+H1b & primary & \arm{int4} & \arm{ref} & camera & $+20\dg,+30\dg$ vs $0\dg$ & A/B, C, D & \code{primary.json} \\
+\midrule
+H2a & secondary & \arm{int8} & \arm{ref} & lighting & $\times0.15,\times1.6$ vs $\times1.0$ & A/B & \code{secondary.json} \\
+H2b & secondary & \arm{int4} & \arm{ref} & lighting & $\times0.15,\times1.6$ vs $\times1.0$ & A/B & \code{secondary.json} \\
+H2c & secondary & \arm{int4} & \arm{int8} & camera & $+20\dg,+30\dg$ vs $0\dg$ & A/B, C, D & \code{secondary.json} \\
+\midrule
+D1 & \textsc{desc} & \arm{render-int8} & \arm{render-ref} & camera & $+20\dg,+30\dg$ vs $0\dg$ & A & \code{descriptive.json} \\
+D2 & \textsc{desc} & \arm{render-int4} & \arm{render-ref} & camera & $+20\dg,+30\dg$ vs $0\dg$ & A & \code{descriptive.json} \\
+D3 & \textsc{desc} & \arm{fp32lin} & \arm{ref} & camera & $+20\dg,+30\dg$ vs $0\dg$ & A & \code{descriptive.json} \\
+int8-20, int8-30 & \textsc{desc} & \arm{int8} & \arm{ref} & camera & $+20\dg$; $+30\dg$ vs $0\dg$ & A/B, C, D & \code{per-level.json} \\
+int4-20, int4-30 & \textsc{desc} & \arm{int4} & \arm{ref} & camera & $+20\dg$; $+30\dg$ vs $0\dg$ & A/B, C, D & \code{per-level.json} \\
+\midrule
+E1a, E1b & F-E1 & \arm{int8}, \arm{int4} & \arm{ref} & camera & $\Delta_{\text{lift\_no\_place}}$ & A/B, C, D & \code{extension\_e1.json} \\
+E1c, E1d & F-E1 & \arm{int8}, \arm{int4} & \arm{ref} & camera & $\Delta_{\text{no\_lift}}$ & A/B, C, D & \code{extension\_e1.json} \\
+\midrule
+E2a, E2b & F-E2 & \arm{fx8}, \arm{bfp8} & \arm{ref} & camera & $+20\dg,+30\dg$ vs $0\dg$ & A/B (minimal) to A/B, C, D (full) & extension analysis \\
+E3a & F-E3 & \arm{w8a8s} & \arm{int8} & lighting & $\times0.15,\times1.6$ vs $\times1.0$ & A/B & extension analysis \\
+E3b & F-E3 & \arm{w8a8s} & \arm{int8} & camera & $+20\dg,+30\dg$ vs $0\dg$ & A/B (minimal) or A/B, C, D (full) & extension analysis \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Power and sample size}
+\label{sec:power}
+
+The power simulation (\code{scripts/power\_quant.py}, 2{,}000 simulated experiments per row) uses the exact
+sign-flip test above and counts a rejection only when $\Dhat<0$. Reference rates come from the distinct
+unquantised cells on layouts 0--19 recorded by the earlier runs (stock 59\% over 120 cells, $+20\dg$ and $+30\dg$
+34\% over 80 each, $\times0.15$ 69\%, $\times1.6$ 49\%), with each layout's rate shrunk by a Beta prior fitted
+across the 20 layouts and simulated layouts drawn from them with replacement. The chance a block's levels share
+within an arm was fitted to the recorded between-seed variance of $y(+20\dg)+y(+30\dg)-2y(0\dg)$ for the camera ($c=0.55$) and
+of $y(\times0.15)+y(\times1.6)-2y(\times1.0)$ for lighting ($c=0.70$). Two parameters set how much chance the
+quantised arm shares with its reference twin: $\rho$, the probability that the quantised arm's block chance is the
+reference's, and $c_q$, the probability that a quantised episode copies its twin's chance at the same level. The
+planning row assumes no shared chance ($\rho=0$, $c_q=0$), the pessimistic case, since quantised rollouts may
+diverge from the reference's within a few steps.
+The effect is a logit shift at the shifted levels; \cref{tab:power} gives the $\Delta$ it implies. For scale: the
+reference drops about 25 points (59\% to 34\%), so $\Delta=-17$ means the quantised arm drops about 42, roughly
+halving its success under the shift.
+
+\begin{table}[t]
+\centering
+\caption{Power of H1 (camera, $S=\{+20\dg,+30\dg\}$, $\rho=0$, $c_q=0$) at $\alpha=0.05$ / $0.025$; $0.025$ is
+Holm's threshold for the first of the two co-primary tests, so read the second number. From the pre-registration
+(\code{power.json}, \code{power.txt}). The planned design is 40 layouts $\times$ 3 blocks; block set E, which would
+have given 40 $\times$ 4, was not granted (\cref{sec:deviations}).}
+\label{tab:power}
+\small
+\fitwidth{%
+\begin{tabular}{@{}lrccccc@{}}
+\toprule
+design & episodes per arm & $\Delta\approx-9$ & $-17$ & $-22.5$ & $-26.5$ & SE of $\Dhat$ (no effect) \\
+\midrule
+40 layouts $\times$ 1 block & 120 & 0.09 / 0.05 & 0.27 / 0.19 & 0.47 / 0.34 & 0.64 / 0.52 & 11.0 \\
+40 $\times$ 2 & 240 & 0.19 / 0.12 & 0.53 / 0.41 & 0.78 / 0.68 & 0.91 / 0.85 & 7.8 \\
+\textbf{40 $\times$ 3 (planned)} & 360 & 0.27 / 0.19 & \textbf{0.70 / 0.60} & \textbf{0.92 / 0.87} & 0.98 / 0.96 & 6.4 \\
+40 $\times$ 4 (not run) & 480 & 0.35 / 0.25 & 0.82 / 0.74 & 0.98 / 0.95 & 1.00 / 0.99 & 5.5 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+More shared chance between arms raises power (at 40 $\times$ 3 and $\Delta\approx-17$: 0.74 / 0.64 with $\rho=0.5$,
+0.93 / 0.88 with $\rho=c_q=0.5$). A concurrent main effect of quantisation lowers it, because the same logit shift
+then implies a smaller $\Delta$ in points (with $\gamma=-0.5$ at every level: 0.35 at $\Delta\approx-12.8$ and 0.60
+at $\Delta\approx-16.8$, 40 $\times$ 3, $\alpha=0.025$). Lighting, with 40 layouts $\times$ 1 block, has 0.36 / 0.25
+at $\Delta\approx-18$ and 0.68 / 0.56 at $\Delta\approx-26$ (SE 9.7), in a family of three. The descriptive
+fine-tuned comparison (20 $\times$ 1) has less power than the minimal design. In every no-effect row, rejections in
+the H1 direction stayed at or below 0.025 at $\alpha=0.05$, and two-sided rejections were 0.029--0.047. A reviewer's
+independent latent-probit model of the same blocks (not archived) agreed within 0.01 at 40 $\times$ 1 and
+40 $\times$ 2; it did not model the planned 40 $\times$ 3. The extra requirement that the logit sign
+agree is not in the simulation and removes a few rejections near the threshold.

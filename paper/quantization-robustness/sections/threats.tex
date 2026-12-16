@@ -1,0 +1,81 @@
+\section{Threats to validity}
+\label{sec:threats}
+
+The design was built around the threats below before any study episode existed (pre-registration section~12); this section
+says what each one can still do to the result.
+
+\paragraph{Selection of the shift from data.}
+The positive camera direction was chosen because the unquantised policy lost success there in two earlier runs on
+layouts 0--19. Those runs are in no test. Had their cells been reused as the reference, the reference drop on them
+would have been selected for being large, a quantised arm on the same seeds would share only part of that chance,
+and $\Dhat$ would be biased towards ``the quantised arm lost less''. The reference is instead recorded fresh: block
+set A reuses the fine-tune evaluation's unquantised runs on layouts 20--39, which nobody had seen when the
+pre-registration was committed (whether the fine-tune study's own analysis has read them since is reported in
+\cref{sec:blinding}); layouts 0--19 return only with seed bases never
+used before (40000--42000). The residual threat is that layouts 0--19 informed the hypothesis at all. Nothing is
+claimed about the negative direction, so nothing about quantisation creating fragility where the reference has none.
+
+\paragraph{Scale.}
+The test is in success-rate points. An arm that is uniformly worse on a latent or logit scale shows a different drop
+in points with no interaction on that scale; where stock success is high the artefact can mimic amplification.
+The decision rule requires the logit-scale estimate to agree in sign and flags any significant result whose arms
+differ at the stock view (\cref{sec:stats}). A logit-scale interaction is itself a modelling choice; we report both
+and read neither alone.
+
+\paragraph{Floor.}
+At $+20\dg$ and $+30\dg$ the reference succeeded about 34\% of the time in the earlier runs. A quantised arm can lose
+at most that much more, and layouts that always fail under the shift contribute nothing to the test. An arm that
+starts near that rate at the stock view has little left to lose; the floor stop and the floor flag exist so that
+such an arm is never read as robust. Two unreviewed public repositories report large losses of
+clean success with 4-bit weights on SmolVLA LIBERO checkpoints~\cite{lokesh2026smolvlaquant,mzui2026vlalite}
+(\cref{sec:related}); if our scheme behaves similarly, the int4 arm may start near the floor.
+
+\paragraph{Two changes in one arm.}
+A quantised layer rounds, and it also switches a bfloat16 layer's matrix product to float32. The \arm{fp32lin} arm
+has the second change without the first (descriptive, block set A). On Apple's MPS backend it was found to compute
+bit-identically to the reference (\cref{sec:deviations}), so on this machine the path change contributes
+nothing and the quantised arms' difference from the reference is the rounding.
+
+\paragraph{What the arms are.}
+The quantisation is simulated: rounded integer values are stored and multiplied in floating point. The per-layer
+arithmetic of \arm{int8} matches an int8$\times$int8$\to$int32 kernel with float dequantisation up to float32
+summation error (\cref{sec:e3a}), but the attention scores, softmax, norms, embeddings and residual stream stay in
+floating point, layer outputs are not requantised, and activation scales are dynamic per token. A typical FPGA
+pipeline differs on each of these, most importantly in calibrating static activation scales in advance. Dynamic
+per-token scaling partly normalises away a global brightness change, so the lighting result is about this scheme;
+the static-scale arm of the extension (\arm{w8a8s}, E3\,(b)) tests that difference directly in its lighting
+test E3a, if it runs.
+
+\paragraph{Determinism, drift and the machine.}
+Arms recorded on different nights are compared, so the comparison relies on an episode being a function of its cell
+only. For the unquantised policy this held in every earlier comparison (84 of 84 shared-cell comparisons
+byte-identical in the stored body poses, across nights, commits and factor code paths), and the reuse check
+reproduced 12 of the reused reference cells, from all four reused runs, byte-identically in poses and actions
+before the study used them. The quantised arms' determinism
+is checked by a fresh-process repeat of two cells per arm (\cref{sec:res-data}). The sign-flip test does not assume
+determinism. Code, environment and checkpoint drift are guarded by a frozen run checkout, recorded checkpoint
+hashes, offline model loading, \code{PYTHONPATH} pinned to the run checkout, \code{run.json} checks enforced by the
+analysis script, and a shared virtual environment into which nothing is installed during the study. Time of night
+and heat changed only how long an episode takes; determinism under load was not checked, which is why no other
+policy process ran during a window.
+
+\paragraph{Common random numbers.}
+Arms share seeds, so their episodes in a block may be correlated. The test over layout totals does not depend on it (\cref{sec:stats});
+the correlation changes only power, and the power analysis assumed none (\cref{sec:power}).
+
+\paragraph{Statistical conclusion validity.}
+The bootstrap interval undercovers slightly at these sizes (about 93.5\% in a reviewer's simulation, not archived); the Wald test of the logit
+coefficient is slightly liberal (size 0.057--0.063) and is never read alone. Holm's procedure is valid under any
+dependence between the tests of a family, including the dependence between the two E1 tests of one arm, which add
+up to $-\Delta$. Power is modest (\cref{sec:power}): the most important threat to what a null result means is
+simply that the study could not see an extra drop of less than about 10 points.
+
+\paragraph{Construct validity of the failure phases (E1).}
+The lift rule that splits failures into before- and after-lift is a threshold on the bowl's height in the recorded
+poses, fixed on earlier runs. The pre-registration requires it to be validated against blind human labels of 40
+clips of earlier failed episodes (38 distinct episodes) before the first look at study outcomes, the floor-stop count
+(\cref{sec:e1-method}); when that happened is \TBD{E1val.timing}, and the agreement and the rule as used
+are reported with the results (\TBD{E1val.kappa40}; \TBD{E1val.rule}), and if $\kappa$ stayed below 0.8 the phase
+split is weaker evidence than its intervals suggest. The finer split among the four no-lift categories depends
+on a reach threshold that can fall between the target bowl and a neighbouring object, which is why it is
+descriptive only.

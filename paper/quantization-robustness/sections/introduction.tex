@@ -1,0 +1,86 @@
+\section{Introduction}
+\label{sec:intro}
+
+A robot policy that runs on an FPGA or a small edge accelerator computes in low-precision integers: weights and
+activations are rounded to 8 or 4 bits so that the multiply-accumulate datapath, the memory traffic and the
+energy fit the device~\cite{jacob2018quantization,nagel2021white,gholami2022survey,wan2021survey}. Whether a
+quantised policy still works is usually checked on the distribution it was trained on. For vision-language-action
+models (VLAs) that means success on an unperturbed benchmark such as LIBERO~\cite{liu2023libero}, where several
+VLA-specific post-training methods now report near-full-precision success at 4 bits or
+below~\cite{xu2026qvla,zhang2026quantvla,akbari2026actquant}, and CHASE-VLA does so for $\pi_{0.5}$ but not for
+GR00T N1.6~\cite{hyun2026chase}.
+
+A deployed robot does not stay on its training distribution. The camera is mounted a little differently, the
+light changes during the day. If quantisation costs a policy little on the training distribution but more once the
+scene shifts, an in-distribution check passes a policy that fails in deployment. There are reasons to expect such
+an interaction. In image classifiers, compression that leaves top-line accuracy almost intact disproportionately
+affects a subset of inputs~\cite{hooker2019compressed}, and in a study of image and text models, full-precision and
+quantised models disagreed more often on shifted than on in-distribution data in most of the settings
+compared~\cite{hu2022characterizing}. Small models quantise worse than large
+ones~\cite{frantar2023gptq,yuan2022ptq4vit}, and a VLA's errors compound over a closed-loop episode. For VLAs,
+LoopQ~\cite{bukhari2026loopq} and PIVOT-Q~\cite{ruan2026think} report losses on the shifted LIBERO-Plus
+benchmark~\cite{fei2026liberoplus} that standard LIBERO misses or underestimates, on VLAs several times larger.
+
+We test this interaction on SmolVLA~\cite{shukor2025smolvla}, a VLA built to run on consumer hardware and so a
+natural candidate for edge and FPGA deployment, in its public LIBERO checkpoint~\cite{hfvla2025smolvlalibero}.
+Section~\ref{sec:related} finds that the earlier simulation studies of this
+checkpoint~\cite{huang2026inference,islam2026when} and an unreviewed public repository~\cite{lokesh2026smolvlaquant}
+had no visual shift (in the second study the export requested as INT8 was in fact an unquantised FP32 graph), and
+that, in a search up to December 2026, we found no precision~$\times$~camera-shift interaction test fixed in
+advance for any VLA; the only precedent we found that reports fixing its test in advance, an unreviewed course
+project on $\pi_0$, has no camera shift~\cite{akhtar2026pi0quant}.
+
+The shift we test comes from earlier work on the same checkpoint, task and machine (the unquantised ``failure
+atlas'' of this project, \cref{sec:setup-fp32}). Orbiting the policy's third-person camera by $+20\dg$ or $+30\dg$
+around the table lowered SmolVLA-LIBERO's success on LIBERO-Spatial task~0 from 70\% to 40\% and 38\% (40
+episodes per level). A confirmation run on fresh seeds did not confirm a general camera effect (its pre-registered
+trend over both directions together gave $p=0.117$), but the positive direction alone fell again ($p=0.006$, Holm
+0.012), from 52.5\% to 27.5\% and 30\%, while the negative direction did not ($p=0.51$). Scaling every light by
+$\times0.15$ or $\times1.6$ moved success from 70\% to 72\% and 57\%, not significantly. The question of this
+paper is therefore narrow: given a camera shift under which the unquantised policy lost 22--32 points in two
+earlier runs, does a quantised policy lose more?
+
+\paragraph{What we do.}
+We compare three arms of one checkpoint: the checkpoint as released (the reference), an int8 arm with int8
+weights and int8 dynamic per-token activations in every Linear and Conv2d layer that the policy executes, in all five components (W8A8), and
+an int4 arm with int4 weights in groups of 32 and the same int8 activations (W4G32A8). Every arm runs every level
+of a factor on the same (layout, seed) blocks, so each block yields an integer difference-in-differences contrast. Its mean is the quantity of interest,
+\begin{equation*}
+  \Delta = \mathrm{drop}(\text{quantised}) - \mathrm{drop}(\text{reference}),
+\end{equation*}
+where an arm's drop is its success rate at the shifted levels minus its rate at the stock level on the same blocks;
+$\Delta<0$ means the quantised arm loses more under the shift, and an \emph{extra drop} of $x$ points means
+$\Delta=-x$. The test is an exact sign-flip permutation over
+layouts, the unit at which success varies most; Holm's procedure~\cite{holm1979simple} controls the two co-primary
+arms; a conditional logistic regression must agree in sign before a result is read as amplification, because a
+difference of drops in percentage points can arise from a uniform loss on the logit scale. All of this, the
+cells, the power analysis, the stopping rules and the wording of a null result were committed and tagged in git
+before the first study episode was recorded, and the tag is public~\cite{nosek2018preregistration}. The study then
+ran over night windows (and one extra daytime window) on one laptop, and every change to the plan after that point is listed as a deviation
+(\cref{sec:deviations}).
+
+\paragraph{Contributions.}
+\begin{itemize}
+  \item A pre-registered, paired test of whether simulated int8 (W8A8) and int4 (W4G32A8) post-training
+  quantisation of SmolVLA-LIBERO increases its loss of success under a single-parameter camera orbit, and under a
+  global lighting change, on LIBERO-Spatial task~0 (\cref{sec:methods}).
+  \item The results of that test, reported in full whatever their sign, with the planned descriptive analyses:
+  the camera-robust fine-tuned policy quantised against its unquantised self, a control arm that isolates the
+  floating-point path change, per-level estimates and the stock-view main effect (\cref{sec:results}).
+  \item A pre-registered extension that splits any extra loss into failures before and after the robot lifts the
+  bowl, with a deterministic trajectory classifier fixed before any study episode (\cref{sec:res-e1}), and two
+  FPGA-style arms (fixed point and block floating point) and a static-scale int8 arm, if their nights run
+  (\cref{sec:res-e2e3}).
+  \item The protocol itself: a fixed-sample design with one analysis, a blinding rule for every look at the data
+  during collection, and a log of every deviation, for a study run on a 16\,GB laptop in night windows
+  (\cref{sec:setup}).
+\end{itemize}
+
+\paragraph{What the design can and cannot show.}
+The planned sample, 40 layouts $\times$ 3 blocks per arm under the camera shift, has about 60\% power for an
+extra drop of 17 points and about 87\% for 22.5 points at Holm's first threshold ($\alpha=0.025$); an extra drop
+below about 10 points is beyond it (\cref{sec:power}). A null result therefore excludes only large amplification,
+and we claim neither robustness nor equivalence from it. The quantisation is simulated in floating point on Apple
+silicon, not executed as integer arithmetic; the activation scales are dynamic, not the static calibrated scales of
+a typical FPGA pipeline; and everything is one task of one suite with one checkpoint in simulation
+(\cref{sec:threats,sec:limitations}).

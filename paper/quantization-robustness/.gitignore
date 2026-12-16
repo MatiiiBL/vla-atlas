@@ -1,0 +1,8 @@
+# LaTeX build logs (main.pdf is committed)
+main.log
+main.blg
+*.aux
+*.bbl
+*.out
+*.toc
+*.xdv

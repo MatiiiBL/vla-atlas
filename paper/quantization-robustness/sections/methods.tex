@@ -1,0 +1,222 @@
+\section{Methods}
+\label{sec:methods}
+
+\subsection{Policy and task}
+\label{sec:policy}
+
+\paragraph{Policy.}
+We use the public checkpoint \code{HuggingFaceVLA/smolvla\_libero}~\cite{hfvla2025smolvlalibero} of
+SmolVLA~\cite{shukor2025smolvla}, loaded and run through LeRobot~\cite{cadene2026lerobot} exactly as
+released.\footnote{\code{model.safetensors}, SHA-256 \code{71d9563c\ldots ed52f}.} Its vision-language backbone is
+SmolVLM2-500M-Instruct~\cite{marafioti2025smolvlm}: a 12-layer SigLIP vision encoder~\cite{zhai2023sigmoid}, a
+connector that maps image tokens into the language model, and a language model of which this checkpoint keeps all
+32 layers, unlike the paper's main model, which keeps 16. A flow-matching action expert~\cite{lipman2023flow} of half
+the language model's width (32 layers) alternates self-attention with cross-attention to the backbone's cached keys
+and values, and integrates a chunk of 50 actions over 10 Euler steps; five small linear heads: one projects the robot
+state into a token of the language model's prefix, and four project the noisy actions into the expert, mix in the
+flow time, and project the expert's output to actions. The checkpoint
+stores 604.9M parameters, almost all in bfloat16, with the five heads and the expert's 32 cross-attention key/value
+projections in float32. With the checkpoint's own settings it replans at every control step
+(\code{n\_action\_steps}$=1$): each step runs the full model on two camera images (the third-person \code{agentview}
+camera and a wrist camera, rendered at $360\times360$, turned by 180\dg{} as in LIBERO, resized bilinearly to $512\times512$
+(a square image needs no padding) and scaled to $[-1,1]$), the 8-dimensional robot state and the instruction, and executes only the first 7-dimensional
+action of the new chunk.
+
+\paragraph{The fine-tuned policy (descriptive arms only).}
+The descriptive comparisons D1 and D2 use a camera-robust fine-tune of the same checkpoint, \code{render}, from the
+project's earlier, separately pre-registered fine-tuning study. It re-renders LIBERO-Spatial's 500 human
+demonstrations~\cite{liu2023libero} (after OpenVLA's no-op filter~\cite{kim2024openvla}, 62{,}153 steps) with the
+third-person camera orbited by the same camera factor as here: for each demonstration the stock view and three angles
+drawn one each from the thirds of $[-35\dg,+35\dg]$. It then continues training only the action expert and the
+state projection (97.5M of 604.9M parameters; vision encoder and language model frozen) with SmolVLA's flow-matching
+loss, on 450 training demonstrations (one in ten held out), for 4{,}000 AdamW steps at batch 8 (learning rate
+$3\times10^{-5}$, 200 warm-up steps, cosine to $3\times10^{-6}$), seeing the stock view with probability 0.25 and a
+rotated view otherwise. Its weights are hashed in the pre-registration (\code{f1a132f0\ldots aefe0f}). The fine-tune
+evaluation's own results are not used or reported here; its unquantised runs on block set A serve only as the
+reference of the descriptive comparisons D1 and D2 (and, for the released checkpoint, as block set A's camera cells
+in every test and its stock cells in the lighting tests). The arms of the fine-tuned policy are labelled
+\arm{render-ref} (unquantised), \arm{render-int8} and \arm{render-int4}.
+
+\paragraph{Task and episode.}
+All episodes are LIBERO-Spatial task~0, ``pick up the black bowl between the plate and the ramekin and place it on
+the plate'', in the project's LIBERO environment (lerobot's \code{LiberoEnv} with the scene factor applied after each
+reset), run by lerobot's own rollout loop. LIBERO stores 50 initial
+states (\emph{layouts}) for this task; a layout fixes the initial object and robot configuration. An episode succeeds
+when LIBERO's own goal check passes within the suite's 280-step limit (14\,s of simulated time at 20\,Hz). Per episode
+the sweep records the outcome, the step of first success, the number of steps, every action, every body's pose after
+every step, and the frames the policy saw from the third-person camera. The noise of each episode is seeded:
+seed $=$ \code{SEED\_BASE} $+$ layout.
+
+\subsection{Quantisation arms}
+\label{sec:arms}
+
+The quantisation is simulated (``fake'') post-training quantisation, implemented in \code{atlas/quantize.py} and
+frozen by the pre-registration at the arithmetic of commit \code{bfcf55a}. Integer values are computed, stored and
+multiplied in floating point; nothing is calibrated on data. \Cref{tab:arms} summarises the four arms.
+
+\begin{table}[t]
+\centering
+\caption{The arms, as frozen in the pre-registration. \code{QUANT} is the run's setting; all quantised arms cover
+the same layers of all five components.}
+\label{tab:arms}
+\small
+\begin{tabularx}{\linewidth}{@{}l l X@{}}
+\toprule
+label & \code{QUANT} & what it is \\
+\midrule
+\arm{ref} & \code{fp32} & The checkpoint exactly as lerobot loads it, untouched (``fp32'' names the arm, not a dtype: the model runs in bfloat16 with a few float32 layers). \\
+\arm{int8} & \code{w8a8} & int8 weights, symmetric, one scale per output channel; int8 inputs to every quantised layer, symmetric, one dynamic scale per token (per image for the patch embedding). \\
+\arm{int4} & \code{w4g32a8} & int4 weights, symmetric, one scale per output channel per group of 32 inputs; int8 inputs as above. \\
+\arm{fp32lin} & \code{fp32lin} & Descriptive control: the quantised layers' code path (float32 matrix product of upcast weights) without any rounding. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Arithmetic.}
+\label{sec:arith}
+For a quantised layer with weight $W\in\mathbb{R}^{m\times n}$ (output channels $\times$ inputs) and input rows
+$x_t\in\mathbb{R}^n$ (one per token), the int8 arm computes
+\begin{align}
+  s^W_j &= \frac{\max_i |W_{ji}|}{127}, & \tilde W_{ji} &= s^W_j\,\mathrm{clamp}\bigl(\mathrm{round}(W_{ji}/s^W_j),\,-127,\,127\bigr), \\
+  s^x_t &= \frac{\max_i |x_{ti}|}{127}, & \tilde x_{ti} &= s^x_t\,\mathrm{clamp}\bigl(\mathrm{round}(x_{ti}/s^x_t),\,-127,\,127\bigr),
+\end{align}
+and then $y_t=\tilde W\tilde x_t\,(+\,b)$ in float32, cast back to the layer's dtype; $\mathrm{round}$ is
+round-half-to-even. The int4 arm uses the same input rounding and computes a weight scale per output channel and
+per group $g$ of 32 consecutive inputs, $s^W_{jg}=\max_{i\in g}|W_{ji}|/7$, with values clamped to
+$[-7,7]$ (15 levels, symmetric, no zero point). Groups of 32 are a common small block size (the MX formats use
+blocks of 32~\cite{rouhani2023microscaling}), and 32 divides every quantised
+layer's input size (32, 320, 480, 768, 960, 1280, 2560, 3072 and 12288); 128 does not. For the patch-embedding
+convolution the input scale is one per image.
+
+\paragraph{What is quantised.}
+The weights and inputs of every Linear and Conv2d layer of the vision encoder, connector, language model, action
+expert and heads: by the implementation's documentation, 527 layers (the patch embedding and 12 $\times$ 6 projections of
+the vision encoder, one connector layer, 32 $\times$ 7 projections each in the language model and the expert, and the
+five heads). The language model's output head (\code{lm\_head}) is excluded because the policy never executes it. Not
+quantised: token and position embeddings, every LayerNorm and RMSNorm, biases (added in float32), rotary embeddings,
+attention scores and softmax (computed in float32), the probability-value product, the residual stream, the flow
+time embedding, the noise and Euler steps, and (un)normalisation. The key/value cache is not stored quantised, but in
+the expert's cross-attention layers the cached keys and values of the backbone are the input of quantised key and
+value projections, so they are rounded to int8 per token there. Quantised weights are computed once in float32 on the
+CPU; a bfloat16 layer keeps its parameter (set to the bfloat16 rounding of the dequantised weight) and multiplies with
+an exact float32 copy, so the model's own dtype casts behave as before. Layer outputs are cast back to the layer's
+dtype, not requantised. Twenty unit tests on a model with SmolVLA's module names and dtypes check, among other things,
+that exactly the documented layers change, that a quantised Linear computes the integer layer (int32 accumulation
+times the two scales), that rounding is half-to-even with clamping, and that \arm{fp32lin} rounds nothing.
+
+\paragraph{Why these two arms.}
+An integer accelerator multiplies integer weights by integer activations, so the int8 arm quantises both: weight-only
+int8 would still need a floating-point datapath. The int4 arm is the memory-bound deployment case. Round-to-nearest
+int4 with one scale per output channel is known to be lossy for transformer language models, and an arm at the floor
+would answer nothing; grouped weight scales make it a realistic configuration~\cite{frantar2023gptq,lin2024awq} (both use groups
+of 128 in their main results; we use 32, see above). Activation
+scales are dynamic per token, with no calibration data, which is what the implementation does; integer-only int8
+inference typically uses static per-tensor activation scales fixed in advance
+instead~\cite{jacob2018quantization,gholami2022survey}, as a typical FPGA pipeline would, and dynamic scaling partly normalises away a global brightness change. These choices were made from the code, its
+documentation and the checkpoint's weight shapes only. The implementation's author had already run smoke and
+fidelity checks of the quantised arms on cells outside the study (stock scene, layouts 40--41, seeds 50040--50041);
+the pre-registration's author did not look at any fidelity or rollout result of a quantised arm and did not open
+those outputs.
+
+\paragraph{Two changes in one arm, and the control.}
+A quantised layer of a bfloat16 model both rounds and moves its matrix product to float32. The \arm{fp32lin} arm has
+the second change without the first. On this machine's MPS backend it turned out to compute bit-identically to the
+reference (deviations D2 and D2a), so its descriptive comparison D3 is expected to measure zero; it was kept because dropping it
+saved no night.
+
+\paragraph{Integer equivalence of the int8 arm (pre-registered check E3\,(a)).}
+\label{sec:e3a}
+Per layer, the int8 arm computes what an int8$\times$int8$\to$int32 kernel with floating-point dequantisation
+would, up to float32 summation error. On random tensors at the model's layer sizes (inputs 768 to 12{,}288 wide,
+with outlier channels), the float32 product of the rounded operands was within 0.03--0.46 units of the exact integer
+accumulator at realistic magnitudes (accumulators up to $1.4\times10^5$; relative error $\le4.4\times10^{-6}$). In
+the worst case (input width $n=12{,}288$, every product $127\times127$ with one sign) the accumulator, $1.98\times10^8$, exceeds
+$2^{24}$ and the error is 7{,}181 units (relative $3.6\times10^{-5}$), about 50 times smaller than the bfloat16
+rounding the output receives next; an int32 accumulator cannot overflow here ($\le1.98\times10^8<2^{31}$). The
+check tests the arithmetic claim with numpy on the CPU, not the implementation, which its unit tests check on a toy
+model on the CPU.
+What the int8 arm does \emph{not} do, and an integer-only FPGA pipeline usually would: static calibrated activation
+scales, power-of-two scale arithmetic, truncation and wrap-around unless saturation is configured, integer or
+fixed-point attention, softmax, norms and activations, an integer KV cache, and requantised layer outputs.
+
+\subsection{Shift factors}
+\label{sec:factors}
+
+Both factors change only what the cameras see; the physics, the layout and the seed stay paired.
+
+\paragraph{Camera orbit (primary).}
+The policy's third-person camera is orbited about the vertical line through the point on the table it looks at,
+keeping its height, distance and tilt; the wrist camera stays stock. Positive angles are counter-clockwise seen from
+above (the camera moves to the left of the robot in the scene; LIBERO's 180\dg{} image turn leaves every policy image
+mirrored left-right, consistently with the training data). The levels are $0\dg$ (stock), $+20\dg$ and $+30\dg$
+(\cref{fig:levels}, top). $0\dg$ leaves the camera's position and quaternion bit-identical.
+
+\paragraph{Lighting (secondary).}
+Every light in the scene, including the headlight, has its diffuse, ambient and specular terms multiplied by one
+number after reset: $\times0.15$ and $\times1.6$ (\cref{fig:levels}, bottom). $\times1.0$ multiplies by exactly 1. This
+changes both camera images.
+
+\paragraph{One stock cell.}
+Camera $0\dg$ and lighting $\times1.0$ render the same unmodified scene: on the 40 cells that
+\code{lighting3-3x20x3} ($\times1.0$) and \code{camera1-5x20x2} ($0\dg$) share, and the 8 that
+\code{lighting2-5x4x8} shares with \code{camera1}, every episode's stored body poses were byte-identical. So the stock cell of a block is one cell for
+both factors, and the analysis keys every stock episode as one cell (stopping with an error if one cell was recorded
+twice with different outcomes).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{camera1-5x20x2/levels.jpg}\\[3pt]
+\includegraphics[width=0.75\linewidth]{lighting3-3x20x3/levels.jpg}
+\caption{The first frame the policy sees, layout 0, from the earlier unquantised runs. Top: camera orbit $0\dg$,
+$5\dg$, $10\dg$, $20\dg$, $30\dg$ (this study uses $0\dg$, $+20\dg$, $+30\dg$). Bottom: lighting $\times0.15$, $\times1.0$,
+$\times1.6$. The images are as the policy receives them (mirrored left-right).}
+\label{fig:levels}
+\end{figure}
+
+\subsection{Paired block design}
+\label{sec:design}
+
+A \emph{block} is one (layout, seed) pair. Within a block every arm runs every level of a factor, so the design is
+paired across arms and across levels. Block sets differ in layouts and seed base (\cref{tab:blocksets}). Layouts
+20--39 had never been in an analysed sweep when the pre-registration was committed; layouts 0--19, which informed the hypothesis, return only with seed bases
+never used before.
+
+\begin{table}[t]
+\centering
+\caption{Block sets. Seed $=$ seed base $+$ layout; one repeat per cell. Camera: every layout 0--39 gets one block in
+each of A or B, C and D (40 layouts $\times$ 3 blocks); lighting: A and B (40 $\times$ 1); fine-tuned arms: A
+(20 $\times$ 1).}
+\label{tab:blocksets}
+\small
+\begin{tabularx}{\linewidth}{@{}lllXl@{}}
+\toprule
+set & layouts & seed base & reference arm & used for \\
+\midrule
+A & 20--39 & 20000 & camera: reused, \code{camft-stock-a}, \code{-b} (and \code{camft-render-a}, \code{-b} for D1, D2); lighting: stock cells reused, $\times0.15$ and $\times1.6$ recorded here & camera, lighting, D1--D3 \\
+B & 0--19 & 40000 & recorded here & camera, lighting \\
+C & 0--39 & 41000 & recorded here & camera \\
+D & 0--39 & 42000 & recorded here & camera \\
+E & 0--39 & 43000 & --- & not granted (deviation D5) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{The reference arm, and why earlier runs are not reused.}
+\label{sec:reuse}
+The four earlier unquantised runs on layouts 0--19 are reproducible exactly, so a quantised arm on their cells would
+be paired with them. They are nevertheless in no test: their results chose the hypothesis, so the reference drop on
+their cells was selected for being large, a quantised arm on the same seeds would share only part of that chance, and
+the estimate $\Dhat$ of $\Delta$ (\cref{sec:stats}) would be biased towards ``the quantised arm lost less'', the claim a null study is tempted to make. They are
+used only for the power simulation, the time model, the determinism evidence, the frames of \cref{fig:levels} and,
+in the extension, for setting and blind-validating E1's classifier thresholds. Block set A instead reuses the
+unquantised runs of the project's camera fine-tune evaluation, which match its cells exactly (layouts 20--39, seeds
+20020--20039, camera levels including $0\dg$, $+20\dg$ and $+30\dg$), had not been seen by anyone when the
+pre-registration was committed, and were recorded that night, after it was committed. The reuse was conditional on
+a check (the queue's step~0, run by hand on the evening of Dec~8, before night~1): the run checkout, unquantised, had
+to reproduce 12 of their cells byte-identically (8 of the released checkpoint's, 4 of the fine-tune's), judged per
+policy; otherwise block set A's reference would have been rerun here. The check passed for both policies
+(deviation D2).
+
+\input{sections/stats}
+\input{sections/e1method}
+\input{sections/hypotheses}

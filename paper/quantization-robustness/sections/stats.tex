@@ -1,0 +1,97 @@
+\subsection{The interaction test}
+\label{sec:stats}
+
+The quantity of interest is the difference between the drops of a compared arm $q$ and a control arm $f$. For an
+arm $a$,
+its \emph{drop} is its success rate at the shifted levels minus its success rate at the stock level, over the same
+blocks, and
+\begin{equation}
+  \Delta = \mathrm{drop}(q) - \mathrm{drop}(f),
+\end{equation}
+in success-rate points. $\Delta<0$ means the compared arm loses more under the shift; an \emph{extra drop} of $x$
+points means $\Delta=-x$. Every test below has this form; the arms, factor and levels of each are in
+\cref{tab:hypotheses}. All of it is computed by frozen scripts, \code{scripts/analyze\_quant.py} (and
+\code{scripts/extension\_e1.py} for E1), whose text was fixed by the pre-registration and whose tests run on
+synthetic data only.
+
+\paragraph{Complete blocks and the contrast.}
+Let $S$ be the shifted levels ($S=\{+20\dg,+30\dg\}$ for the camera, $\{\times0.15,\times1.6\}$ for lighting) and
+$k=|S|=2$. A block $b$ enters a comparison only if both arms recorded it at the stock level and at every level of
+$S$ (a \emph{complete} block); nothing else is excluded, and no episode is excluded for its outcome. With
+$Y_a(b,l)\in\{0,1\}$ the success of arm $a$'s episode in block $b$ at level $l$, each block gives an integer
+contrast
+\begin{equation}
+  d_b = \sum_{l\in S}\bigl(Y_q(b,l)-Y_f(b,l)\bigr) - k\,\bigl(Y_q(b,0)-Y_f(b,0)\bigr),
+  \qquad d_b\in\{-4,\dots,4\},
+  \label{eq:contrast}
+\end{equation}
+where level $0$ is the stock level. The estimate is
+\begin{equation}
+  \Dhat = \frac{1}{k\,n_{\mathrm{blocks}}}\sum_b d_b ,
+\end{equation}
+which equals $\mathrm{drop}_q-\mathrm{drop}_f$ over the complete blocks.
+
+\paragraph{Exact sign-flip permutation over layouts.}
+Blocks of one layout share its difficulty: in the earlier unquantised runs some initial states almost always
+succeeded and some almost never did, so seeds of one layout are not independent. Layouts are therefore the
+clusters. With $T_i=\sum_{b\in i} d_b$ the total of layout $i$, the two-sided $p$-value is
+\begin{equation}
+  p = \Pr\Bigl(\bigl|\textstyle\sum_i \varepsilon_i T_i\bigr| \ge \bigl|\sum_i T_i\bigr|\Bigr),
+  \qquad \varepsilon_i = \pm1 \text{ independently, each with probability } \tfrac12,
+\end{equation}
+computed exactly by convolving the distributions of the signed integer totals, so it is exact for any number of
+layouts~\cite{fisher1935design}. Layouts with $T_i=0$ contribute nothing. Under the null that the two arms are
+exchangeable within a layout (the compared arm changes nothing at any level), the layout totals are symmetric about
+zero whatever the correlation between arms, levels and blocks within a layout, so the test needs no assumption about
+common random numbers or determinism; such correlation changes only its power. When quantisation has a main effect
+but no interaction, the symmetry, and so the exactness, is only approximate; in the power simulation's rows with no
+interaction, with or without a main effect, two-sided rejections were 0.029--0.047 at $\alpha=0.05$
+(\cref{sec:power}). It is conservative because the integer sums tie at the observed value.
+
+\paragraph{Interval.}
+A 95\% percentile cluster bootstrap over layouts (10{,}000 resamples, \code{numpy.random.\allowbreak default\_rng(0)})
+gives the interval for $\Dhat$~\cite{efron1993introduction,field2007bootstrapping}. It is approximate; a reviewer's
+simulation at these sample sizes, not archived, found it undercovers slightly (about 93.5\%).
+
+\paragraph{Multiplicity.}
+Tests are grouped in pre-registered families, each controlled by Holm's step-down
+procedure~\cite{holm1979simple} at $\alpha=0.05$: the primary family $\{$H1a, H1b$\}$, the secondary family
+$\{$H2a, H2b, H2c$\}$, and the extension families F-E1 $\{$E1a--E1d$\}$, F-E2 $\{$E2a, E2b$\}$ and F-E3
+$\{$E3a, E3b$\}$. With two co-primary tests, the smaller $p$ is compared with $0.025$. A secondary test without
+data leaves its family (\code{--optional}) and is named as such, as does an E2 or E3 format dropped by its floor
+gate; E1's script instead refuses to run if any of its four tests has no complete block. The descriptive
+comparisons are in no family; their Holm-adjusted $p$-values and decisions, which the script computes anyway, are
+ignored.
+
+\paragraph{Logit scale.}
+A drop measured in points depends on the base rate: an arm that is uniformly worse on the logit scale shows a
+different drop in points with no interaction on that scale, and the sign of that artefact depends on where the
+rates sit~\cite{ai2003interaction,taori2020measuring}. Each test therefore also fits a conditional logistic
+regression stratified by block, with covariates \emph{quantised}, \emph{shifted} and their product, and reports the
+interaction coefficient (a log ratio of odds ratios), its layout-clustered sandwich standard
+error~\cite{liang1986longitudinal} and its Wald $p$ (raw; its measured size in a reviewer's simulation, not archived,
+was 0.057--0.063). Conditioning on the block removes the block's own difficulty without estimating
+it~\cite{breslow1980statistical}. If the likelihood has no finite maximum because the interaction coefficient
+diverges (complete separation), the sign of the divergence is the estimate's sign. No mixed model is used.
+
+\paragraph{Decision rule.}
+Each test's verdict is computed by the script, not by the authors, from fixed thresholds:
+\begin{itemize}
+  \item \textbf{Supported} (the compared arm loses more under the shift): Holm-adjusted $p<0.05$, $\Dhat<0$, and the
+  logit estimate has the same sign.
+  \item \textbf{No claim}: Holm $p<0.05$ but the logit estimate disagrees in sign or cannot be estimated; the
+  direction then depends on the scale.
+  \item \textbf{The compared arm lost less}: Holm $p<0.05$, $\Dhat>0$ and the logit estimate agrees; except that if
+  the compared arm's stock rate is at or below the control's shifted rate on the same blocks, the verdict is
+  \emph{floor, not read as robustness} (the floor flag).
+  \item \textbf{Not significant}: everything else. No equivalence is claimed at any interval; the report states
+  which extra drops the interval excludes.
+\end{itemize}
+A significant result whose arms also differ at the stock view (a descriptive sign-flip test on the stock-level
+difference gives $p<0.05$) carries a note that its size in points depends on the scale. An arm stopped early by the
+floor stop (\cref{sec:stopping}) keeps its place in its families and its tests carry \code{floor\_stop: true} next
+to the computed verdict.
+
+\paragraph{Other quantities.}
+Per-arm, per-level success rates are reported with Wilson score intervals~\cite{wilson1927probable}. The extension
+E1 applies the same statistic to failure-phase indicators instead of success (\cref{sec:e1-method}).

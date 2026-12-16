@@ -1,0 +1,69 @@
+\subsection{Pre-registered extension}
+\label{sec:extension}
+
+The extension was adopted before any study episode and before the first look at study outcomes (the floor-stop
+count). It changes nothing in the frozen study: each of its tests is in its own Holm family.
+
+\paragraph{E1: where an extra drop happens.}
+\label{sec:e1-method}
+A deterministic classifier (\code{scripts/failure\_modes.py}, version~2, committed before any study episode existed)
+assigns each failed episode the first category whose rule applies, using only the recorded body poses: the
+end-effector trajectory, the fingertip distance and the object poses.
+\begin{itemize}
+  \item \code{lift\_no\_place} (after the lift): the target bowl's origin stayed at least 2\,cm above its height at
+  reset for at least 10 consecutive steps (0.5\,s).
+  \item \code{wrong\_object}, \code{grasp\_miss}, \code{freeze}, \code{drift} (no lift): a non-target movable object
+  was lifted or the first closure in reach was nearest a non-target object; some gripper closure (fingertips closer
+  than 6\,cm) was in reach of the target bowl (within 14\,cm horizontally, 3\,cm below to 10\,cm above its origin);
+  the end effector stayed within 4\,cm of its mean position over the last 100 steps; anything else.
+\end{itemize}
+The thresholds come from the scene geometry and from the earlier, already analysed unquantised runs, in which
+successful grasps closed 3.5--8.9\,cm from the bowl's origin and successful episodes lifted it at least 3.7\,cm. Version
+2 fixed two systematic errors an adversarial review found in version 1 on those old runs (near misses 10--13\,cm away
+labelled \code{drift} or \code{freeze}, and bowls tipped for a few steps counted as lifts). Applied to the old camera runs, about
+three quarters of the unquantised policy's camera drop was failure after the lift (the bowl carried, then held, set
+down off the plate's centre or dropped) and about a quarter failure before any lift, all grasp misses.
+
+For a category $c$, $\Delta_c$ is the quantised arm's change in the rate of $c$ from stock to the shift minus the
+reference's, over the primary test's complete blocks, with rates over all episodes; hence
+$\Delta_{\text{lift\_no\_place}}+\Delta_{\text{no\_lift}}=-\Delta$, and $\Delta_c>0$ means the quantised arm gains more
+of that failure under the shift. E1a and E1b test $\Delta_{\text{lift\_no\_place}}\ne0$ for \arm{int8} and \arm{int4};
+E1c and E1d test $\Delta_{\text{no\_lift}}\ne0$; each uses the primary statistic on the phase indicator (two-sided
+exact sign flip over layout totals, cluster-bootstrap interval), and F-E1 $=\{$E1a--E1d$\}$ is Holm-controlled at
+$\alpha=0.05$. A test reads ``more $c$ under the shift in the quantised arm'' when its Holm $p<0.05$ and $\Delta_c>0$,
+and ``less $c$'' when its Holm $p<0.05$ and $\Delta_c<0$. Only the lift split is tested, because it depends only on the lift rule; the split
+among the four no-lift categories depends on the reach threshold, which can fall between the target and a
+neighbouring object, and is descriptive, as are the end states of \code{lift\_no\_place} episodes (\code{held},
+\code{on\_plate}, \code{elsewhere}). E1 is independent of H1 and is read whatever H1's result.
+
+Before the first look at study outcomes, the floor-stop count (\cref{sec:stopping}; deviation D7 set Sat Dec~12,
+18:00 as the latest time), the lift rule was to be validated blind: a person who had not seen the labels classifies
+40 clips of failed episodes of the earlier runs (20 per phase, drawn at seed 0; 38 distinct episodes, deviation D4)
+as carried or never carried from their video, and if Cohen's $\kappa$ on that split is below 0.8 the rule is revised
+on the old runs only and re-validated (with deviation D4's added sensitivity $\kappa$ on the 38 distinct episodes).
+The rater also marks whether the gripper closed at the bowl, a descriptive label. When the validation and the count
+actually happened is reported with the results (\cref{tab:res-data}). At the planned design E1's power is 0.83 for
+$\Delta_{\text{lift\_no\_place}}=17$ points and 0.34 for $\Delta_{\text{no\_lift}}=17$ points at Holm's first threshold
+(0.0125).
+
+\paragraph{E2: FPGA number formats (needs nights).}
+Two extra arms quantise the same layers as \arm{int8}: \arm{fx8}, signed 8-bit fixed point Q$m.n$ with one
+power-of-two scale per tensor, symmetric saturation (\code{ap\_fixed<8, m+1, AP\_RND\_CONV, AP\_SAT\_SYM>} in HLS
+terms), weights' $m$ chosen so nothing clips and inputs' $m$ from the largest $|x|$ per layer over a calibration set
+of stock-scene episodes outside the study; and \arm{bfp8}, block floating point with 8-bit integer elements in blocks
+of 32 along the reduction axis sharing one power-of-two exponent rounded up so the block maximum never clips (an
+MXINT8-like format~\cite{rouhani2023microscaling}), with input exponents computed per block at run time. A floor gate
+of 20 stock-scene episodes outside the study drops a format at or below 6 successes. E2a and E2b test whether
+\arm{fx8} and \arm{bfp8} increase the camera drop relative to the reference, with the primary statistic and decision
+rule, in family F-E2.
+
+\paragraph{E3: static activation scales (needs nights).}
+\arm{w8a8s} is \arm{int8} with static per-tensor input scales, calibrated as the largest $|x|$ per layer on the same
+calibration set, with saturation; it isolates the single most FPGA-typical change. A static scale either saturates
+inputs that exceed the stock range or wastes integer levels when inputs shrink; since most inputs follow a norm, the
+candidates are inputs that follow none (MLP down-projections, attention output projections, the connector), so the
+direction is uncertain and the tests are two-sided. E3a tests whether \arm{w8a8s} changes the lighting drop relative to
+\arm{int8}, E3b the camera drop, in family F-E3, with the same floor gate.
+
+E2 and E3 need new code, their own commit, their own queue script and nights after the frozen queue; at the time of
+writing their arms are not implemented and their nights have not run (\cref{sec:res-e2e3}).

@@ -1,0 +1,38 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+We asked whether simulated int8 and int4 post-training quantisation makes SmolVLA-LIBERO lose more success under a
+camera orbit under which the unquantised policy lost success in two earlier runs, and under a global lighting
+change. The test,
+its families, its decision rule and the wording of a null were fixed and timestamped before the first study
+episode, and the data were collected blind over night windows (and one extra daytime window) on one laptop.
+
+% The paragraph below is written for each possible verdict; keep the one the analysis returns.
+\paragraph{Primary result.}
+For int8 (W8A8) the pre-registered verdict is \TBD{H1a.decision} ($\Dhat=\TBD{H1a.delta}$ points,
+\TBD{H1a.ci}); for int4 (W4G32A8) it is \TBD{H1b.decision} ($\Dhat=\TBD{H1b.delta}$ points, \TBD{H1b.ci}).
+\begin{itemize}
+  \item \emph{If supported:} quantisation, as simulated here, increased the camera drop beyond what the reference
+  loses, while the in-distribution check at the stock view gave \TBD{stock.int8} (int8) and \TBD{stock.int4} (int4)
+  points against the reference (\cref{sec:res-desc}); if that difference is small, the interaction is what an
+  in-distribution check would miss.
+  \item \emph{If not significant:} there is no evidence that int8 (int4) quantisation, as simulated here,
+  increases the camera drop; an extra drop larger than \TBD{H1a.excluded} (\TBD{H1b.excluded}) points is excluded at
+  95\%. This rules out only large amplification and supports no claim of robustness or equivalence.
+  \item \emph{If no claim:} the difference is significant in points but the logit-scale estimate disagrees in sign
+  or cannot be estimated, so its direction depends on the scale and no claim is made.
+  \item \emph{If the quantised arm lost less (not floor-flagged):} quantisation, as simulated here, reduced the camera
+  drop on these blocks; this is not read as a robustness gain beyond this task and scheme.
+  \item \emph{If floor-stopped or floor-flagged:} the arm lost so much at the stock view that the shift had little
+  left to take; that is a finding about the scheme's clean accuracy, not robustness.
+\end{itemize}
+
+\paragraph{What follows for deployment.}
+The study holds the deployment details that change closed-loop success of this model fixed (half-precision
+positional indices, export graphs and the static language-input width have each changed its closed-loop success
+substantially without any quantisation~\cite{islam2026when,nguyen2026vlacpp}),
+so its answer is about precision alone. The two departures from an FPGA datapath that matter most, static activation
+scales and integer nonlinearities, are the next tests; the first is pre-registered as the extension's static-scale arm (tests E3a and E3b)
+and the FPGA number formats as E2, and both run on nights after the frozen queue if granted. The protocol, a fixed-sample paired design with
+layouts as clusters, an exact test, a logit-scale guard and a blinded collection log, is small enough to run on a
+laptop and is reusable for any precision~$\times$~shift question on a simulated robot policy.

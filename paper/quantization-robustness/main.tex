@@ -1,0 +1,66 @@
+% Does quantising SmolVLA make it more sensitive to camera and lighting shift? A pre-registered paired study.
+% Build: ./build.sh (tectonic under nice). Results are blinded placeholders (\TBD{id}) until the single
+% pre-registered analysis has run after the last study night; see tbd.sty and placeholders.tex.
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,longtable,array,multirow,tabularx}
+\usepackage{graphicx}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{subcaption}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,calc}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=green!35!black,urlcolor=blue!60!black]{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
+\usepackage[section]{placeins}
+\usepackage{tbd}
+
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\emergencystretch}{1.5em}
+% Shrink a table to the text width if it is wider; never enlarge it.
+\newcommand{\fitwidth}[1]{\resizebox{\ifdim\width>\linewidth\linewidth\else\width\fi}{!}{#1}}
+\graphicspath{{figures/}{../../results/}}
+
+% Notation
+\newcommand{\Dhat}{\hat{\Delta}}
+\newcommand{\arm}[1]{\textsf{#1}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\pts}{\,pts}
+\newcommand{\dg}{\ensuremath{^\circ}}
+
+\input{placeholders}
+\InputIfFileExists{results-values}{}{}
+
+\title{Does Quantisation Make a Small Vision-Language-Action Policy More Fragile Under Camera and Lighting Shift?\\[4pt]
+\large A pre-registered paired study of SmolVLA on LIBERO}
+\author{Matías Blanco}
+\date{Draft of 2026-12-16 \\ \small\textcolor{red!60!black}{Results blinded: every red box is a placeholder for a pre-registered analysis that runs once, after the last study night (Appendix~\ref{app:placeholders}).}}
+
+\begin{document}
+\maketitle
+
+\input{sections/abstract}
+\input{sections/introduction}
+\input{related_work}
+\input{sections/methods}
+\input{sections/setup}
+\input{sections/results}
+\input{sections/threats}
+\input{sections/limitations}
+\input{sections/conclusion}
+
+\bibliographystyle{unsrtnat}
+\bibliography{refs}
+
+\appendix
+\input{sections/appendix}
+
+\end{document}
