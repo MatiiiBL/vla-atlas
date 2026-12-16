@@ -68,7 +68,8 @@ ran over night windows (and one extra daytime window) on one laptop, and every c
   the camera-robust fine-tuned policy quantised against its unquantised self, a control arm that isolates the
   floating-point path change, per-level estimates and the stock-view main effect (\cref{sec:results}).
   \item A pre-registered extension that splits any extra loss into failures before and after the robot lifts the
-  bowl, with a deterministic trajectory classifier fixed before any study episode (\cref{sec:res-e1}), and two
+  bowl, with a deterministic trajectory classifier committed before any study episode, whose lift rule is revised on old
+runs only if its blind validation gives $\kappa<0.8$ (\cref{sec:res-e1}), and two
   FPGA-style arms (fixed point and block floating point) and a static-scale int8 arm, if their nights run
   (\cref{sec:res-e2e3}).
   \item The protocol itself: a fixed-sample design with one analysis, a blinding rule for every look at the data

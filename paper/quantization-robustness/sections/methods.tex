@@ -28,13 +28,15 @@ project's earlier, separately pre-registered fine-tuning study. It re-renders LI
 demonstrations~\cite{liu2023libero} (after OpenVLA's no-op filter~\cite{kim2024openvla}, 62{,}153 steps) with the
 third-person camera orbited by the same camera factor as here: for each demonstration the stock view and three angles
 drawn one each from the thirds of $[-35\dg,+35\dg]$. It then continues training only the action expert and the
-state projection (97.5M of 604.9M parameters; vision encoder and language model frozen) with SmolVLA's flow-matching
+five small heads, including the state projection (97.5M of 604.9M parameters; vision encoder, connector and
+language model frozen) with SmolVLA's flow-matching
 loss, on 450 training demonstrations (one in ten held out), for 4{,}000 AdamW steps at batch 8 (learning rate
 $3\times10^{-5}$, 200 warm-up steps, cosine to $3\times10^{-6}$), seeing the stock view with probability 0.25 and a
 rotated view otherwise. Its weights are hashed in the pre-registration (\code{f1a132f0\ldots aefe0f}). The fine-tune
 evaluation's own results are not used or reported here; its unquantised runs on block set A serve only as the
-reference of the descriptive comparisons D1 and D2 (and, for the released checkpoint, as block set A's camera cells
-in every test and its stock cells in the lighting tests). The arms of the fine-tuned policy are labelled
+reference of the descriptive comparisons D1 and D2 (and, for the released checkpoint, as block set A's reference
+cells in every comparison against the reference, H1a, H1b, D3 and, if run, E2a and E2b, and as its stock cells in
+H2a and H2b). The arms of the fine-tuned policy are labelled
 \arm{render-ref} (unquantised), \arm{render-int8} and \arm{render-int4}.
 
 \paragraph{Task and episode.}
@@ -113,10 +115,15 @@ of 128 in their main results; we use 32, see above). Activation
 scales are dynamic per token, with no calibration data, which is what the implementation does; integer-only int8
 inference typically uses static per-tensor activation scales fixed in advance
 instead~\cite{jacob2018quantization,gholami2022survey}, as a typical FPGA pipeline would, and dynamic scaling partly normalises away a global brightness change. These choices were made from the code, its
-documentation and the checkpoint's weight shapes only. The implementation's author had already run smoke and
-fidelity checks of the quantised arms on cells outside the study (stock scene, layouts 40--41, seeds 50040--50041);
-the pre-registration's author did not look at any fidelity or rollout result of a quantised arm and did not open
-those outputs.
+documentation and the checkpoint's weight shapes only. The implementation's author (W2 in the deviations log) had
+already run, on cells outside the study (layouts 40--41, seeds 50040--50041), smoke episodes on the stock scene and
+an open-loop fidelity pilot, and had seen their outcomes. The smoke script's default arms did not include
+\arm{int4} (\code{w4g32a8}) or \arm{fp32lin}, nor did the pilot's default arm list include \arm{int4}. The pilot
+replays frames recorded at the stock scene, at camera $\pm30\dg$ and at lighting $\times0.15$ and $\times1.6$
+through each arm and reports its action error against the reference per condition, so it is an open-loop look at
+precision $\times$ shift. The pre-registration's drafter (W3) did not look at any fidelity or rollout result of a
+quantised arm and did not open those outputs; whether the paper's author saw them before the analysis is
+\TBD{data.author-seen}.
 
 \paragraph{Two changes in one arm, and the control.}
 A quantised layer of a bfloat16 model both rounds and moves its matrix product to float32. The \arm{fp32lin} arm has

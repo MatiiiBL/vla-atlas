@@ -3,7 +3,7 @@
 Every result of the blinded draft is a placeholder \\TBD{id}. This file is the single list of them: each id names
 the pre-registered analysis it comes from (PREREG.md, PREREG_EXTENSION.md, DEVIATIONS.md) and where its value is
 read once the analysis has run (output file and JSON path, in the field names of the frozen scripts at RUNSHA
-e43ad45). tbd.sty stops the LaTeX build on any \\TBD id that is not registered here.
+e43ad45, except E1val.*, which come from scripts/e1_validation_score.py at ec6cbf7). tbd.sty stops the LaTeX build on any \\TBD id that is not registered here.
 
 Text processing only: it reads no data and runs no analysis.
 
@@ -90,7 +90,16 @@ for t, contrast in (("H1a", "camera +20/+30"), ("H1b", "camera +20/+30"),
         f"power.json row: contrast=\"{contrast}\", layouts=40, blocks_per_layout={t}.blocks/40, rho=cq=gamma=0, "
         f"delta_logit=\u22121.0: power_025 (only if {t}.layouts = 40 and {t}.blocks is a multiple of 40; otherwise in "
         "no frozen output: simulate the recorded design by hand with scripts/power_quant.py's model and say so)",
-        "power of the design actually recorded at \u0394\u2248\u221217 points (camera) or \u221217.7 (lighting), \u03b1=0.025")
+        "power of the design actually recorded at \u0394\u2248\u221217 points (camera) or \u221217.7 (lighting), \u03b1=0.025 "
+        "(for H2a, H2b an upper bound: the secondary family's first Holm threshold is 0.05/3)")
+for t in ("E2a", "E2b"):
+    add(f"power.{t}", f"PREREG \u00a77, \u00a713; {PX} E2 (power at the recorded sample)",
+        f"power.json row: contrast=\"camera +20/+30\", layouts=40, blocks_per_layout={t}.blocks/40, rho=cq=gamma=0, "
+        "delta_logit=\u22121.0: power_025 (same conditions as power.H1a)", "power of the recorded design at \u0394\u2248\u221217, \u03b1=0.025")
+for t in ("E3a", "E3b"):
+    add(f"power.{t}", f"PREREG \u00a77, \u00a713; {PX} E3 (power at the recorded sample)",
+        "not in power.json (its control is int8, not the reference): state that it was not simulated, or simulate by hand",
+        "power of the recorded design")
 add("power.H2c", "PREREG \u00a77, \u00a713 (power at the recorded sample)",
     "not in power.json (its control is int8, not the reference): state that it was not simulated, or simulate by hand",
     "power of H2c at the recorded sample")
@@ -151,7 +160,7 @@ DATA = [
     ("data.macos", "PREREG \u00a711 (macOS version per night)", "qr-chain.log headers; results/quant/*.json : runs.*.os",
      "macOS version on each night; whether --allow-os-change was needed"),
     ("data.runchecks", "PREREG \u00a75, \u00a711 (check_runs)", "analyze_quant.py exit status and runs summary",
-     "run.json checks passed for every analysed run"),
+     "whether the run.json checks pass for every analysed run (failures listed)"),
     ("data.ref-commits", "PREREG \u00a75, \u00a711 (commits not covered by --commit, checked by hand)",
      "results/quant/{primary,secondary,descriptive}.json : runs.*.commits",
      "ref and render-ref runs at f29cea0 or RUNSHA; render-int8, render-int4 and fp32lin runs at RUNSHA"),
@@ -164,9 +173,9 @@ DATA = [
      "whether and when the fine-tune evaluation's own analysis of camft-stock-a/b and camft-render-a/b was read "
      "before this study's analysis"),
     ("det.int8", "PREREG \u00a79 step 3 (quantised determinism)", "analyze_quant.py --repro qr-camA-w8a8 qr-repro-camA-w8a8 : pass",
-     "fresh-process repeat of two int8 cells identical"),
+     "whether a fresh-process repeat of two int8 cells is identical (pass / fail)"),
     ("det.int4", "PREREG \u00a79 step 3 (quantised determinism)", "analyze_quant.py --repro qr-camA-w4g32a8 qr-repro-camA-w4g32a8 : pass",
-     "fresh-process repeat of two int4 cells identical"),
+     "whether a fresh-process repeat of two int4 cells is identical (pass / fail)"),
     ("floor.int8", "PREREG \u00a710 floor stop; DEVIATIONS D7, D9, D11",
      "by hand: the PREREG \u00a710 count restricted to the first lines in line-counts.txt of Dec 11/12 21:58 "
      "(qr-camA-w8a8 60, qr-camB1-w8a8 15)", "int8 stock successes / episodes counted, and the decision"),
@@ -203,19 +212,26 @@ for arm in ("ref", "int8", "int4"):
 add("E1.stalled", f"{PX} E1 (descriptive: stalled reported for every failure)",
     "not in any frozen output: failure_modes.classify(...)['stalled'] per failed episode, counted separately",
     "failed episodes meeting the freeze condition, per arm and level")
-add("E1val.kappa40", f"{PX} E1 validation rule", "e1_validation_score.py output : primary_all_clips.kappa",
+add("E1val.kappa40", f"{PX} E1 validation rule",
+    "scripts/e1_validation_score.py at ec6cbf7 (not in RUNSHA; committed as WIP, untested) output : primary_all_clips.kappa",
     "Cohen's \u03ba, rater vs classifier, carried / never carried, 40 clips")
-add("E1val.kappa38", "DEVIATIONS D4 (sensitivity)", "e1_validation_score.py output : secondary_distinct_episodes.kappa",
+add("E1val.kappa38", "DEVIATIONS D4 (sensitivity)", "scripts/e1_validation_score.py at ec6cbf7 output : secondary_distinct_episodes.kappa",
     "Cohen's \u03ba on the 38 distinct episodes")
-add("E1val.rule", f"{PX} E1 validation rule", "e1_validation_score.py output : primary_all_clips.rule",
+add("E1val.rule", f"{PX} E1 validation rule", "scripts/e1_validation_score.py at ec6cbf7 output : primary_all_clips.rule",
     "keep or revise the lift rule (threshold 0.8), and any revision")
 add("E1val.gripper", f"{PX} E1 validation (descriptive); DEVIATIONS D4, D5",
-    "e1_validation_score.py output : descriptive_gripper_by_rater_phase",
+    "scripts/e1_validation_score.py at ec6cbf7 output : descriptive_gripper_by_rater_phase",
     "closed-at-bowl / other counts by the rater's phase")
 add("E1val.timing", f"{PX} E1 validation deadline; DEVIATIONS D7",
     "the dated DEVIATIONS entries recording the sheet's return, its scoring and the floor-stop count",
     "when the sheet was scored and the floor-stop count run; whether scoring preceded the count; whether D7's "
-    "Sat Dec 12 18:00 limit was met")
+    "Sat Dec 12 18:00 limit was met; whether scoring preceded the D9 exposure of Dec 13")
+add("data.author-seen", "PREREG preamble (anyone who has seen a quantised outcome); \u00a72",
+    "the author's statement", "whether the paper's author saw W2's smoke or fidelity outputs (results/quantization/ "
+    "at RUNSHA) before the analysis")
+add("data.d9-sizes", "DEVIATIONS D9 (crash-audit looks)", "a dated DEVIATIONS entry",
+    "whether the D9 audit displayed sizes of episode files (poses.npy, which encode episode length) for the crashed "
+    "runs' first cells; if so, a further exposure")
 
 # --- Extensions E2 and E3 (need nights; may not run) -------------------------------------------------------
 add("E2.status", f"{PX} E2", "DEVIATIONS (the extension's commit, queue and nights)", "whether E2 ran, its commit and nights")
@@ -223,16 +239,20 @@ for fmt in ("fx8", "bfp8"):
     add(f"E2.gate.{fmt}", f"{PX} E2 floor gate", f"the {fmt} gate runs (layouts 40-49 x seed bases 51000, 52000)",
         f"{fmt} stock-scene successes out of 20 (dropped at 6 or fewer)")
 for fmt in ("fx8", "bfp8"):
-    add(f"E2-desc.{fmt}", f"{PX} E2 (descriptive: format vs w8a8)", f"the E2 analysis output (descriptive call, {fmt} vs int8)",
+    add(f"E2-desc.{fmt}", f"{PX} E2 (descriptive: format vs w8a8)",
+        f"the E2 analysis output, descriptive call ({fmt} vs int8) : tests.<label>.delta (\u00d7100), decision.ci95_pts",
         f"\u0394\u0302 of {fmt} against int8, camera [95% interval], points")
 add("E3.status", f"{PX} E3(b)", "DEVIATIONS (the extension's commit, queue and nights)", "whether E3(b) ran, its commit and nights")
-add("E2-desc.bfp4", f"{PX} E2 (descriptive, if run)", "the E2 analysis output (descriptive call, bfp4 vs ref)",
+add("E2-desc.bfp4", f"{PX} E2 (descriptive, if run)",
+    "the E2 analysis output, descriptive call (bfp4 vs ref) : tests.<label>.delta (\u00d7100), decision.ci95_pts",
     "\u0394\u0302 of bfp4 against ref, camera [95% interval], points")
 add("E3.gate", f"{PX} E3(b) floor gate", "the w8a8s gate runs", "w8a8s stock-scene successes out of 20")
-add("E3-desc.w8a8s", f"{PX} E3 (descriptive: w8a8s vs ref)", "the E3 analysis output (descriptive call)",
+add("E3-desc.w8a8s", f"{PX} E3 (descriptive: w8a8s vs ref)",
+    "the E3 analysis output, descriptive call : tests.<label>.delta (\u00d7100), decision.ci95_pts",
     "\u0394\u0302 of w8a8s against ref, camera [95% interval], points")
 add("E3-desc.w8a8s-light", f"{PX} E3 (descriptive: w8a8s vs ref; the extension names no factor)",
-    "the E3 analysis output (descriptive call)", "\u0394\u0302 of w8a8s against ref, lighting [95% interval], points")
+    "the E3 analysis output, descriptive call : tests.<label>.delta (\u00d7100), decision.ci95_pts",
+    "\u0394\u0302 of w8a8s against ref, lighting [95% interval], points")
 
 # --- Figures ---------------------------------------------------------------------------------------------
 FIGS = [
@@ -242,6 +262,8 @@ FIGS = [
      "per-layout contrast totals T_i, in layout order"),
     ("fig.T-by-layout-H2", f"H2a, H2b, H2c ({P6}, \u00a713)", "results/quant/secondary.json : tests.H2a/H2b/H2c.T_by_layout",
      "per-layout contrast totals T_i, in layout order"),
+    ("fig.T-by-layout-ext", f"E2a, E2b, E3a, E3b ({PX}; PREREG \u00a713)",
+     "the E2 and E3 analysis outputs : tests.E2a/E2b/E3a/E3b.T_by_layout", "per-layout contrast totals T_i, in layout order"),
     ("fig.lighting-rates", f"H2a, H2b ({P6})", "results/quant/secondary.json : tests.H2a/H2b.control, .quantised",
      "success by lighting level for ref, int8 and int4"),
     ("fig.per-level", f"int8-20 ... int4-30, D1-D3 ({P6}, descriptive)",

@@ -85,7 +85,7 @@ H2c & \arm{int8} & \TBD{H2c.int8.0} & \TBD{H2c.int8.20} & \TBD{H2c.int8.30} \\
 \centering
 \caption{The interaction tests. Top: estimates (points). ``Drop'' is the shifted-level rate minus the stock rate over the
 complete blocks; $\Dhat$ is the compared arm's drop minus the control's, with its 95\% percentile cluster-bootstrap
-interval; ``layouts'' counts layouts whose total shows more / less / equal drop for the compared arm. Bottom:
+interval; ``layouts'' counts layouts whose total shows more / less / equal drop for the compared arm ($T_i<0$ / $>0$ / $=0$). Bottom:
 inference. $p$ is the exact two-sided sign-flip over layouts; Holm within the family; the logit column is the
 conditional-logistic interaction (log ratio of odds ratios, clustered SE) and its raw Wald $p$; the verdict is the
 decision rule's (\cref{sec:stats}); flags: floor, differs at stock (the scale note applies only if significant),
@@ -96,7 +96,7 @@ logit sign agrees, floor stop.}
 \fitwidth{%
 \begin{tabular}{@{}lcccccc@{}}
 \toprule
-test & blocks (layouts) & drop, control & drop, compared & $\Dhat$ & 95\% interval & layouts $+/-/0$ \\
+test & blocks (layouts) & drop, control & drop, compared & $\Dhat$ & 95\% interval & layouts more/less/tied \\
 \midrule
 \EstRow{H1a}{H1a: \arm{int8} vs \arm{ref}}
 \EstRow{H1b}{H1b: \arm{int4} vs \arm{ref}}
@@ -201,9 +201,10 @@ quantities their sign-flip tests permute).}
 
 \paragraph{Reading.}
 Lighting, int8 (H2a): \TBD{H2a.decision}, $\Dhat=\TBD{H2a.delta}$ (\TBD{H2a.ci}), Holm $p=\TBD{H2a.p-holm}$; excluded
-beyond \TBD{H2a.excluded} points; power at the recorded sample \TBD{power.H2a}. Lighting, int4 (H2b): \TBD{H2b.decision},
+beyond \TBD{H2a.excluded} points; power at the recorded sample \TBD{power.H2a} at $\alpha=0.025$, an upper bound,
+since the three-test family's first Holm threshold is $0.05/3$. Lighting, int4 (H2b): \TBD{H2b.decision},
 $\Dhat=\TBD{H2b.delta}$ (\TBD{H2b.ci}), Holm $p=\TBD{H2b.p-holm}$; excluded beyond \TBD{H2b.excluded}; power
-\TBD{power.H2b}. The lighting result is about dynamic per-token activation scales, which partly normalise a global
+\TBD{power.H2b}, likewise an upper bound. The lighting result is about dynamic per-token activation scales, which partly normalise a global
 brightness change (\cref{sec:threats}). Int4 against int8 under the camera shift (H2c): \TBD{H2c.decision},
 $\Dhat=\TBD{H2c.delta}$ (\TBD{H2c.ci}), Holm $p=\TBD{H2c.p-holm}$; excluded beyond \TBD{H2c.excluded}; power at the
 recorded sample \TBD{power.H2c} (the power simulation models a quantised arm against the reference, not against
@@ -358,7 +359,8 @@ These arms need code, a commit and nights after the frozen queue (\cref{sec:exte
 format dropped at 6 or fewer successes) gave \arm{fx8} \TBD{E2.gate.fx8}, \arm{bfp8} \TBD{E2.gate.bfp8} and
 \arm{w8a8s} \TBD{E3.gate}; a format dropped by its gate leaves its family, which then runs over \TBD{E2.holm-over}
 (F-E2) and \TBD{E3.holm-over} (F-E3). Both families use the primary statistic and decision rule, so
-\cref{tab:res-e2e3} reports for them everything \cref{tab:res-primary} reports for H1 and H2.
+\cref{tab:res-e2e3} reports for them everything \cref{tab:res-primary} reports for H1 and H2, and
+\cref{fig:res-layouts-ext} their layout totals.
 
 \begin{table}[!htbp]
 \centering
@@ -371,7 +373,7 @@ columns of \cref{tab:res-primary}; then their descriptive comparisons, $\Dhat$ [
 \fitwidth{%
 \begin{tabular}{@{}lcccccc@{}}
 \toprule
-test & blocks (layouts) & drop, control & drop, compared & $\Dhat$ & 95\% interval & layouts $+/-/0$ \\
+test & blocks (layouts) & drop, control & drop, compared & $\Dhat$ & 95\% interval & layouts more/less/tied \\
 \midrule
 \EstRow{E2a}{E2a: \arm{fx8} vs \arm{ref}, camera}
 \EstRow{E2b}{E2b: \arm{bfp8} vs \arm{ref}, camera}
@@ -432,8 +434,17 @@ E3b & \arm{int8}  & \TBD{E3b.int8.0} & \TBD{E3b.int8.20} ($+20\dg$) & \TBD{E3b.i
 \end{tabular}
 \end{table}
 
+\begin{figure}[!htbp]
+\centering
+\TBDfigure{fig.T-by-layout-ext}{3.4cm}{Per-layout contrast totals $T_i$ for E2a, E2b, E3a and E3b, in layout order.}
+\caption{Layout totals of the extension tests (if run).}
+\label{fig:res-layouts-ext}
+\end{figure}
+
 \paragraph{Reading.}
 E2: the verdict for \arm{fx8} is \TBD{E2a.decision} and for \arm{bfp8} \TBD{E2b.decision}; if not
 significant, extra drops larger than \TBD{E2a.excluded} and \TBD{E2b.excluded} points, respectively, are excluded at
 95\%. E3 (two-sided): the verdict under lighting is \TBD{E3a.decision} and under the camera shift
 \TBD{E3b.decision}; the corresponding bounds are \TBD{E3a.excluded} and \TBD{E3b.excluded} points.
+Power at the recorded sample: \TBD{power.E2a} and \TBD{power.E2b} for E2 ($\alpha=0.025$); \TBD{power.E3a} and
+\TBD{power.E3b} for E3, whose control is \arm{int8}.

@@ -107,7 +107,8 @@ chain's process group. The chain itself sets \code{REPEATS=1}, \code{HF\_HUB\_OF
 revision lookup) and \code{PYTHONPATH} to the run checkout (the shared environment's editable install points at
 another worktree), keeps its summaries outside the repository, and logs the commit, the macOS version and the
 window in a header line every night. Night~1's one-shot launchd launcher, which detached the chain with
-\code{nohup}, failed (launchd reaped it, deviation D6); night~1 was relaunched by hand, detached with \code{setsid},
+\code{nohup}, failed (read as launchd reaping it when the launcher exited; the log also shows a kernel guard
+exception; deviation D6); night~1 was relaunched by hand, detached with \code{setsid},
 and later nights use the foreground launcher (deviation D8).
 
 \paragraph{No competing process.}
@@ -118,28 +119,38 @@ mentions those names, which was therefore banned during a window.
 \paragraph{What could be looked at during collection.}
 \label{sec:blinding}
 Before the single analysis nobody computed $\Delta$, compared arms under a shift or read any arm's per-level success.
-The allowed looks were: the chain's log (run starts and exit codes), the line count of each run's episode file, a
-run's error stream filtered to exception lines only, the reuse and determinism checks, and each quantised arm's
-stock-view successes for the floor stop. The status command, the
+The allowed looks were: the chain's log (timestamped run starts and exit codes; run durations, which depend on
+outcomes, were not used, deviations D10, D11), the line count of each run's episode file, a run's error stream
+(from deviation D10 on only through an exception-line filter; before it the whole stream, which also shows a
+progress bar), the reuse and determinism checks, and each quantised arm's stock-view successes for the floor
+stop. The status command, the
 summaries and the viewer data were not opened; the per-episode sweep log (which prints outcomes) was read only
 through the wrapper's exit lines (exit code and episode count), in the crash audit of deviation D9, which also read
-file names and sizes, scene-file hashes, the launcher's logs and \code{run.json} through the analysis script's
-checks. Before the study, the quantisation code's author had run smoke and fidelity checks of the quantised arms on
-cells outside the study (\cref{sec:arms}); the pre-registration's author did not see them. Two exposures during
-collection are on record and disclosed in full in the deviations log. First, an adversarial verifier of the
-quantisation code saw the unquantised outcome of one cell outside the study (stock scene, layout~0, seed~1000), run
-as three identical episodes (deviation D2a). Second, a crash audit saw in a progress bar, before the error stream
-was restricted to exception lines, the outcome of the crashed, unrecorded first episode of \code{qr-camB3-ref}
-(reference arm, stock view, layout~10, seed~40010; deviations D9, D10). That cell was queued to run again, and since
-an unquantised episode is a deterministic function of its cell, its recorded outcome is the one seen: one stock cell
-of the analysed reference arm in block set B. No outcome of a quantised arm was seen. Whether the fine-tune study's
+the names, presence and sizes of the files in each run directory (whether sizes of episode files, which encode an
+episode's length and so largely its outcome, were displayed is \TBD{data.d9-sizes}), scene-file hashes, the
+launcher's logs and \code{run.json} through the analysis script's checks.
+
+\paragraph{Exposures on record.}
+Before the study, the quantisation code's author had run smoke and fidelity checks on cells outside the study and seen their outcomes, including how far the
+quantised arms' actions moved from the reference's under camera and lighting shifts, open loop (\cref{sec:arms}).
+On Dec~8 a smoke test of the frozen checkout ran one episode of each arm on a cell planned outside the study
+(layout~45); only its exit codes and per-step cost were taken (deviation D2). Two exposures during collection are on
+record and disclosed in full in the deviations log. First, an adversarial verifier of the quantisation code saw the
+unquantised outcome of one cell outside the study (stock scene, layout~0, seed~1000), run three times (once at the
+base commit, twice at \code{RUNSHA}) with the same outcome each time (deviation D2a). Second, the pre-registration's
+drafter, auditing the crashes, saw in a progress bar, before the error stream was restricted to exception lines,
+the outcome of the crashed, unrecorded first episode of \code{qr-camB3-ref} (reference arm, stock view, layout~10,
+seed~40010; deviations D9, D10). That cell was queued to run again (deviation D9); if the rerun reproduced it, as
+determinism implies, its recorded outcome is the one seen. It is one reference stock cell of block set B, shared by
+the camera and the lighting tests. No outcome of a quantised arm on a study cell was seen during collection. Whether the fine-tune study's
 own analysis of block set A's reference runs was read before this study's analysis: \TBD{data.blockA-seen}.
 
 \subsection{Stopping rules}
 \label{sec:stopping}
 
 The sample is fixed and the analysis runs once, after the last night granted to the queue, on the complete blocks
-that exist then; nights can be added before it without bias because nobody sees outcomes. Three rules can end a
+that exist then; nights can be added before it without bias because they are set from machine time only and nobody sees outcomes
+that bear on $\Delta$ (the one exception, a single reference stock cell, is disclosed in \cref{sec:blinding}). Three rules can end a
 part of the queue early.
 \begin{itemize}
   \item \textbf{Floor stop.} After night~1, each quantised arm's stock-view successes are counted over its recorded
@@ -197,7 +208,7 @@ D2a & Dec 8, \textsc{record} & The \code{qr-verify2-*} runs were a verifier's id
 D3 & Dec 9, \textsc{amend} & Seven nights (Dec 10--16) plus a reserve, because the quantised arms run $1.7\times$ slower; extension nights after the planned queue. & None. \\
 D4 & Dec 9, \textsc{dev} & E1 blind-validation packet (40 clips of earlier, seen runs; the author as rater). Adds a sensitivity $\kappa$ on the 38 distinct episodes (two clip pairs are the same episode) and two clarifications to the category definitions. & Adds one descriptive $\kappa$. \\
 D5 & Dec 9, \textsc{amend} & Block set E not granted (12 runs in the skip list), so the camera design is 40 $\times$ 3. Reserve night only if the planned queue is incomplete after the last night. E1 scoring code committed before the sheet. & The 12 block-set-E runs (groups E1--E4) appear in \code{missing\_runs}. \\
-D6 & Dec 10, \textsc{dev} & Night~1's launchd one-shot job did not start the chain (launchd reaped the \code{nohup}-detached process); relaunched by hand at 22:41, losing 0.69\,h. & None. \\
+D6 & Dec 10, \textsc{dev} & Night~1's launchd one-shot job did not start the chain (the \code{nohup}-detached process died at once, read as launchd reaping it); relaunched by hand at 22:41, losing 0.69\,h. & None. \\
 D7 & Dec 10, \textsc{dev} & Floor-stop count deferred until the E1 sheet is scored, at the latest Sat Dec 12 18:00, which also becomes E1's validation deadline; which episodes it reads was left open (night~1's lines, fixed by D8 and D11). No later entry through D12 records the scoring or the count. & Timing of a stopping rule and of E1's validation. \\
 D8 & Dec 10, \textsc{dev} & New launcher for nights 2 onward: launchd job at 21:58, foreground exec, \code{AbandonProcessGroup}, guards on \code{RUNSHA} and a clean tree. & None. \\
 D9 & Dec 13, \textsc{dev} & Nights 2 and 3 recorded nothing: launchd's \code{PATH} lacked \code{ffmpeg}, so every run crashed when writing its first video, before any record. The launcher now sets \code{PATH}. Audit: no partial records; every study run passes the \code{run.json} checks. & None. \\

@@ -42,7 +42,8 @@ Before the first look at study outcomes, the floor-stop count (\cref{sec:stoppin
 as carried or never carried from their video, and if Cohen's $\kappa$ on that split is below 0.8 the rule is revised
 on the old runs only and re-validated (with deviation D4's added sensitivity $\kappa$ on the 38 distinct episodes).
 The rater also marks whether the gripper closed at the bowl, a descriptive label. When the validation and the count
-actually happened is reported with the results (\cref{tab:res-data}). At the planned design E1's power is 0.83 for
+actually happened, and whether the validation preceded the exposure of one reference stock cell on Dec~13
+(\cref{sec:blinding}), is reported with the results (\cref{tab:res-data}). At the planned design E1's power is 0.83 for
 $\Delta_{\text{lift\_no\_place}}=17$ points and 0.34 for $\Delta_{\text{no\_lift}}=17$ points at Holm's first threshold
 (0.0125).
 
@@ -57,7 +58,7 @@ of 20 stock-scene episodes outside the study drops a format at or below 6 succes
 \arm{fx8} and \arm{bfp8} increase the camera drop relative to the reference, with the primary statistic and decision
 rule, in family F-E2.
 
-\paragraph{E3: static activation scales (needs nights).}
+\paragraph{E3\,(b): static activation scales (needs nights).}
 \arm{w8a8s} is \arm{int8} with static per-tensor input scales, calibrated as the largest $|x|$ per layer on the same
 calibration set, with saturation; it isolates the single most FPGA-typical change. A static scale either saturates
 inputs that exceed the stock range or wastes integer levels when inputs shrink; since most inputs follow a norm, the
@@ -65,5 +66,5 @@ candidates are inputs that follow none (MLP down-projections, attention output p
 direction is uncertain and the tests are two-sided. E3a tests whether \arm{w8a8s} changes the lighting drop relative to
 \arm{int8}, E3b the camera drop, in family F-E3, with the same floor gate.
 
-E2 and E3 need new code, their own commit, their own queue script and nights after the frozen queue; at the time of
+E2 and E3\,(b) need new code, their own commit, their own queue script and nights after the frozen queue; at the time of
 writing their arms are not implemented and their nights have not run (\cref{sec:res-e2e3}).

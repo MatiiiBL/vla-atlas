@@ -3,7 +3,8 @@
 
 \Cref{tab:hypotheses} lists every test and descriptive comparison the pre-registration and its adopted extension
 name. Each row is one or two \code{--test}s of \code{analyze\_quant.py} (E1's four tests are fixed inside
-\code{extension\_e1.py}); rows with the same output file come from one call, which is their Holm family. The
+\code{extension\_e1.py}); rows with the same output file come from one call; for tests that call is their Holm family (the descriptive
+rows' Holm values are ignored). The
 extension's further descriptive comparisons (E1's no-lift categories and end states, E2's formats against
 \arm{int8}, \arm{w8a8s} against the reference) are in \cref{sec:res-e1,sec:res-e2e3}. Each analysis has its own
 section and placeholders in \cref{sec:results}.
@@ -57,9 +58,9 @@ int4-20, int4-30 & \textsc{desc} & \arm{int4} & \arm{ref} & camera & $+20\dg$; $
 E1a, E1b & F-E1 & \arm{int8}, \arm{int4} & \arm{ref} & camera & $\Delta_{\text{lift\_no\_place}}$ & A/B, C, D & \code{extension\_e1.json} \\
 E1c, E1d & F-E1 & \arm{int8}, \arm{int4} & \arm{ref} & camera & $\Delta_{\text{no\_lift}}$ & A/B, C, D & \code{extension\_e1.json} \\
 \midrule
-E2a, E2b & F-E2 & \arm{fx8}, \arm{bfp8} & \arm{ref} & camera & $+20\dg,+30\dg$ vs $0\dg$ & A/B (minimal) to A/B, C, D (full) & extension analysis \\
-E3a & F-E3 & \arm{w8a8s} & \arm{int8} & lighting & $\times0.15,\times1.6$ vs $\times1.0$ & A/B & extension analysis \\
-E3b & F-E3 & \arm{w8a8s} & \arm{int8} & camera & $+20\dg,+30\dg$ vs $0\dg$ & A/B (minimal) or A/B, C, D (full) & extension analysis \\
+E2a, E2b & F-E2 & \arm{fx8}, \arm{bfp8} & \arm{ref} & camera & $+20\dg,+30\dg$ vs $0\dg$ & A/B (minimal) to A/B, C, D (full) & E2 analysis \\
+E3a & F-E3 & \arm{w8a8s} & \arm{int8} & lighting & $\times0.15,\times1.6$ vs $\times1.0$ & A/B & E3 analysis \\
+E3b & F-E3 & \arm{w8a8s} & \arm{int8} & camera & $+20\dg,+30\dg$ vs $0\dg$ & A/B (minimal) or A/B, C, D (full) & E3 analysis \\
 \bottomrule
 \end{tabular}}
 \end{table}
