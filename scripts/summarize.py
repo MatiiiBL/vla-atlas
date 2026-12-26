@@ -183,13 +183,28 @@ def pack_scene(raw_scene: Path, first_meta: dict, first_frame: np.ndarray, dest:
     return rel
 
 
+def check_scene_fits(run_id: str) -> None:
+    """A run exports one scene, its first episode's; a sweep over the background factor's rooms would need one per level."""
+    src = P.DATA / "runs" / run_id
+    raw = src / "scene" / "scene.json"
+    if not raw.exists():
+        return
+    nbody = len(json.loads(raw.read_text())["bodies"])
+    for e in (json.loads(line) for line in (src / "episodes.jsonl").read_text().splitlines() if line.strip()):
+        n = np.load(src / "episodes" / e["episode_id"] / "poses.npy", mmap_mode="r").shape[1]
+        if n != nbody:
+            raise SystemExit(f"{run_id}: {e['episode_id']} has {n} bodies and the run's scene {nbody}, so the viewer "
+                             "cannot replay it; it needs one run per background")
+
+
 def export_viewer(summary: dict, dest: Path) -> dict:
     run_id = summary["run_id"]
     src = P.DATA / "runs" / run_id
     dst = dest / "runs" / run_id
+    lines = [json.loads(line) for line in (src / "episodes.jsonl").read_text().splitlines() if line.strip()]
+    check_scene_fits(run_id)
     if dst.exists():
         shutil.rmtree(dst)
-    lines = [json.loads(line) for line in (src / "episodes.jsonl").read_text().splitlines() if line.strip()]
     first_dir = src / "episodes" / lines[0]["episode_id"]
     first_meta = json.loads((first_dir / "meta.json").read_text())
     scene = pack_scene(src / "scene", first_meta, np.load(first_dir / "poses.npy")[0], dest)
@@ -248,14 +263,16 @@ def main():
     ap.add_argument("--viewer-dir", type=Path, default=REPO / "viewer" / "public" / "data",
                     help="where --viewer writes (default: viewer/public/data/)")
     a = ap.parse_args()
-    runs = []
+    summaries = []
     for rid in a.run_ids:
         s = summarize(rid, a.results_dir)
         print(json.dumps({"run": rid, "levels": [(l["label"], f"{l['successes']}/{l['n']}") for l in s["levels"]],
                           "timing": s["timing"]}, indent=1))
-        if a.viewer:
-            runs.append(export_viewer(s, a.viewer_dir))
+        summaries.append(s)
     if a.viewer:
+        for rid in a.run_ids:  # before writing any
+            check_scene_fits(rid)
+        runs = [export_viewer(s, a.viewer_dir) for s in summaries]
         (a.viewer_dir / "atlas.json").write_text(json.dumps({"runs": runs}, indent=1))
 
 

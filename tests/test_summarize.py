@@ -331,6 +331,31 @@ def test_export_viewer_names_the_policy_that_ran(data, tmp_path, monkeypatch):
     assert v["policy_label"] == "SmolVLA (LIBERO fine-tune, quantised: w4)" and "quantised: w4" in v["provenance"]
 
 
+def test_export_viewer_refuses_episodes_that_do_not_fit_the_scene(data, tmp_path, monkeypatch):
+    """A run has one exported scene, its first episode's. The scanned room adds a body, so with levels 0 and 1 of the
+    background factor the viewer failed on the room's episodes and went on showing the previous one's result."""
+    eps = [episode(1.0, i, 0, True, 4) for i in (0, 1)]
+    run = write_run(data, "syn", header(), eps)
+    add_episode_files(run, eps[:1], nbody=3)
+    add_episode_files(run, eps[1:], nbody=4)
+    raw_scene(run / "scene", scene(1.0, stock_flag=True) | {"bodies": [{}] * 3})
+    monkeypatch.setattr(S, "pack_scene", lambda *a: "scenes/abc")
+    earlier = tmp_path / "viewer" / "runs" / "syn" / "earlier_export"
+    earlier.mkdir(parents=True)
+    with pytest.raises(SystemExit, match="lighting-1_init01_r0 has 4 bodies"):
+        S.export_viewer(S.summarize("syn", tmp_path / "results"), tmp_path / "viewer")
+    assert [p.name for p in (tmp_path / "viewer" / "runs" / "syn").iterdir()] == ["earlier_export"]  # refused before writing
+
+    # in a list of runs too: neither the good run's data nor the index is touched, and every summary is written
+    good = write_run(data, "good", header(), eps)
+    add_episode_files(good, eps)
+    res, vd = tmp_path / "res", tmp_path / "viewer"
+    monkeypatch.setattr(sys, "argv", ["summarize.py", "good", "syn", "--viewer", "--results-dir", str(res), "--viewer-dir", str(vd)])
+    with pytest.raises(SystemExit, match="lighting-1_init01_r0 has 4 bodies"):
+        S.main()
+    assert [p.name for p in (vd / "runs").iterdir()] == ["syn"] and len(list(res.glob("*/summary.json"))) == 2
+
+
 def test_a_resumed_run_names_the_commit_of_every_session(data, tmp_path, monkeypatch):
     """run.json's "git" is the first session's. After --resume on other code, publishing only that said the whole run came
     from a clean first commit."""
