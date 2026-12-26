@@ -73,7 +73,7 @@ also gives the evidence for each choice below.
 ## Results
 
 A one-page summary with charts is in [`docs/findings.html`](docs/findings.html) (open it locally; GitHub shows its source; rebuilt by
-`scripts/findings_page.py` from each run's `analysis.json`; it predates the camera confirmation run).
+`scripts/findings_page.py` from the committed results).
 
 All numbers below come from an Apple M4 MacBook Air (Mac16,12, 16 GB, macOS
 27.2.1) between 2026-12-02 and 2026-12-07. 192 of the 1,308 committed episodes deliberately repeat an earlier condition
