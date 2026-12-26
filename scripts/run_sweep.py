@@ -63,7 +63,11 @@ if a.quant != "fp32":
     except ValueError as e:
         raise SystemExit(str(e))
 
-if git_state(REPO)["dirty_code"] and not a.allow_dirty:
+code = git_state(REPO)
+if not code["commit"] and not a.allow_dirty:
+    raise SystemExit(f"refusing to run: {REPO} is not a git checkout, and "
+                     "results must name the commit of the code that produced them; clone the repo or pass --allow-dirty")
+if code["dirty_code"] and not a.allow_dirty:
     raise SystemExit("refusing to run with uncommitted changes in atlas/, scripts/, pyproject.toml or viewer/tools/ "
                      "(results must name the commit of the code that produced them); commit or pass --allow-dirty")
 
