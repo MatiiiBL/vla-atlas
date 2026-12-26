@@ -40,7 +40,10 @@ def test_keep_mask_drops_leading_and_repeated_noops():
 # --- render (no simulator) ----------------------------------------------------------------------------------
 def test_slot_angles_deterministic_and_stratified():
     pytest.importorskip("libero")
-    from atlas.finetune.render import slot_angles
+    try:
+        from atlas.finetune.render import slot_angles
+    except FileNotFoundError as e:  # LIBERO assets not downloaded
+        pytest.skip(str(e))
 
     a = slot_angles(0, 3, 7, 3, 35.0)
     assert a[0] == 0 and len(a) == 4

@@ -53,5 +53,6 @@ def point_libero_at_assets() -> None:
     import libero.libero as L
 
     if not (LIBERO_ASSETS / "scenes").exists():
-        raise FileNotFoundError(f"LIBERO assets missing at {LIBERO_ASSETS}; run scripts/fetch.py")
+        raise FileNotFoundError(f"LIBERO assets missing at {LIBERO_ASSETS}; download the Hugging Face dataset "
+                                "lerobot/libero-assets there (the snapshot_download command in README.md, \"Run it\")")
     L._assets_path_cache = str(LIBERO_ASSETS)

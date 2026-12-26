@@ -8,7 +8,7 @@ Output, in one directory:
   tex_<i>.png   the 2D textures the visual materials use
 
 The replay moves bodies, not geoms: an episode stores each body's world pose
-per step (see atlas/record.py) and the viewer places geoms at their fixed
+per step (poses.npy, see atlas/sweep.py) and the viewer places geoms at their fixed
 offsets inside their body. Quaternions are MuJoCo's (w, x, y, z).
 
 Visual geoms are the ones a camera draws: robosuite puts them in group 1,

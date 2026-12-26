@@ -6,6 +6,7 @@ nothing here reads or writes the real ~/vla-atlas-data.
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import types
@@ -134,8 +135,12 @@ def fake_libero(monkeypatch):
 
 
 def test_assets_missing_is_an_error_that_says_how_to_fetch_them(data, fake_libero):
-    with pytest.raises(FileNotFoundError, match="scripts/fetch.py"):
+    with pytest.raises(FileNotFoundError) as e:
         P.point_libero_at_assets()
+    msg = str(e.value)
+    assert str(data / "libero_assets") in msg
+    assert "lerobot/libero-assets" in msg and "lerobot/libero-assets" in (REPO / "README.md").read_text()
+    assert all((REPO / f).exists() for f in re.findall(r"[\w/]+\.py", msg))  # names no script that does not exist
     assert fake_libero._assets_path_cache is None
 
 
