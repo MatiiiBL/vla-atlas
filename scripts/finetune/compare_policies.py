@@ -102,6 +102,7 @@ def analyse(runs: Path, arms: list[str]) -> dict:
                                        "score = rank of |angle|, both directions")
         res["trend_stock"] = trend(st, both, rng, [mags.index(abs(lv)) for lv in both],
                                    "score = rank of |angle|, both directions")
+        table([res["trend_finetuned"], res["trend_stock"]])  # Holm across the two policies (PLAN.md)
         res["slope_difference"] = slope_difference(st, ft, both, rng)
         p = res["primary_rotated_pooled"]
         res["verdict_primary"] = (
@@ -158,7 +159,8 @@ def show(out: dict) -> None:
                       f"| {x['lost']} / {x['gained']} | {x['p_perm_states']:.3g} | {x['p_holm']:.3g} |")
         for k in ("trend_stock", "trend_finetuned"):
             t = r[k]
-            print(f"{k}: {t['states_falling']} states falling, {t['states_rising']} rising, p {t['p_perm_states']:.3g}")
+            print(f"{k}: {t['states_falling']} states falling, {t['states_rising']} rising, "
+                  f"p {t['p_perm_states']:.3g}, Holm {t['p_holm']:.3g}")
         sd = r["slope_difference"]
         print(f"slope difference: {sd['states_b_flatter']} states flatter, {sd['states_b_steeper']} steeper, "
               f"p {sd['p_perm_states']:.3g}")

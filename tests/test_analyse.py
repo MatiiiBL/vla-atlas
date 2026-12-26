@@ -499,6 +499,9 @@ def test_compare_policies_worse_and_cost_rules(tmp_path):
     i = out["image"]
     assert i["verdict_primary"] == "no significant difference at rotated views"
     assert i["stock_view_cost"]["diff"] == -1.0 and i["stock_view_cost"]["no_cost_claim"] is False
+    # PLAN: "Holm-corrected within each table: ... the |angle| trend test of camera2 within each policy"
+    trends = [r["trend_stock"], r["trend_finetuned"]]
+    assert [t["p_holm"] for t in trends] == pytest.approx(ref_holm([t["p_perm_states"] for t in trends]))
     # controls: render against each other arm, pooled rotated views, Holm across them
     (row,) = out["render_vs_other_arms"]
     assert (row["a"], row["b"], row["diff"]) == ("image", "render", -1.0) and row["p_holm"] == row["p_perm_states"]
