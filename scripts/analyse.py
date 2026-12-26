@@ -110,6 +110,9 @@ def analyse(run_id: str, results: Path) -> dict:
     for e in eps:
         by.setdefault(e["level"], {})[(e["init_state"], e["seed"])] = bool(e["success"])
     levels = sorted(by)
+    if factor.stock not in by:
+        raise SystemExit(f"{run_id} has no episodes at the stock level ({factor.label(factor.stock)}), which every "
+                         "comparison here is against; scripts/summarize.py gives its rates")
     out["levels"] = [{"level": lv, "label": factor.label(lv), "n": len(by[lv]), "successes": sum(by[lv].values()),
                       "rate": sum(by[lv].values()) / len(by[lv]), "ci95": wilson(sum(by[lv].values()), len(by[lv]))}
                      for lv in levels]

@@ -430,6 +430,15 @@ def test_monte_carlo_p_agrees_with_the_exact_one():
     assert r["p_perm_states"] == pytest.approx(ref_mcnemar(12, 4), abs=0.003)
 
 
+def test_a_run_without_the_stock_level_says_so(tmp_path):
+    """results/room1-livingroom has only the room (its stock episodes are the lighting slice's): not a KeyError: 0.0."""
+    (tmp_path / "r").mkdir()
+    rows = [{"factor": "background", "level": 1.0, "init_state": i, "seed": 1000 + i, "success": True} for i in range(4)]
+    (tmp_path / "r" / "episodes.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    with pytest.raises(SystemExit, match="no episodes at the stock level"):
+        A.analyse("r", tmp_path)
+
+
 # --- compare_policies: the pre-registered stock vs fine-tuned comparison --------------------------------------
 def write_arm(runs: Path, arm: str, rule, inits_a=range(20, 24), inits_b=range(24, 28)) -> None:
     for half, inits in (("a", inits_a), ("b", inits_b)):
