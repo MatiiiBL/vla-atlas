@@ -409,6 +409,27 @@ def test_camera1_headline_numbers_in_readme(reanalysed):
     assert f"{out['trend']['p_perm_states']:.1g}" == "0.007"
 
 
+def test_monte_carlo_p_is_never_zero():
+    """Above 20 states the sign flips are sampled. No sampled p can be below 1 / (draws + 1): the observed labelling is
+    itself one of the flips (Phipson & Smyth 2010). 40 states that all fall gave "p = 0"."""
+    n, rng = 40, np.random.default_rng(0)
+    up, down = by_state({i: [1] for i in range(n)}), by_state({i: [0] for i in range(n)})
+    floor = 1 / 200001
+    assert A.compare(up, down, rng)["p_perm_states"] == pytest.approx(floor)
+    assert A.trend({0.0: up, 1.0: down}, [0.0, 1.0], rng)["p_perm_states"] == pytest.approx(floor)
+    levels = [-10.0, 0.0, 10.0]
+    a = {lv: up if lv == 0 else down for lv in levels}
+    assert C.slope_difference(a, {lv: up for lv in levels}, levels, rng)["p_perm_states"] == pytest.approx(floor)
+
+
+def test_monte_carlo_p_agrees_with_the_exact_one():
+    """22 states of which 16 changed, 12 down and 4 up: the exact p is McNemar's, 0.0768."""
+    a = by_state({i: [i < 12] for i in range(22)})
+    b = by_state({i: [12 <= i < 16] for i in range(22)})
+    r = A.compare(a, b, np.random.default_rng(0))
+    assert r["p_perm_states"] == pytest.approx(ref_mcnemar(12, 4), abs=0.003)
+
+
 # --- compare_policies: the pre-registered stock vs fine-tuned comparison --------------------------------------
 def write_arm(runs: Path, arm: str, rule, inits_a=range(20, 24), inits_b=range(24, 28)) -> None:
     for half, inits in (("a", inits_a), ("b", inits_b)):
