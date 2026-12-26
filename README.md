@@ -15,7 +15,7 @@ episodes, 20 initial states × 2 seeds, then a 280-episode confirmation in both 
 episodes on 4 initial states × 8 seeds, re-run with 180 on 20 × 3, where the dim-is-better trend did not hold) and the target bowl's colour with and
 without the colour named in the instruction (540 episodes, 20 initial states
 × 3 seeds), plus the first slices, a 4-episode background test, a 10-episode calibration and a
-repeatability check. Everything else is planned in [PLAN.md](PLAN.md), which
+repeatability check. The other factors are planned in [PLAN.md](PLAN.md), which
 also gives the evidence for each choice below.
 
 ## What exists
@@ -43,9 +43,10 @@ also gives the evidence for each choice below.
   one timeline). It builds to plain static files with relative URLs.
 - **A web-sized scene** (`viewer/tools/pack-scene.mjs`): the raw MuJoCo export
   is 23.1 MB (9.8 MB gzipped, 250k triangles). The packer simplifies each mesh
-  with [meshoptimizer](https://github.com/zeux/meshoptimizer) up to an error
+  with [meshoptimizer](https://github.com/zeux/meshoptimizer) to a target error
   that grows with its distance from the policy camera (0.25 mm per metre, so
-  far objects get simpler geometry), quantizes it, encodes it with
+  far objects get simpler geometry; the target is meshoptimizer's estimate, and
+  single points can be further off), quantizes it, encodes it with
   meshoptimizer's codec, and stores identical textures once, as JPEG. The
   result is 0.92 MB (0.78 MB gzipped, 84k triangles), and runs of the same
   scene share one copy. Rendered side by side in headless Chromium (10 views,
@@ -77,7 +78,7 @@ A one-page summary with charts is in [`docs/findings.html`](docs/findings.html) 
 
 All numbers below come from an Apple M4 MacBook Air (Mac16,12, 16 GB, macOS
 27.2.1) between 2026-12-02 and 2026-12-07. 192 of the 1,308 committed episodes deliberately repeat an earlier condition
-(same seed) as reproducibility checks, and every one repeated exactly. The policy is
+(same seed) as reproducibility checks, and every one ended with the same outcome after the same number of steps. The policy is
 `HuggingFaceVLA/smolvla_libero` with its own settings (it replans at every
 step: `n_action_steps=1`, 10 flow-matching steps), on LIBERO-Spatial task 0:
 *"pick up the black bowl between the plate and the ramekin and place it on the
@@ -585,21 +586,22 @@ macOS 27.2), Python 3.12, [uv](https://docs.astral.sh/uv/), ffmpeg, Node 24.
 uv venv --python 3.12 .venv && source .venv/bin/activate
 uv pip install -e .
 
-# Large files live outside git, in ~/vla-atlas-data (override with VLA_ATLAS_DATA)
+# Large files live outside git, in ~/vla-atlas-data; to put them elsewhere, change this line
+export VLA_ATLAS_DATA=$HOME/vla-atlas-data
 python -c "
 from huggingface_hub import snapshot_download as d
-d('lerobot/libero-assets', repo_type='dataset', local_dir='$HOME/vla-atlas-data/libero_assets')
-d('HuggingFaceVLA/smolvla_libero', local_dir='$HOME/vla-atlas-data/models/smolvla_libero')"
-shasum -a 256 ~/vla-atlas-data/models/smolvla_libero/model.safetensors
+d('lerobot/libero-assets', repo_type='dataset', local_dir='$VLA_ATLAS_DATA/libero_assets')
+d('HuggingFaceVLA/smolvla_libero', local_dir='$VLA_ATLAS_DATA/models/smolvla_libero')"
+shasum -a 256 $VLA_ATLAS_DATA/models/smolvla_libero/model.safetensors
 # 71d9563c8295284acba8fc2d5c19de000d6fe9ba58a406832af7ef3d221ed52f  (the file these numbers were measured with)
 
 python scripts/check_libero_env.py /tmp/libero-check     # offscreen LIBERO smoke test
 python scripts/check_factor.py /tmp/factor-check          # one frame per lighting level, + scene export
 
 # Calibration: lerobot's stock evaluator, unchanged
-python scripts/lerobot_eval_local.py --policy.path=$HOME/vla-atlas-data/models/smolvla_libero \
+python scripts/lerobot_eval_local.py --policy.path=$VLA_ATLAS_DATA/models/smolvla_libero \
   --policy.device=mps --env.type=libero --env.task=libero_spatial --env.task_ids='[0]' \
-  --eval.batch_size=1 --eval.n_episodes=10 --seed=1000 --output_dir=$HOME/vla-atlas-data/runs/calib
+  --eval.batch_size=1 --eval.n_episodes=10 --seed=1000 --output_dir=$VLA_ATLAS_DATA/runs/calib
 
 # The slice
 python scripts/run_sweep.py --run-id slice1-lighting --factor lighting \
@@ -637,10 +639,16 @@ other uncommitted file.
 
 ```
 atlas/        paths (data outside git), factors, the lerobot integration, the sweep, the scene exporter,
-              the scanned-room converter (room.py)
+              the scanned-room converter (room.py), policy quantisation (quantize.py);
+              finetune/: demos re-rendered with a moved camera, and training on them; safety/: a collision shield
 scripts/      smoke tests, the stock-eval wrapper, run_sweep.py, overnight.sh, room_test.py, summarize.py, figures
-docs/         scanning.md: what to scan, how to export it, how the pipeline takes it in
-results/      the numbers: one folder per run (summary.json, episodes.jsonl)
+configs/      the fine-tuning arms
+tests/        pytest; what needs the simulator, the policy or the assets skips itself without them
+docs/         scanning.md: what to scan, how to export it, how the pipeline takes it in; findings.html: the summary page
+results/      the numbers: one folder per run (summary.json, episodes.jsonl, analysis.json)
+paper/        a pre-registered study of how quantising the policy changes its robustness: a draft, results still blinded
+research/     safety/: a collision shield for the policy, with a frozen pre-registration and pilot episodes only, no
+              confirmatory result; scouting/: literature notes
 viewer/       the static three.js viewer (data is exported into viewer/public/data/, not committed);
               tools/pack-scene.mjs packs scenes for the web
 PLAN.md       choices with evidence, milestones, risks, what is out of reach
