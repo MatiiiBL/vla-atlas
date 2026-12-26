@@ -43,14 +43,16 @@ function drawRateChart(run) {
     lab.textContent = L.label + (L.stock ? " (stock)" : "");
     el("line", { x1: cx, x2: cx, y1: y(L.ci95[0]), y2: y(L.ci95[1]), class: "ci" }, svg);
     for (const v of L.ci95) el("line", { x1: cx - 5, x2: cx + 5, y1: y(v), y2: y(v), class: "ci" }, svg);
-    el("circle", { cx, cy: y(L.rate), r: 6, class: `dot${state.level === L.level ? " sel" : ""}` }, svg);
+    if (L.n) el("circle", { cx, cy: y(L.rate), r: 6, class: `dot${state.level === L.level ? " sel" : ""}` }, svg);
     const hit = el("rect", { x: cx - 28, y: m.t, width: 56, height: H - m.t - m.b, class: "hit", tabindex: 0 }, svg);
     const show = () => {
       tip.hidden = false;
-      tip.innerHTML = `<b>${run.factor} ${L.label}</b><br>${L.successes} of ${L.n} episodes succeeded (${pct(L.rate)})<br>95% Wilson interval ${pct(L.ci95[0])}–${pct(L.ci95[1])}`;
+      tip.innerHTML = `<b>${run.factor} ${L.label}</b><br>` + (L.n
+        ? `${L.successes} of ${L.n} episodes succeeded (${pct(L.rate)})<br>95% Wilson interval ${pct(L.ci95[0])}–${pct(L.ci95[1])}`
+        : "no episodes (the run stopped before this level)");
       const r = svg.getBoundingClientRect();
       tip.style.left = `${Math.min(cx + 14, r.width - 230)}px`;
-      tip.style.top = `${y(L.rate) - 20}px`;
+      tip.style.top = `${y(L.rate ?? 0.5) - 20}px`;
     };
     hit.addEventListener("mouseenter", show);
     hit.addEventListener("focus", show);
@@ -66,8 +68,8 @@ function drawRateChart(run) {
   xl.textContent = run.axis_label ?? run.factor;
   $("rate-chart-title").textContent =
     `Success rate of ${run.policy_label} on “${run.instruction}”, by ${run.factor}. ` +
-    `${run.levels[0].n} episodes per level; whiskers are 95% Wilson intervals` +
-    (run.cells && run.cells[0]?.n > 1 ? ` (pooled over initial states and seeds, which are not independent).` : ".");
+    `${episodesPerLevel(run.levels)}; whiskers are 95% Wilson intervals` +
+    (run.cells?.some((c) => c.n > 1) ? ` (pooled over initial states and seeds, which are not independent).` : ".");
 }
 
 // ---------- paired matrix: initial state x level ----------
