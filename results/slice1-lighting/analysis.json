@@ -65,6 +65,29 @@
     "2": 0.0,
     "3": 1.0
   },
+  "trend": {
+    "levels": [
+      0.15,
+      0.35,
+      0.6,
+      1.0,
+      1.6
+    ],
+    "scores": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "initial_states": 4,
+    "blocks": 4,
+    "statistic": -6.0,
+    "states_falling": 3,
+    "states_rising": 0,
+    "p_perm_states": 0.25,
+    "note": "score = level rank; this test was added after the camera run's results were seen"
+  },
   "vs_stock": [
     {
       "a": "1x",
@@ -80,6 +103,7 @@
       "lost": 0,
       "gained": 1,
       "p_mcnemar_exact": 1.0,
+      "p_perm_states": 1.0,
       "p_holm": 1.0
     },
     {
@@ -96,6 +120,7 @@
       "lost": 0,
       "gained": 0,
       "p_mcnemar_exact": 1.0,
+      "p_perm_states": 1.0,
       "p_holm": 1.0
     },
     {
@@ -112,6 +137,7 @@
       "lost": 0,
       "gained": 0,
       "p_mcnemar_exact": 1.0,
+      "p_perm_states": 1.0,
       "p_holm": 1.0
     },
     {
@@ -128,7 +154,27 @@
       "lost": 2,
       "gained": 0,
       "p_mcnemar_exact": 0.5,
+      "p_perm_states": 0.5,
       "p_holm": 1.0
+    }
+  ],
+  "lowest_vs_highest": [
+    {
+      "a": "0.15x",
+      "b": "1.6x",
+      "pairs": 4,
+      "rate_a": 1.0,
+      "rate_b": 0.25,
+      "diff": -0.75,
+      "diff_ci95_cluster_bootstrap": [
+        -1.0,
+        -0.25
+      ],
+      "lost": 3,
+      "gained": 0,
+      "p_mcnemar_exact": 0.25,
+      "p_perm_states": 0.25,
+      "p_holm": 0.25
     }
   ]
 }

@@ -395,10 +395,26 @@ def reanalysed(tmp_path_factory):
     return get
 
 
-@pytest.mark.parametrize("run_id", ["lighting2-5x4x8", "camera1-5x20x2", "colour3-green-3x20x3"])
+ANALYSED = ["camera1-5x20x2", "colour-green-6seeds", "colour1-5x4", "colour2-9x20x3", "colour3-green-3x20x3",
+            "lighting2-5x4x8", "lighting3-3x20x3", "slice1-lighting"]
+
+
+@pytest.mark.parametrize("run_id", ANALYSED)
 def test_committed_analysis_reproduces(reanalysed, run_id):
-    ref = json.loads((REPO / "results" / run_id / "analysis.json").read_text())
+    def not_json(token):  # Python writes and reads NaN; a browser or jq rejects the file
+        raise AssertionError(f"{token} in {run_id}/analysis.json")
+    ref = json.loads((REPO / "results" / run_id / "analysis.json").read_text(), parse_constant=not_json)
     assert json.loads(json.dumps(reanalysed(run_id))) == ref
+
+
+def test_the_ends_of_a_one_sided_sweep_are_not_compared_twice(reanalysed):
+    """camera1 starts at the stock view, so its lowest_vs_highest was the last vs_stock row again, as a "family" of one:
+    p 0.017 labelled Holm, next to the 0.068 it has among the four angles."""
+    cam = reanalysed("camera1-5x20x2")
+    assert "lowest_vs_highest" not in cam
+    assert f"{cam['vs_stock'][-1]['p_holm']:.2g}" == "0.068"
+    (row,) = reanalysed("lighting2-5x4x8")["lowest_vs_highest"]  # two non-stock ends: a comparison of its own
+    assert (row["a"], row["b"]) == ("0.15x", "1.6x")
 
 
 def test_camera1_headline_numbers_in_readme(reanalysed):

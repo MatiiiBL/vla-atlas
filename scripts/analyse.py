@@ -122,7 +122,7 @@ def analyse(run_id: str, results: Path) -> dict:
     out["stock_rate_by_init"] = {i: float(np.mean([v for k, v in st.items() if k[0] == i])) for i in inits}
     tables = {"vs_stock": [(factor.stock, lv) for lv in levels if lv != factor.stock]}
     if factor.name in ("lighting", "camera") and len(levels) > 2:
-        if min(levels) >= 0:
+        if factor.stock not in (levels[0], levels[-1]) and min(levels) >= 0:  # else vs_stock already has this pair
             tables["lowest_vs_highest"] = [(levels[0], levels[-1])]
         if factor.name == "camera" and min(levels) < 0:
             # Confirmation run (both directions), analysis fixed before it ran (PLAN.md): the primary test is the
