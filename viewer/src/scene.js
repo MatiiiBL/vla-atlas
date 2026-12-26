@@ -121,13 +121,17 @@ export class Replay {
   }
 
   async load(baseUrl) {
+    this.wantedUrl = baseUrl;
     if (this.loadedUrl === baseUrl) return; // runs that share a scene keep it
     const [scene, buffer] = await Promise.all([
       fetch(`${baseUrl}/scene.json`).then((r) => r.json()),
       fetch(`${baseUrl}/meshes.bin`).then((r) => r.arrayBuffer()),
       MeshoptDecoder.ready,
     ]);
+    // Another run was picked meanwhile, or an overlapping request for this same scene has already shown it.
+    if (this.wantedUrl !== baseUrl || this.loadedUrl === baseUrl) return;
     if (scene.format !== "vla-atlas-scene/2") throw new Error(`unsupported scene format ${scene.format}`);
+    this.poses = null; // the previous scene's episode: its bodies are not this scene's
     this.root.clear();
     this.sceneData = scene;
     const loader = new THREE.TextureLoader();
