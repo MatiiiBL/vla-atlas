@@ -18,6 +18,8 @@ import numpy as np  # noqa: E402
 from matplotlib.colors import LinearSegmentedColormap, to_rgb  # noqa: E402
 from matplotlib.patches import Rectangle  # noqa: E402
 
+from summarize import per_level  # noqa: E402
+
 REPO = Path(__file__).resolve().parents[1]
 BLUE = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]  # steps 100..700
 THEMES = {
@@ -65,8 +67,8 @@ def plot(summary: dict, theme: str, path: Path) -> None:
     for s in ax.spines.values():
         s.set_visible(False)
     ax.set_xlabel(summary.get("axis_label", summary["factor"]), color=t["muted"], fontsize=8)
-    n = summary["cells"][0]["n"]
-    ax.set_title(f"Successes per cell ({n} seed{'s' if n != 1 else ''} each) and 95% Wilson interval", color=t["text"], fontsize=9,
+    counts = [c["n"] for c in summary["cells"]]
+    ax.set_title(f"Successes per cell ({per_level(counts, 'seed' if set(counts) == {1} else 'seeds')} each) and 95% Wilson interval", color=t["text"], fontsize=9,
                  loc="left")
     fig.tight_layout()
     fig.savefig(path, facecolor=t["surface"])

@@ -13,6 +13,8 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
+from summarize import checkpoint_name, per_level  # noqa: E402
+
 REPO = Path(__file__).resolve().parents[1]
 THEMES = {
     "light": {"surface": "#ffffff", "text": "#191919", "muted": "#666666", "grid": "#e4e4e4",
@@ -37,6 +39,9 @@ def plot(summary: dict, theme: str, path: Path) -> None:
         ax.plot([x, x], [lo, hi], color=t["series"], lw=2, solid_capstyle="round", zorder=2)
         ax.plot([x - 0.08, x + 0.08], [lo, lo], color=t["series"], lw=2, zorder=2)
         ax.plot([x - 0.08, x + 0.08], [hi, hi], color=t["series"], lw=2, zorder=2)
+        if not lv["n"]:  # a run stopped before this level: there is no rate to draw
+            ax.annotate("no episodes", (x, 0.5), xytext=(6, -3), textcoords="offset points", color=t["muted"], fontsize=8.5)
+            continue
         ax.scatter([x], [lv["rate"]], s=60, color=t["series"], edgecolors=t["surface"], linewidths=2, zorder=3)
         ax.annotate(f"{lv['successes']}/{lv['n']}", (x, lv["rate"]), xytext=(9, -3), textcoords="offset points",
                     color=t["text"], fontsize=8.5)
@@ -51,11 +56,13 @@ def plot(summary: dict, theme: str, path: Path) -> None:
         s.set_visible(False)
     ax.tick_params(length=0)
     ax.set_xlabel(summary.get("axis_label", summary["factor"]), color=t["muted"], fontsize=8.5)
-    n = levels[0]["n"]
     cfg = summary["config"]
-    per = (f"{n} episodes per level ({len(cfg['init_states'])} initial states x {cfg['repeats']} seeds)"
-           if cfg.get("repeats", 1) > 1 else f"{n} episodes per level")
-    ax.set_title(f"SmolVLA-LIBERO success rate by {summary['factor']}\n{per}, 95% Wilson intervals",
+    per = per_level([lv["n"] for lv in levels])
+    if cfg.get("repeats", 1) > 1 and all(lv["n"] == len(cfg["init_states"]) * cfg["repeats"] for lv in levels):
+        per += f" ({len(cfg['init_states'])} initial states x {cfg['repeats']} seeds)"
+    ckpt = checkpoint_name(cfg)
+    policy = "SmolVLA-LIBERO" if ckpt == "smolvla_libero" else f"SmolVLA ({ckpt})"
+    ax.set_title(f"{policy} success rate by {summary['factor']}\n{per}, 95% Wilson intervals",
                  color=t["text"], fontsize=9, loc="left")
     fig.tight_layout()
     fig.savefig(path, facecolor=t["surface"])

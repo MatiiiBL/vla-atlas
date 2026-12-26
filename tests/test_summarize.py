@@ -299,9 +299,83 @@ def test_export_viewer(data, tmp_path, monkeypatch, dirty_code, flag):
         assert meta["nbody"] == 3
         np.testing.assert_allclose(poses, np.full((5, 3, 7), k) + np.arange(7) / 8, rtol=1e-6)
         assert (ed / "agentview.mp4").read_bytes() == b"mp4" + bytes([k])
-    assert "Commit 0123456" in v["provenance"] and "12 episodes, 4 per level" in v["provenance"]
+    assert "Commit 0123456" in v["provenance"] and "12 episodes, 0–4 per level" in v["provenance"]  # 0.6 never ran
     assert ("(uncommitted code changes)" in v["provenance"]) is flag
     assert "Apple M4" in v["provenance"] and "MuJoCo 3.8.1" in v["provenance"]
+
+
+def test_export_viewer_names_the_policy_that_ran(data, tmp_path, monkeypatch):
+    """Runs of a fine-tuned checkpoint (scripts/finetune/overnight.sh: .../runs/<arm>/policy) or on another device were
+    exported as the stock checkpoint on MPS."""
+    monkeypatch.setattr(S, "pack_scene", lambda *a: "scenes/abc")
+
+    def export(run_id, **config):
+        head = header()
+        head["config"] |= config
+        run = write_run(data, run_id, head, EPISODES)
+        add_episode_files(run, EPISODES)
+        s = S.summarize(run_id, tmp_path / "results")
+        return s, S.export_viewer(s, tmp_path / "viewer")
+
+    s, v = export("stock")
+    assert v["policy_label"] == "SmolVLA (LIBERO fine-tune)"
+    assert "SmolVLA, HuggingFaceVLA/smolvla_libero, on libero_spatial" in v["provenance"] and "on MPS" in v["provenance"]
+    s, v = export("ft", policy_path="/data/finetune/runs/render/policy", device="cpu")
+    assert s["what"].startswith("smolvla (fine-tuned: render) on libero_spatial")
+    assert v["policy_label"] == "SmolVLA (fine-tuned: render)"
+    assert "smolvla_libero" not in v["provenance"] and "fine-tuned: render" in v["provenance"]
+    assert "MPS" not in v["provenance"] and "on CPU" in v["provenance"]
+    head = header() | {"quant": "w4", "quantization": {"arm": "w4"}}
+    add_episode_files(write_run(data, "q", head, EPISODES), EPISODES)
+    v = S.export_viewer(S.summarize("q", tmp_path / "results"), tmp_path / "viewer")
+    assert v["policy_label"] == "SmolVLA (LIBERO fine-tune, quantised: w4)" and "quantised: w4" in v["provenance"]
+
+
+def test_a_resumed_run_names_the_commit_of_every_session(data, tmp_path, monkeypatch):
+    """run.json's "git" is the first session's. After --resume on other code, publishing only that said the whole run came
+    from a clean first commit."""
+    head = header(dirty_code=False)
+    clean, dirty = head["git"], {"commit": "beefbeefbeef", "dirty": True, "dirty_code": True, "changed": ["atlas/sweep.py"]}
+    head["sessions"] = [{"started": "2026-12-02T07:58:03-0500", "skipped": 0, "git": clean},
+                        {"started": "2026-12-03T07:58:03-0500", "skipped": 5, "git": dirty}]
+    run = write_run(data, "syn", head, EPISODES)
+    add_episode_files(run, EPISODES)
+    monkeypatch.setattr(S, "pack_scene", lambda *a: "scenes/abc")
+    s = S.summarize("syn", tmp_path / "results")
+    first = {"started": "2026-12-02T07:58:03-0500", "commit": "0123456789abcdef", "dirty_code": False}
+    second = {"started": "2026-12-03T07:58:03-0500", "commit": "beefbeefbeef", "dirty_code": True}
+    assert s["sessions"] == [first | {"episodes": 5}, second | {"episodes": 7}]
+    assert "Commits 0123456, beefbee (uncommitted code changes)." in S.export_viewer(s, tmp_path / "viewer")["provenance"]
+
+    head["sessions"][1]["git"] = clean  # resumed on the same commit: one name
+    (run / "run.json").write_text(json.dumps(head))
+    s = S.summarize("syn", tmp_path / "results")
+    assert "Commit 0123456." in S.export_viewer(s, tmp_path / "viewer")["provenance"]
+
+    # a session that recorded nothing (stopped by the deadline, or crashed) produced none of the results
+    head["sessions"] = [{"started": "a", "skipped": 0, "git": clean}, {"started": "b", "skipped": 12, "git": dirty}]
+    (run / "run.json").write_text(json.dumps(head))
+    s = S.summarize("syn", tmp_path / "results")
+    assert "Commit 0123456." in S.export_viewer(s, tmp_path / "viewer")["provenance"]
+
+    # a run.json from before sessions were recorded, resumed since: the first session is only in "git"
+    head["sessions"] = [{"started": "b", "skipped": 4, "git": dirty}]
+    (run / "run.json").write_text(json.dumps(head))
+    s = S.summarize("syn", tmp_path / "results")
+    assert [(x["commit"][:4], x["episodes"]) for x in s["sessions"]] == [("0123", 4), ("beef", 8)]
+
+    # episodes lost between sessions are run again, so "skipped" can fall: no commit is dropped, no count is made up
+    head["sessions"] = [{"started": str(k), "skipped": k, "git": clean | {"commit": c * 16}} for k, c in ((0, "a"), (5, "b"), (3, "c"))]
+    (run / "run.json").write_text(json.dumps(head))
+    s = S.summarize("syn", tmp_path / "results")
+    assert [(x["commit"][0], x["episodes"]) for x in s["sessions"]] == [("a", None), ("b", None), ("c", None)]
+    assert "Commits aaaaaaa, bbbbbbb, ccccccc." in S.export_viewer(s, tmp_path / "viewer")["provenance"]
+
+    # --allow-dirty outside a git checkout
+    del head["sessions"]
+    (run / "run.json").write_text(json.dumps(head | {"git": clean | {"commit": ""}}))
+    s = S.summarize("syn", tmp_path / "results")
+    assert "Commit unknown." in S.export_viewer(s, tmp_path / "viewer")["provenance"]
 
 
 def test_main_writes_summary_and_viewer_index(data, tmp_path, monkeypatch, capsys):
