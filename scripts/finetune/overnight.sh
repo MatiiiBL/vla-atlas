@@ -63,7 +63,7 @@ detach() {  # $1 = "YYYY-MM-DD HH:MM" or now
   echo "progress: tail -f $LOG"
 }
 
-others() { pgrep -f "scripts/run_sweep.py|lerobot_eval|lerobot-eval|atlas.finetune.train|atlas.finetune.render" \
+others() { pgrep -f "scripts/run_sweep.py|lerobot_eval|lerobot-eval|scripts/quant_fidelity.py|-m atlas.finetune.(train|render)" \
   | grep -v "^$$\$" ; }
 
 train_stage() {

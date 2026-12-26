@@ -1,6 +1,6 @@
 """The first frame the policy saw at each level of a sweep, side by side.
 
-  python scripts/levels_strip.py RUN_ID [--init-state 0] [--size 200]
+  python scripts/levels_strip.py RUN_ID [--init-state I] [--size 200]   # default: the run's lowest initial state
 
 Reads the raw run in ~/vla-atlas-data/runs/RUN_ID and writes
 results/RUN_ID/levels.jpg (small, committed).
@@ -29,13 +29,17 @@ def first_frame(mp4: Path, size: int) -> Image.Image:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("run_id")
-    ap.add_argument("--init-state", type=int, default=0)
+    ap.add_argument("--init-state", type=int, default=None)
     ap.add_argument("--size", type=int, default=200)
     ap.add_argument("--results-dir", type=Path, default=REPO / "results")
     a = ap.parse_args()
     run = P.DATA / "runs" / a.run_id
     eps = [json.loads(l) for l in (run / "episodes.jsonl").read_text().splitlines() if l.strip()]
-    eps = sorted((e for e in eps if e["init_state"] == a.init_state and e["repeat"] == 0), key=lambda e: e["level"])
+    inits = sorted({e["init_state"] for e in eps})
+    init = a.init_state if a.init_state is not None else min(inits, default=None)
+    if init not in inits:
+        raise SystemExit(f"{a.run_id} has no episodes from initial state {init}; it has {', '.join(map(str, inits)) or 'none'}")
+    eps = sorted((e for e in eps if e["init_state"] == init and e["repeat"] == 0), key=lambda e: e["level"])
     factor = FACTORS[eps[0]["factor"]]
     pad, label_h = 6, 22
     W = len(eps) * (a.size + pad) - pad

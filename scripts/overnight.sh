@@ -65,7 +65,7 @@ run() {  # foreground body, already under caffeinate -i
     while [ "$(date +%s)" -lt "$target" ]; do sleep 30; done
   fi
   # one sweep at a time on 16 GB: wait for any other policy process to finish
-  while pgrep -f "scripts/run_sweep.py|lerobot_eval|lerobot-eval|scripts/quant_fidelity.py" > /dev/null; do
+  while pgrep -f "scripts/run_sweep.py|lerobot_eval|lerobot-eval|scripts/quant_fidelity.py|-m atlas.finetune.(train|render)" > /dev/null; do
     say "another policy process is running (pgrep): waiting 5 min"; sleep 300
   done
   local q=; [ "$QUANT" != fp32 ] && q=$QUANT  # fp32: the command line and the log are what they were
@@ -80,13 +80,16 @@ run() {  # foreground body, already under caffeinate -i
   fi
   say "post-processing: summary (per-cell intervals), figures, viewer data"
   cd "$REPO" || exit 1
-  local ok=1
-  # shellcheck disable=SC2086
-  "$PY" scripts/summarize.py $VIEWER_RUNS --viewer --results-dir "$RESULTS_DIR" --viewer-dir "$VIEWER_DIR" \
-    >> "$LOG" 2>> "$ERR" || ok=0
+  local ok=1 r have=()
+  "$PY" scripts/summarize.py "$RUN_ID" --results-dir "$RESULTS_DIR" >> "$LOG" 2>> "$ERR" || ok=0
   "$PY" scripts/plot_atlas.py "$RUN_ID" --results-dir "$RESULTS_DIR" >> "$LOG" 2>> "$ERR" || ok=0
   "$PY" scripts/plot_cells.py "$RUN_ID" --results-dir "$RESULTS_DIR" >> "$LOG" 2>> "$ERR" || ok=0
   "$PY" scripts/levels_strip.py "$RUN_ID" --results-dir "$RESULTS_DIR" >> "$LOG" 2>> "$ERR" || ok=0
+  for r in $VIEWER_RUNS; do
+    if [ -f "$DATA/runs/$r/run.json" ]; then have+=("$r"); else say "viewer data: no run $r on this machine, left out"; fi
+  done
+  [ ${#have[@]} -eq 0 ] || "$PY" scripts/summarize.py "${have[@]}" --viewer --results-dir "$RESULTS_DIR" \
+    --viewer-dir "$VIEWER_DIR" >> "$LOG" 2>> "$ERR" || ok=0
   if [ "$VIEWER_DIR" = "$REPO/viewer/public/data" ]; then
     (cd viewer && npx vite build >> "$LOG" 2>> "$ERR") || ok=0
   fi
