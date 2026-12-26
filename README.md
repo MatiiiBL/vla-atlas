@@ -563,7 +563,7 @@ tree without committing them:
 ```sh
 scripts/overnight.sh start 23:00     # the lighting sweep (status | stop | resume)
 scripts/after_overnight.sh start     # the colour experiment; waits until no other policy process runs (check | status | stop | resume)
-python scripts/run_sweep.py ... --stop-by 07:45   # optional: start no episode that might end after 07:45 (exit 3), resume later
+python scripts/run_sweep.py ... --stop-by "2026-12-08 07:45"   # optional: start no episode that might end after it (exit 3), resume later
 ```
 
 `caffeinate -i` only prevents idle sleep. Closing the lid pauses a run.

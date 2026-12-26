@@ -779,6 +779,17 @@ def test_cli_stop_by_sets_the_deadline_and_exits_3_when_reached(sweep, cli, monk
         cli.run(*ARGS)
 
 
+def test_cli_stop_by_already_past_today_says_so_before_loading_anything(cli, monkeypatch, capsys):
+    """Started at 22:00 with "--stop-by 07:45": today's 07:45 is gone, so nothing could run. It used to load the
+    policy and stop with "0 episodes recorded". Still exit 3: scripts/safety_pilot.sh passes a bare HH:MM cutoff
+    and takes 3 as "past the cutoff"."""
+    _set_clock(monkeypatch, "2026-12-07 22:00")
+    with pytest.raises(SystemExit) as e:
+        cli.run(*ARGS, "--stop-by", "07:45")
+    assert e.value.code == 3 and cli.calls == []
+    assert '--stop-by "2026-12-08 07:45"' in capsys.readouterr().err  # what to pass for tomorrow morning
+
+
 # --- quantisation (--quant) -----------------------------------------------------------------------------------
 @pytest.fixture
 def fake_quantize(monkeypatch):

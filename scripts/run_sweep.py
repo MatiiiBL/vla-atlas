@@ -88,6 +88,11 @@ deadline = None
 if a.stop_by:
     when = a.stop_by if " " in a.stop_by else time.strftime("%Y-%m-%d ") + a.stop_by
     deadline = time.mktime(time.strptime(when, "%Y-%m-%d %H:%M"))
+    if " " not in a.stop_by and deadline <= time.time():  # say so now, not after loading the policy
+        tomorrow = time.strftime("%Y-%m-%d", time.localtime(time.time() + 86400))
+        print(f"{a.stop_by} has already passed today, so no episode can start; for tomorrow pass "
+              f'--stop-by "{tomorrow} {a.stop_by}"', file=sys.stderr)
+        sys.exit(3)
 try:
     # fp32 calls run_sweep exactly as before --quant existed
     run_sweep(cfg, run_dir, REPO, resume=a.resume, deadline=deadline, reserve_s=a.reserve_s,
