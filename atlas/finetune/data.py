@@ -46,7 +46,7 @@ class ImageWarp:
 
 class RenderedDemos(Dataset):
     def __init__(self, root: Path, split: str = "train", mode: str = "render", p_stock: float = 0.25,
-                 tasks: list[int] | None = None, fixed_slot: int | None = None, seed: int = 0):
+                 tasks: list[int] | None = None, fixed_slot: int | None = None):
         if mode not in MODES:
             raise ValueError(f"mode must be one of {MODES}")
         self.root, self.mode, self.p_stock, self.fixed_slot = Path(root), mode, p_stock, fixed_slot
@@ -70,7 +70,6 @@ class RenderedDemos(Dataset):
             raise FileNotFoundError(f"no rendered demos for split {split!r} under {root}")
         self.items = np.array(items, np.int64)
         self.warp = ImageWarp() if mode == "image" else None
-        self.seed = seed
         self._maps: dict[int, np.memmap] = {}
 
     def __len__(self) -> int:
@@ -82,7 +81,7 @@ class RenderedDemos(Dataset):
         off, n = self.demos[di]["index"][stream, t]
         return memoryview(self._maps[di][off:off + n])
 
-    def pick_slot(self, rng: np.random.Generator, n_slots: int) -> int:
+    def pick_slot(self, rng: np.random.Generator | None, n_slots: int) -> int:
         if self.fixed_slot is not None:
             return self.fixed_slot
         if self.mode != "render" or n_slots == 1 or rng.random() < self.p_stock:
@@ -92,12 +91,15 @@ class RenderedDemos(Dataset):
     def __getitem__(self, i: int) -> dict:
         di, t = (int(x) for x in self.items[i])
         d = self.demos[di]
-        rng = np.random.default_rng()  # augmentation draws; reproducibility comes from the sampler's seed
+        # Augmentation draws, seeded from torch's generator: train.py seeds it, and with it every DataLoader worker.
+        # Views without augmentation (validation, in the main process) must leave the training noise stream alone.
+        augment = self.mode != "stock" and self.fixed_slot is None
+        rng = np.random.default_rng(int(torch.randint(2**63 - 1, ()))) if augment else None
         n_slots = d["index"].shape[0] - 1
         slot = self.pick_slot(rng, n_slots)
         agent = torch.from_numpy(decode(self._bytes(di, 1 + slot, t))).permute(2, 0, 1).contiguous()
         warped = False
-        if self.warp is not None and self.fixed_slot is None and rng.random() >= self.p_stock:
+        if self.warp is not None and augment and rng.random() >= self.p_stock:
             agent = self.warp(agent)
             warped = True
         wrist = torch.from_numpy(decode(self._bytes(di, 0, t))).permute(2, 0, 1).contiguous()

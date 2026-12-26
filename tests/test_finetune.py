@@ -111,6 +111,40 @@ def test_modes_pick_the_right_view(tmp_path):
     assert abs(v - (10 * 1 + 3)) < 2
 
 
+@pytest.mark.parametrize("mode", ["render", "image"])
+def test_augmentation_draws_follow_the_torch_seed(tmp_path, mode):
+    """train.py seeds torch (and through it every DataLoader worker), so a rerun must pick the same views."""
+    ds = D.RenderedDemos(fake_renders(tmp_path), "train", mode, p_stock=0.5)
+
+    def draws(seed):
+        torch.manual_seed(seed)
+        return [(it["angle"], it["warped"]) for it in (ds[i] for i in range(40))]
+    assert draws(0) == draws(0)
+    assert draws(0) != draws(1)
+
+
+def test_views_without_augmentation_leave_the_noise_stream_alone(tmp_path):
+    root = fake_renders(tmp_path)
+    for ds in (D.RenderedDemos(root, "train", "stock"), D.RenderedDemos(root, "val", "render", fixed_slot=2)):
+        torch.manual_seed(0)
+        before = torch.get_rng_state()
+        ds[3]
+        assert torch.equal(torch.get_rng_state(), before)
+
+
+def test_workers_draw_different_views(tmp_path):
+    from torch.utils.data import DataLoader
+
+    ds = D.RenderedDemos(fake_renders(tmp_path), "train", "render", p_stock=0.0)
+
+    def angles():
+        torch.manual_seed(0)
+        batches = [[0] * 16, [0] * 16]  # the same frame, once per worker
+        return [b["angle"].tolist() for b in DataLoader(ds, batch_sampler=batches, num_workers=2)]
+    a = angles()
+    assert a[0] != a[1] and a == angles()
+
+
 # --- training helpers ----------------------------------------------------------------------------------------
 def test_lr_schedule():
     cfg = TrainConfig(steps=1000, warmup=100, lr=1e-4, min_lr=1e-5)
