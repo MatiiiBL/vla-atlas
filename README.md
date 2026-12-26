@@ -158,7 +158,7 @@ scan of a living room: "Day 6: Living room - 1scanaday" by Emm (edemaistre),
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It was captured with
 an iPhone 12 Pro and 3D Scanner App, and is 88,613 triangles with one 1024²
 texture. It is converted for this project, kept out of git, and the download
-is pinned in `scripts/room_test.py`. The capture guide for the real scan is
+is pinned in `scripts/room_test.py`, which checks its sha256. The capture guide for the real scan is
 [docs/scanning.md](docs/scanning.md).
 
 ![The policy's first frame on the stock scene (top) and inside the scanned room (bottom), initial states 0-3](results/room1-livingroom/frames.jpg)
@@ -606,6 +606,8 @@ python scripts/run_sweep.py --run-id slice1-lighting --factor lighting \
   --levels 0.15 0.35 0.6 1.0 1.6 --init-states 0 1 2 3
 python scripts/run_sweep.py --run-id slice1-repeat --factor lighting --levels 1.0 --init-states 0 1 2 3
 # Part C route test: a public phone scan as the background (docs/scanning.md)
+curl -L --create-dirs -o $VLA_ATLAS_DATA/room_test/source/living_room_1scanaday.glb \
+  https://huggingface.co/datasets/allenai/objaverse/resolve/556637099bf4fa79ea7b239d0d9c328b8a2e9ac8/glbs/000-083/0502edd28d574a0a856ac4c582a93029.glb
 python scripts/room_test.py convert && python scripts/room_test.py drop --collision heightfield
 python scripts/room_test.py place --yaw -90 --table-at 0.23 -0.19
 python scripts/run_sweep.py --run-id room1-livingroom --factor background --levels 1 --init-states 0 1 2 3
