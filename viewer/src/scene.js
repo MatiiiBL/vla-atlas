@@ -10,14 +10,25 @@ function mjQuat(q) {
   return new THREE.Quaternion(q[1], q[2], q[3], q[0]);
 }
 
+const half = (s) => (s > 0 ? s : 10); // a plane of size 0 is unbounded in MuJoCo: drawn 20 m wide
+
+// How MuJoCo lays a 2D texture on a geom without uvs of its own, as a three.js texture repeat and offset: centred,
+// first row at +y (three's v runs the other way), texrepeat times across the geom or, texuniform, every 2 / texrepeat m.
+export function textureTransform(g, mat) {
+  const [rx, ry] = [0, 1].map((i) => mat.texrepeat[i] * (mat.texuniform ? (g.type === "plane" ? half(g.size[i]) : g.size[i] || g.size[0]) : 1));
+  return { repeat: [rx, -ry], offset: [-rx / 2 - 0.5, ry / 2 - 0.5] };
+}
+
+// MuJoCo draws a geom in its own rgba unless that is the default grey and it has a material.
+export function drawnColour(g, mat) {
+  return mat && [0.5, 0.5, 0.5, 1].every((v, i) => g.rgba[i] === v) ? mat.rgba : g.rgba;
+}
+
 function primitive(g) {
   const s = g.size;
   switch (g.type) {
-    case "plane": {
-      const w = s[0] > 0 ? 2 * s[0] : 20;
-      const h = s[1] > 0 ? 2 * s[1] : 20;
-      return new THREE.PlaneGeometry(w, h);
-    }
+    case "plane":
+      return new THREE.PlaneGeometry(2 * half(s[0]), 2 * half(s[1]));
     case "box":
       return new THREE.BoxGeometry(2 * s[0], 2 * s[1], 2 * s[2]);
     case "sphere":
@@ -165,7 +176,7 @@ export class Replay {
       }
       if (!geo) continue;
       const mat = scene.materials[g.material];
-      const rgba = mat ? mat.rgba : g.rgba;
+      const rgba = drawnColour(g, mat);
       const params = {
         color: new THREE.Color().setRGB(rgba[0], rgba[1], rgba[2], THREE.SRGBColorSpace),
         roughness: mat ? Math.max(0.25, 1 - mat.shininess) : 0.8,
@@ -181,10 +192,9 @@ export class Replay {
           if (g.type !== "mesh") {
             tex = tex.clone();
             tex.needsUpdate = true;
-            const rep = mat.texrepeat;
-            const sx = mat.texuniform ? rep[0] * 2 * g.size[0] : rep[0];
-            const sy = mat.texuniform ? rep[1] * 2 * g.size[1] : rep[1];
-            tex.repeat.set(Math.max(1, sx), Math.max(1, sy));
+            const { repeat, offset } = textureTransform(g, mat);
+            tex.repeat.set(...repeat);
+            tex.offset.set(...offset);
           }
           params.map = tex;
         } else {
@@ -226,14 +236,14 @@ export class Replay {
     for (const l of this.lights) this.root.add(l);
   }
 
-  // The colour factor: give these MuJoCo materials one flat linear-RGB colour (no texture), or restore them (rgb null).
+  // The colour factor: give these MuJoCo materials one flat colour (no texture), or restore them (rgb null).
   setMaterialColour(materials, rgb) {
     for (const id of materials ?? []) {
       for (const mesh of this.matMeshes?.[id] ?? []) {
         const mat = mesh.material;
         mat.userData.stock ??= { color: mat.color.clone(), map: mat.map };
         if (rgb) {
-          mat.color.setRGB(rgb[0], rgb[1], rgb[2]); // linear, as MuJoCo uses it
+          mat.color.setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace); // display values, as in load()
           mat.map = null;
         } else {
           mat.color.copy(mat.userData.stock.color);
