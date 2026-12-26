@@ -30,7 +30,7 @@ ERR=$RUN_DIR/sweep.err
 PIDF=$RUN_DIR/wrapper.pid
 PY=$REPO/.venv/bin/python
 OVERNIGHT='scripts/overnight.sh run'
-POLICY='scripts/run_sweep.py|lerobot_eval|lerobot-eval'
+POLICY='scripts/run_sweep.py|lerobot_eval|lerobot-eval|scripts/quant_fidelity.py|-m atlas.finetune.(train|render)'
 read -r -a LV <<< "$LEVELS"
 read -r -a IN <<< "$INITS"
 TOTAL=$(( ${#LV[@]} * ${#IN[@]} * REPEATS ))

@@ -11,6 +11,7 @@ import itertools
 import json
 import math
 import shutil
+import subprocess
 import sys
 from fractions import Fraction
 from pathlib import Path
@@ -395,10 +396,26 @@ def reanalysed(tmp_path_factory):
     return get
 
 
-@pytest.mark.parametrize("run_id", ["lighting2-5x4x8", "camera1-5x20x2", "colour3-green-3x20x3"])
+ANALYSED = ["camera1-5x20x2", "colour-green-6seeds", "colour1-5x4", "colour2-9x20x3", "colour3-green-3x20x3",
+            "lighting2-5x4x8", "lighting3-3x20x3", "slice1-lighting"]
+
+
+@pytest.mark.parametrize("run_id", ANALYSED)
 def test_committed_analysis_reproduces(reanalysed, run_id):
-    ref = json.loads((REPO / "results" / run_id / "analysis.json").read_text())
+    def not_json(token):  # Python writes and reads NaN; a browser or jq rejects the file
+        raise AssertionError(f"{token} in {run_id}/analysis.json")
+    ref = json.loads((REPO / "results" / run_id / "analysis.json").read_text(), parse_constant=not_json)
     assert json.loads(json.dumps(reanalysed(run_id))) == ref
+
+
+def test_the_ends_of_a_one_sided_sweep_are_not_compared_twice(reanalysed):
+    """camera1 starts at the stock view, so its lowest_vs_highest was the last vs_stock row again, as a "family" of one:
+    p 0.017 labelled Holm, next to the 0.068 it has among the four angles."""
+    cam = reanalysed("camera1-5x20x2")
+    assert "lowest_vs_highest" not in cam
+    assert f"{cam['vs_stock'][-1]['p_holm']:.2g}" == "0.068"
+    (row,) = reanalysed("lighting2-5x4x8")["lowest_vs_highest"]  # two non-stock ends: a comparison of its own
+    assert (row["a"], row["b"]) == ("0.15x", "1.6x")
 
 
 def test_camera1_headline_numbers_in_readme(reanalysed):
@@ -407,6 +424,36 @@ def test_camera1_headline_numbers_in_readme(reanalysed):
     rates = {L["label"]: L["rate"] for L in out["levels"]}
     assert (A.pct(rates["0°"]), A.pct(rates["30°"])) == ("70%", "38%")
     assert f"{out['trend']['p_perm_states']:.1g}" == "0.007"
+
+
+def test_monte_carlo_p_is_never_zero():
+    """Above 20 states the sign flips are sampled. No sampled p can be below 1 / (draws + 1): the observed labelling is
+    itself one of the flips (Phipson & Smyth 2010). 40 states that all fall gave "p = 0"."""
+    n, rng = 40, np.random.default_rng(0)
+    up, down = by_state({i: [1] for i in range(n)}), by_state({i: [0] for i in range(n)})
+    floor = 1 / 200001
+    assert A.compare(up, down, rng)["p_perm_states"] == pytest.approx(floor)
+    assert A.trend({0.0: up, 1.0: down}, [0.0, 1.0], rng)["p_perm_states"] == pytest.approx(floor)
+    levels = [-10.0, 0.0, 10.0]
+    a = {lv: up if lv == 0 else down for lv in levels}
+    assert C.slope_difference(a, {lv: up for lv in levels}, levels, rng)["p_perm_states"] == pytest.approx(floor)
+
+
+def test_monte_carlo_p_agrees_with_the_exact_one():
+    """22 states of which 16 changed, 12 down and 4 up: the exact p is McNemar's, 0.0768."""
+    a = by_state({i: [i < 12] for i in range(22)})
+    b = by_state({i: [12 <= i < 16] for i in range(22)})
+    r = A.compare(a, b, np.random.default_rng(0))
+    assert r["p_perm_states"] == pytest.approx(ref_mcnemar(12, 4), abs=0.003)
+
+
+def test_a_run_without_the_stock_level_says_so(tmp_path):
+    """results/room1-livingroom has only the room (its stock episodes are the lighting slice's): not a KeyError: 0.0."""
+    (tmp_path / "r").mkdir()
+    rows = [{"factor": "background", "level": 1.0, "init_state": i, "seed": 1000 + i, "success": True} for i in range(4)]
+    (tmp_path / "r" / "episodes.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    with pytest.raises(SystemExit, match="no episodes at the stock level"):
+        A.analyse("r", tmp_path)
 
 
 # --- compare_policies: the pre-registered stock vs fine-tuned comparison --------------------------------------
@@ -453,6 +500,9 @@ def test_compare_policies_worse_and_cost_rules(tmp_path):
     i = out["image"]
     assert i["verdict_primary"] == "no significant difference at rotated views"
     assert i["stock_view_cost"]["diff"] == -1.0 and i["stock_view_cost"]["no_cost_claim"] is False
+    # PLAN: "Holm-corrected within each table: ... the |angle| trend test of camera2 within each policy"
+    trends = [r["trend_stock"], r["trend_finetuned"]]
+    assert [t["p_holm"] for t in trends] == pytest.approx(ref_holm([t["p_perm_states"] for t in trends]))
     # controls: render against each other arm, pooled rotated views, Holm across them
     (row,) = out["render_vs_other_arms"]
     assert (row["a"], row["b"], row["diff"]) == ("image", "render", -1.0) and row["p_holm"] == row["p_perm_states"]
@@ -480,9 +530,28 @@ def test_compare_policies_arm_not_run_yet_is_not_evaluated(tmp_path, capsys):
     assert "image: no paired cells yet" in capsys.readouterr().out
 
 
+def test_the_checkpoints_name_is_refused_as_a_fine_tuned_arm(tmp_path):
+    """Until the control is renamed (below): "--arms render stock" compared render with the checkpoint and printed it as
+    the control."""
+    write_arm(tmp_path, "stock", lambda i, lv: True)
+    write_arm(tmp_path, "render", lambda i, lv: True)
+    with pytest.raises(SystemExit, match="unmodified checkpoint"):
+        C.analyse(tmp_path, ["render", "stock"])
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+def test_overnight_eval_refuses_the_checkpoints_name_as_an_arm(tmp_path):
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "VLA_ATLAS_DATA": str(tmp_path / "data"), "STAGE": "eval",
+           "EVAL_ARMS": "render stock"}
+    r = subprocess.run(["bash", str(REPO / "scripts" / "finetune" / "overnight.sh"), "run", "now"], env=env,
+                       capture_output=True, text=True, timeout=60)
+    logs = "".join(p.read_text() for p in (tmp_path / "data").rglob("*.log"))
+    assert r.returncode == 2 and "unmodified checkpoint" in r.stdout + r.stderr + logs
+
+
 @pytest.mark.xfail(strict=True, reason="BUG: the stock-view control arm is named 'stock' (configs/finetune/"
-                   "stock.yaml), the same name compare_policies.py:78 and scripts/finetune/overnight.sh:104-105 "
-                   "give the unmodified checkpoint, so 'render vs stock-control' compares against the checkpoint")
+                   "stock.yaml), the name compare_policies.py and scripts/finetune/overnight.sh give the unmodified "
+                   "checkpoint. Both refuse it as a fine-tuned arm, so the control cannot be compared until it is renamed")
 def test_stock_control_arm_is_a_different_policy_from_the_checkpoint(tmp_path):
     # PLAN: "the augmentation claim needs render > stock-control, not only render > checkpoint"
     control = yaml.safe_load((REPO / "configs" / "finetune" / "stock.yaml").read_text())["name"]

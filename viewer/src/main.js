@@ -1,3 +1,4 @@
+import { Clock, episodesPerLevel, latestOnly } from "./playback.js";
 import { Replay } from "./scene.js";
 
 const DATA = "./data";
@@ -7,6 +8,9 @@ const $ = (id) => document.getElementById(id);
 
 const state = { atlas: null, run: null, episode: null, meta: null, step: 0, playing: false, level: null };
 const replay = new Replay($("three-canvas"));
+const clock = new Clock(FPS);
+// a slower, older request must not replace a newer one
+const beginRun = latestOnly(), beginEpisode = latestOnly(), beginPlay = latestOnly();
 
 function el(tag, attrs = {}, parent) {
   const e = document.createElementNS(NS, tag);
@@ -39,14 +43,16 @@ function drawRateChart(run) {
     lab.textContent = L.label + (L.stock ? " (stock)" : "");
     el("line", { x1: cx, x2: cx, y1: y(L.ci95[0]), y2: y(L.ci95[1]), class: "ci" }, svg);
     for (const v of L.ci95) el("line", { x1: cx - 5, x2: cx + 5, y1: y(v), y2: y(v), class: "ci" }, svg);
-    el("circle", { cx, cy: y(L.rate), r: 6, class: `dot${state.level === L.level ? " sel" : ""}` }, svg);
+    if (L.n) el("circle", { cx, cy: y(L.rate), r: 6, class: `dot${state.level === L.level ? " sel" : ""}` }, svg);
     const hit = el("rect", { x: cx - 28, y: m.t, width: 56, height: H - m.t - m.b, class: "hit", tabindex: 0 }, svg);
     const show = () => {
       tip.hidden = false;
-      tip.innerHTML = `<b>${run.factor} ${L.label}</b><br>${L.successes} of ${L.n} episodes succeeded (${pct(L.rate)})<br>95% Wilson interval ${pct(L.ci95[0])}–${pct(L.ci95[1])}`;
+      tip.innerHTML = `<b>${run.factor} ${L.label}</b><br>` + (L.n
+        ? `${L.successes} of ${L.n} episodes succeeded (${pct(L.rate)})<br>95% Wilson interval ${pct(L.ci95[0])}–${pct(L.ci95[1])}`
+        : "no episodes (the run stopped before this level)");
       const r = svg.getBoundingClientRect();
       tip.style.left = `${Math.min(cx + 14, r.width - 230)}px`;
-      tip.style.top = `${y(L.rate) - 20}px`;
+      tip.style.top = `${y(L.rate ?? 0.5) - 20}px`;
     };
     hit.addEventListener("mouseenter", show);
     hit.addEventListener("focus", show);
@@ -62,8 +68,8 @@ function drawRateChart(run) {
   xl.textContent = run.axis_label ?? run.factor;
   $("rate-chart-title").textContent =
     `Success rate of ${run.policy_label} on “${run.instruction}”, by ${run.factor}. ` +
-    `${run.levels[0].n} episodes per level; whiskers are 95% Wilson intervals` +
-    (run.cells && run.cells[0]?.n > 1 ? ` (pooled over initial states and seeds, which are not independent).` : ".");
+    `${episodesPerLevel(run.levels)}; whiskers are 95% Wilson intervals` +
+    (run.cells?.some((c) => c.n > 1) ? ` (pooled over initial states and seeds, which are not independent).` : ".");
 }
 
 // ---------- paired matrix: initial state x level ----------
@@ -161,16 +167,24 @@ function drawActions(meta) {
 // ---------- episode playback ----------
 let moveCursor = () => {};
 
-async function openEpisode(run, id) {
-  state.episode = id;
+function stopPlayback() {
   state.playing = false;
   $("play").textContent = "▶";
+  $("policy-video").pause();
+}
+
+async function openEpisode(run, id) {
+  const current = beginEpisode();
+  state.episode = id;
+  stopPlayback();
   drawMatrix(run);
   const base = `${DATA}/runs/${run.run_id}/episodes/${id}`;
   const [meta, poses] = await Promise.all([
     fetch(`${base}/meta.json`).then((r) => r.json()),
     fetch(`${base}/poses.bin`).then((r) => r.arrayBuffer()).then((b) => new Float32Array(b)),
   ]);
+  if (!current()) return;
+  stopPlayback(); // play pressed while this was loading
   state.meta = meta;
   const ci = meta.factor === "camera" ? meta.factor_info : null;
   replay.setCameraPose(ci?.pos ?? null, ci?.quat ?? null); // before setEpisode, which renders step 0
@@ -208,20 +222,28 @@ function setStep(t) {
   if (v.readyState >= 1 && !state.playing) v.currentTime = (t + 0.5) / FPS;
 }
 
-$("scrub").addEventListener("input", (e) => setStep(Number(e.target.value)));
+$("scrub").addEventListener("input", (e) => {
+  const t = Number(e.target.value);
+  setStep(t);
+  if (state.playing) { // carry on from here
+    clock.start(t, performance.now());
+    $("policy-video").currentTime = (t + 0.5) / FPS;
+  }
+});
 $("play").addEventListener("click", () => {
   if (!state.meta) return;
-  state.playing = !state.playing;
-  $("play").textContent = state.playing ? "❚❚" : "▶";
   const v = $("policy-video");
-  if (state.playing) {
+  if (!state.playing) {
+    state.playing = true;
+    $("play").textContent = "❚❚";
     if (state.step >= state.meta.n_steps) setStep(0);
     v.currentTime = (state.step + 0.5) / FPS;
     v.play().catch(() => {});
-    const t0 = performance.now() - (state.step / FPS) * 1000;
+    clock.start(state.step, performance.now());
+    const play = beginPlay();
     const tick = (now) => {
-      if (!state.playing) return;
-      const t = Math.min(state.meta.n_steps, Math.floor(((now - t0) / 1000) * FPS));
+      if (!state.playing || !play()) return;
+      const t = clock.step(now, state.meta.n_steps);
       state.step = t;
       replay.setStep(t);
       moveCursor(t);
@@ -229,16 +251,14 @@ $("play").addEventListener("click", () => {
       const succ = state.meta.success && t >= state.meta.success_step ? " · ✓ success" : "";
       $("step-label").textContent = `step ${t} / ${state.meta.n_steps} · ${(t / FPS).toFixed(1)} s${succ}`;
       if (t >= state.meta.n_steps) {
-        state.playing = false;
-        $("play").textContent = "▶";
-        v.pause();
+        stopPlayback();
         return;
       }
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   } else {
-    v.pause();
+    stopPlayback();
   }
 });
 for (const [id, mode] of [["view-orbit", "orbit"], ["view-policy", "policy"]]) {
@@ -265,13 +285,18 @@ function setView(mode) {
 }
 
 async function selectRun(runId, episodeId = null) {
+  const current = beginRun();
+  beginEpisode(); // an episode of the previous run that is still loading does not fit the new scene
+  stopPlayback();
   const run = state.atlas.runs.find((r) => r.run_id === runId) ?? state.atlas.runs[0];
+  $("run-select").value = run.run_id; // also when ?run= names no run
   state.run = run;
   state.level = null;
   $("factor-desc").textContent = run.factor_description;
   $("provenance").textContent = run.provenance;
   $("footer-notes").textContent = run.notes;
   await replay.load(`${DATA}/${run.scene}`);
+  if (!current()) return;
   drawRateChart(run);
   drawMatrix(run);
   const first = run.episodes.find((e) => e.id === episodeId) ?? run.episodes.find((e) => e.success) ?? run.episodes[0];
@@ -297,7 +322,6 @@ async function boot() {
   }
   sel.addEventListener("change", () => selectRun(sel.value));
   const runId = params.get("run") ?? state.atlas.runs[0].run_id;
-  sel.value = runId;
   await selectRun(runId, params.get("episode"));
   if (params.get("view") === "policy") setView("policy");
   window.addEventListener("resize", () => state.run && drawRateChart(state.run));

@@ -2,8 +2,9 @@
 
 For every demo (demos.py: MuJoCo state + action per kept step) and every camera slot, each step's state is
 loaded into the same env the atlas evaluates in (atlas.integration.SceneLiberoEnv, lerobot's LiberoEnv) and
-the observation is formatted by lerobot's own `canonical_observation`, so a rendered frame is exactly what
-the policy would be given in that state at that camera angle (180-degree flip, 8-D state and all). The
+the observation is formatted by lerobot's own `canonical_observation`, so a frame shows what the policy would
+be given in that state at that camera angle (180-degree flip, 8-D state and all), except that it is 256x256 and
+stored as JPEG, while the sweep evaluates on uncompressed 360x360 renders; the policy resizes both to 512x512. The
 camera is moved by the atlas's own `apply_camera` (the `camera` factor), so training and evaluation use the
 same definition of "orbit by theta degrees".
 
@@ -124,6 +125,10 @@ def render_task(demos_npz: Path, out: Path, task: int, slots: int, max_deg: floa
     n = len(d["lengths"]) if max_demos is None else min(max_demos, len(d["lengths"]))
     info = {"task": task, "task_name": have, "language": env.task_description, "demos": n, "slots": slots,
             "max_deg": max_deg, "seed": seed, "size": SIZE, "jpeg_quality": JPEG_QUALITY, "env": name}
+    old = json.loads((out / "task.json").read_text()) if (out / "task.json").exists() else info
+    changed = [f"{k}: {old.get(k)!r} -> {info[k]!r}" for k in info if k != "demos" and old.get(k) != info[k]]
+    if changed:
+        raise SystemExit(f"{out} holds demos rendered with other settings ({'; '.join(changed)}); use another folder")
     (out / "task.json").write_text(json.dumps(info, indent=2) + "\n")
     timings = []
     for j in range(n):

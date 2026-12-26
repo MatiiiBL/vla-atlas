@@ -1,4 +1,4 @@
-"""Build docs/findings.html, a one-page summary of the atlas, from results/*/analysis.json.
+"""Build docs/findings.html, a one-page summary of the atlas, from results/*/{analysis.json,episodes.jsonl}.
 
   python scripts/findings_page.py
 
@@ -6,10 +6,16 @@ Static and self-contained (inline SVG, no scripts), so it works on GitHub Pages 
 """
 import html
 import json
+import math
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 R = REPO / "results"
+RUNS = ("colour1-5x4", "colour2-9x20x3", "colour3-green-3x20x3", "lighting2-5x4x8", "lighting3-3x20x3", "camera1-5x20x2")
+# The confirmation run camera2-7x20x2-fresh is not committed yet: these are README.md's numbers, typed by hand
+# (tests/test_findings_page.py compares them). Read them from its analysis.json once it is in results/.
+CAMERA2 = {"episodes": 280, "primary_p": "0.117", "falling": 14, "rising": 5, "positive_p": "0.006",
+           "positive_holm": "0.012", "negative_p": "0.51"}
 
 
 def load(run):
@@ -43,9 +49,37 @@ def p(v):
     return f"{v:.2g}" if v >= 0.01 else f"{v:.3f}"
 
 
-def main():
-    col, green, l4, l20, cam = (load(r) for r in ("colour2-9x20x3", "colour-green-6seeds", "lighting2-5x4x8",
-                                                    "lighting3-3x20x3", "camera1-5x20x2"))
+def pts(v):
+    """A difference in success rate, in points, with a real minus sign."""
+    return f"{100 * v:+.0f}".replace("-", "−")
+
+
+def interval(ci):
+    return f"{pts(ci[0])} to {pts(ci[1])}"
+
+
+def cochran_armitage_p(successes, ns):
+    """Two-sided trend test of success over level rank, every episode counted as independent."""
+    n, p, s = sum(ns), sum(successes) / sum(ns), range(len(ns))
+    t = sum(i * (k - m * p) for i, k, m in zip(s, successes, ns))
+    var = p * (1 - p) * (sum(i * i * m for i, m in zip(s, ns)) - sum(i * m for i, m in zip(s, ns)) ** 2 / n)
+    return math.erfc(abs(t) / math.sqrt(2 * var))
+
+
+def episode_counts():
+    """(episodes, of which repeats of a condition an earlier run already had: same level, start, seed and factor)."""
+    seen, total = set(), 0
+    for run in RUNS:
+        for line in (R / run / "episodes.jsonl").read_text().splitlines():
+            e = json.loads(line)
+            stock = e["level"] == {"lighting": 1.0}.get(e["factor"], 0.0)  # the stock level is one condition in every run
+            seen.add(("stock" if stock else (e["factor"], e["level"]), e["init_state"], e["seed"]))
+            total += 1
+    return total, total - len(seen)
+
+
+def build():
+    col, l4, l20, cam = (load(r) for r in ("colour2-9x20x3", "lighting2-5x4x8", "lighting3-3x20x3", "camera1-5x20x2"))
     fresh = load("colour3-green-3x20x3")
     g = {r["b"]: r for r in col["vs_stock"]}["green"]
     gf = {r["b"]: r for r in fresh["vs_stock"]}["green"]
@@ -54,14 +88,16 @@ def main():
     pooled = col["pooled"]
     unsaid = [L for L in col["levels"] if "said" not in L["label"]]
     said = [col["levels"][0]] + [L for L in col["levels"] if "said" in L["label"]]
-    total = sum(load(r)["episodes"] for r in ("colour1-5x4", "colour2-9x20x3", "colour3-green-3x20x3",
-                                              "lighting2-5x4x8", "lighting3-3x20x3", "camera1-5x20x2"))
+    wording = pooled["unsaid_vs_said"]
+    l4_p = cochran_armitage_p([L["successes"] for L in l4["levels"]], [L["n"] for L in l4["levels"]])
+    total, repeats = episode_counts()
     body = f"""
 <header>
   <p class="kicker">vla-atlas · findings, December 2026</p>
   <h1>Where does a robot policy break?</h1>
   <p class="lede">An atlas of one vision-language-action policy under controlled changes to its scene.
-  {total} simulated episodes, four factors, one clear effect: <b>move the camera and success falls by half.</b></p>
+  {total} simulated episodes, {repeats} of them deliberate repeats, and one strong lead: <b>orbit the camera one way
+  and success falls by about half.</b> The run meant to confirm it did not, as a general camera effect.</p>
 </header>
 
 <section>
@@ -82,32 +118,37 @@ def main():
 </section>
 
 <section>
-  <h2>1 · Camera pose: the first real effect</h2>
+  <h2>1 · Camera pose: the strongest lead, not confirmed</h2>
   <p>The policy's camera orbits the table about the point it looks at; nothing in the scene moves. Five degrees is
   harmless. Beyond ten, success falls steadily, from {100*cam['levels'][0]['rate']:.0f}% to
   {100*cam['levels'][-1]['rate']:.0f}% at 30°.</p>
   {chart(cam['levels'], 'Success by camera rotation (40 paired episodes per level)', lambda L: L['label'] != '0°')}
   <p class="stat">Trend over the five angles: {cam['trend']['states_falling']} of 20 layouts fall,
   {cam['trend']['states_rising']} rise, permutation p = {p(cam['trend']['p_perm_states'])}.
-  30° against stock: {100*camv['30°']['diff']:+.0f} points, p = {p(camv['30°']['p_perm_states'])}
+  30° against stock: {pts(camv['30°']['diff'])} points, p = {p(camv['30°']['p_perm_states'])}
   (Holm {p(camv['30°']['p_holm'])}).</p>
-  <p class="caveat"><b>Pending confirmation.</b> The trend test was chosen after the data were seen, and no single
-  angle survives correction on its own. A confirmation run on fresh seeds, rotating both ways, is scheduled.</p>
+  <p class="caveat"><b>Not confirmed.</b> That trend test was chosen after the data were seen, and no single angle
+  survives correction on its own. So a second run of {CAMERA2['episodes']} episodes, on fresh seeds and rotating both
+  ways, had its analysis fixed in advance. Its primary test, the trend with both directions together, was not
+  significant (p = {CAMERA2['primary_p']}; {CAMERA2['falling']} layouts fall, {CAMERA2['rising']} rise). The drop came
+  back in the direction tested above (p = {CAMERA2['positive_p']}, Holm {CAMERA2['positive_holm']}, a secondary test)
+  and not in the other (p = {CAMERA2['negative_p']}): a strong lead about one direction, not a confirmed result.</p>
 </section>
 
 <section>
-  <h2>2 · Object colour: no effect</h2>
+  <h2>2 · Object colour: no clear effect</h2>
   <p>The target bowl was repainted red, green, blue or yellow. Only green looked worse:
-  {100*g['diff']:+.0f} points (p = {p(g['p_perm_states'])}, Holm {p(g['p_holm'])}). On three fresh seeds it was
-  {100*gf['diff']:+.0f} points. A drop that all but vanishes on fresh seeds was mostly noise.</p>
+  {pts(g['diff'])} points (p = {p(g['p_perm_states'])}, Holm {p(g['p_holm'])}). On three fresh seeds it was
+  {pts(gf['diff'])} points. A drop that all but vanishes on fresh seeds was mostly noise; a small one is not ruled out.</p>
   {chart(unsaid, 'Success by bowl colour, instruction unchanged (60 paired episodes per level)')}
 </section>
 
 <section>
-  <h2>3 · Wording: naming the colour changes nothing</h2>
+  <h2>3 · Wording: naming the colour did not measurably help</h2>
   <p>Does it help to say “pick up the <em>green</em> bowl” when the bowl is green? Pooled over four colours,
-  saying the colour moved success by {100*pooled['unsaid_vs_said']['diff']:+.0f} points
-  (p = {p(pooled['unsaid_vs_said']['p_perm_states'])}). The policy is not reading the colour word.</p>
+  saying the colour moved success by {pts(wording['diff'])} points (95% interval
+  {interval(wording['diff_ci95_cluster_bootstrap'])}, p = {p(wording['p_perm_states'])}). This run cannot tell whether
+  the policy uses the colour word at all.</p>
   {chart(said, 'Success with the colour named in the instruction (60 paired episodes per level)')}
 </section>
 
@@ -118,7 +159,7 @@ def main():
     {chart(l20['levels'], 'Replication: 20 layouts × 3 seeds')}
   </div>
   <p>On four layouts, dimmer looked steadily better (72% at 0.15× light against 44% at stock). On twenty layouts dim
-  and stock are equal ({100*l20v['0.15x']['diff']:+.0f} points), and bright light costs
+  and stock are equal ({pts(l20v['0.15x']['diff'])} points), and bright light costs
   {100*-l20v['1.6x']['diff']:.0f} points (p = {p(l20v['1.6x']['p_perm_states'])}, not significant).</p>
 </section>
 
@@ -126,26 +167,27 @@ def main():
   <h2>What I learned</h2>
   <ol>
     <li><b>Seeds are not layouts.</b> Eight seeds on four layouts are not 32 independent trials: some layouts
-    nearly always succeed and some nearly always fail. Both early effects, dim lighting and green, came from too few
-    layouts and disappeared with twenty.</li>
+    nearly always succeed and some nearly always fail. Dim lighting looked better on four layouts and equal on
+    twenty.</li>
     <li><b>Test at the level of the layout.</b> A test treating every episode as independent called the four-layout
-    lighting trend significant (p ≈ 0); the layout-level permutation test gives 0.125, its floor with four layouts.</li>
-    <li><b>Replicate before believing.</b> The camera effect is the largest and most consistent seen, and it is
-    still waiting for a run on seeds that did not choose the test.</li>
-    <li><b>Determinism is a feature.</b> Stock episodes reproduce bit-for-bit across runs, so every run carries
-    a free check on the harness.</li>
+    lighting trend significant (p = {l4_p:.1g}); the layout-level permutation test gives 0.125, its floor with four layouts.</li>
+    <li><b>Replicate before believing.</b> Green was the largest of eight comparisons, already on twenty layouts, and
+    shrank on fresh seeds. The camera trend, the largest effect seen on twenty layouts, came back in one direction only.</li>
+    <li><b>Determinism is a feature.</b> Every repeated condition ({repeats} episodes here) ended with the same outcome
+    after the same number of steps, so every run carries a free check on the harness.</li>
   </ol>
 </section>
 
 <section>
   <h2>Next</h2>
   <ul>
-    <li>Confirm the camera effect on fresh seeds, rotating both left and right.</li>
+    <li>Find out why only one camera direction hurts: what comes into view, or the angle itself.</li>
     <li>Camera height and distance; distractor objects; table and floor textures.</li>
     <li>More tasks and a second policy, to see whether the map is the policy's or the task's.</li>
   </ul>
 </section>
-<footer>Numbers are generated from <code>results/*/analysis.json</code> by <code>scripts/findings_page.py</code>.</footer>
+<footer>Numbers are generated from <code>results/</code> by <code>scripts/findings_page.py</code>, except the camera
+confirmation run's, which are copied from README.md until its results are committed.</footer>
 """
     css = """
 :root{--bg:#fbfaf7;--fg:#1d1d1f;--mute:#6b6b70;--line:#e4e2dc;--dot:#5b6b7a;--hi:#c2410c;--card:#fff}
@@ -171,10 +213,14 @@ svg{width:100%;height:auto;display:block}
 .lessons li{margin-bottom:10px}
 footer{margin-top:64px;color:var(--mute);font-size:13px}code{font-size:.9em}
 """
-    page = (f'<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8">'
+    return (f'<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<title>vla-atlas: where does a robot policy break?</title><style>{css}</style></head>'
             f'<body><main>{body}</main></body></html>\n')
+
+
+def main():
+    page = build()
     out = REPO / "docs" / "findings.html"
     out.write_text(page)
     print(out, len(page), "bytes")

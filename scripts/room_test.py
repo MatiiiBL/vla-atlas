@@ -1,6 +1,6 @@
 """Part C route test: a phone-scanned room as the background of a LIBERO scene.
 
-  python scripts/room_test.py convert            # GLB -> ~/vla-atlas-data/rooms/<name>/ (OBJ, PNG, boxes)
+  python scripts/room_test.py convert            # the pinned GLB (README.md, "Run it") -> ~/vla-atlas-data/rooms/<name>/ (OBJ, PNG, boxes)
   python scripts/room_test.py place --yaw -90 --table-at 0.23 -0.19   # store a placement, render previews
   python scripts/room_test.py drop               # collision check: free objects dropped onto the room
   python scripts/run_sweep.py --run-id room1-livingroom --factor background --levels 1 --init-states 0 1 2 3
@@ -9,6 +9,7 @@
 Outputs go to ~/vla-atlas-data/rooms/<name>/ (not in git); `drop` and `place` also print what they measured.
 """
 import argparse
+import hashlib
 import json
 import math
 import xml.etree.ElementTree as ET
@@ -38,6 +39,11 @@ GLB = P.DATA / "room_test" / "source" / "living_room_1scanaday.glb"
 
 
 def cmd_convert(a):
+    if not GLB.exists():
+        raise SystemExit(f"no scan at {GLB}; download it there (3.4 MB) from\n  {SOURCE['download']}")
+    if hashlib.sha256(GLB.read_bytes()).hexdigest() != SOURCE["sha256"]:  # room.json will say it came from SOURCE
+        raise SystemExit(f"{GLB} is not the pinned scan (its sha256 is not {SOURCE['sha256']}); download it again from\n"
+                         f"  {SOURCE['download']}")
     info = room.convert_scan(GLB, NAME, source=SOURCE)
     print(json.dumps({k: info[k] for k in ("triangles", "vertices", "texture", "alignment", "bbox", "walls")}))
     for b in info["collision"]["boxes"]:
@@ -206,21 +212,26 @@ def cmd_report(a):
     print("wrote", out / "comparison.json", out / "frames.jpg")
 
 
-ap = argparse.ArgumentParser()
-sub = ap.add_subparsers(required=True)
-sub.add_parser("convert").set_defaults(fn=cmd_convert)
-pl = sub.add_parser("place")
-pl.add_argument("--yaw", type=float, required=True)
-pl.add_argument("--table-at", type=float, nargs=2, required=True)
-pl.add_argument("--init-state", type=int, default=0)
-pl.add_argument("--collision", choices=["boxes", "heightfield"], default="heightfield")
-pl.set_defaults(fn=cmd_place)
-dr = sub.add_parser("drop")
-dr.add_argument("--collision", choices=["boxes", "heightfield"], default="boxes")
-dr.set_defaults(fn=cmd_drop)
-rp = sub.add_parser("report")
-rp.add_argument("--run", default="room1-livingroom")
-rp.add_argument("--stock-run", default="slice1-lighting")
-rp.set_defaults(fn=cmd_report)
-args = ap.parse_args()
-args.fn(args)
+def main():
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(required=True)
+    sub.add_parser("convert").set_defaults(fn=cmd_convert)
+    pl = sub.add_parser("place")
+    pl.add_argument("--yaw", type=float, required=True)
+    pl.add_argument("--table-at", type=float, nargs=2, required=True)
+    pl.add_argument("--init-state", type=int, default=0)
+    pl.add_argument("--collision", choices=["boxes", "heightfield"], default="heightfield")
+    pl.set_defaults(fn=cmd_place)
+    dr = sub.add_parser("drop")
+    dr.add_argument("--collision", choices=["boxes", "heightfield"], default="boxes")
+    dr.set_defaults(fn=cmd_drop)
+    rp = sub.add_parser("report")
+    rp.add_argument("--run", default="room1-livingroom")
+    rp.add_argument("--stock-run", default="slice1-lighting")
+    rp.set_defaults(fn=cmd_report)
+    args = ap.parse_args()
+    args.fn(args)
+
+
+if __name__ == "__main__":
+    main()

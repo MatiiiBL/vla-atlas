@@ -80,6 +80,7 @@
       "lost": 2,
       "gained": 0,
       "p_mcnemar_exact": 0.5,
+      "p_perm_states": 0.5,
       "p_holm": 1.0
     },
     {
@@ -96,6 +97,7 @@
       "lost": 2,
       "gained": 0,
       "p_mcnemar_exact": 0.5,
+      "p_perm_states": 0.5,
       "p_holm": 1.0
     },
     {
@@ -112,6 +114,7 @@
       "lost": 1,
       "gained": 0,
       "p_mcnemar_exact": 1.0,
+      "p_perm_states": 1.0,
       "p_holm": 1.0
     },
     {
@@ -128,6 +131,7 @@
       "lost": 1,
       "gained": 0,
       "p_mcnemar_exact": 1.0,
+      "p_perm_states": 1.0,
       "p_holm": 1.0
     }
   ],
@@ -144,33 +148,14 @@
       ],
       "lost": 6,
       "gained": 0,
-      "p_mcnemar_exact": 0.03125
+      "p_mcnemar_exact": 0.03125,
+      "p_perm_states": 0.5
     },
     "stock_vs_said": {
-      "pairs": 0,
-      "rate_a": NaN,
-      "rate_b": NaN,
-      "diff": NaN,
-      "diff_ci95_cluster_bootstrap": [
-        NaN,
-        NaN
-      ],
-      "lost": 0,
-      "gained": 0,
-      "p_mcnemar_exact": 1.0
+      "pairs": 0
     },
     "unsaid_vs_said": {
-      "pairs": 0,
-      "rate_a": NaN,
-      "rate_b": NaN,
-      "diff": NaN,
-      "diff_ci95_cluster_bootstrap": [
-        NaN,
-        NaN
-      ],
-      "lost": 0,
-      "gained": 0,
-      "p_mcnemar_exact": 1.0
+      "pairs": 0
     }
   }
 }

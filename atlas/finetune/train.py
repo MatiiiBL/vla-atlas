@@ -114,7 +114,8 @@ def trainable(policy) -> dict:
 
 class ResumableOrder:
     """Sample order: a fresh seeded permutation each epoch, cut into batches (an epoch's last partial batch
-    is dropped). Resumes at any batch count, so an interrupted run sees exactly the batches it would have."""
+    is dropped). Resumes at any batch count, so an interrupted run sees the same samples in the same order as an
+    uninterrupted one (not the same augmentation: which views it draws after the resume differs)."""
 
     def __init__(self, n: int, seed: int):
         self.n, self.seed = n, seed
@@ -250,7 +251,7 @@ def main() -> None:
     torch.manual_seed(cfg.seed)
     np.random.seed(cfg.seed)
     renders = Path(cfg.renders)
-    ds = RenderedDemos(renders, "train", cfg.mode, p_stock=cfg.p_stock, tasks=cfg.tasks, seed=cfg.seed)
+    ds = RenderedDemos(renders, "train", cfg.mode, p_stock=cfg.p_stock, tasks=cfg.tasks)
     views = val_views(cfg, renders)
     print("train:", ds.summary(), "| val views:", [(n, len(v)) for n, v in views], flush=True)
 

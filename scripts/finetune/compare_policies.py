@@ -1,6 +1,6 @@
 """Stock vs fine-tuned SmolVLA on the camera sweep: the analysis fixed in PLAN.md before the evaluation ran.
 
-  python scripts/finetune/compare_policies.py [--arms render [image stock]] [--runs-dir DIR] [--out DIR]
+  python scripts/finetune/compare_policies.py [--arms render [image ...]] [--runs-dir DIR] [--out DIR]
 
 Reads the eval runs written by scripts/finetune/overnight.sh (STAGE=eval): camft-<arm>-a and camft-<arm>-b
 (layouts 20-29 and 30-39) under ~/vla-atlas-data/runs, with arm "stock" the unmodified checkpoint. Every arm
@@ -19,7 +19,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "scripts"))
 import atlas.paths as P  # noqa: E402
-from analyse import compare, holm, trend, wilson  # noqa: E402
+from analyse import compare, holm, sign_flip_p, trend, wilson  # noqa: E402
 
 ROTATED = (-30.0, -20.0, -10.0, 10.0, 20.0, 30.0)
 
@@ -49,7 +49,7 @@ def pooled(by: dict, levels) -> dict:
 def slope_difference(a: dict, b: dict, levels: list[float], rng) -> dict:
     """Does the fall of success with |angle| differ between arms? Per initial state, T_i = sum over seeds and
     levels of (centred |angle| rank) x (success_b - success_a); sign-flip permutation over states (two-sided).
-    Negative: b falls less steeply than a (b is flatter, or rises)."""
+    Positive: b falls less steeply than a (b is flatter, or rises)."""
     mags = sorted({abs(lv) for lv in levels})
     s = np.array([mags.index(abs(lv)) for lv in levels], np.int64)
     c = len(levels) * s - s.sum()
@@ -57,11 +57,7 @@ def slope_difference(a: dict, b: dict, levels: list[float], rng) -> dict:
     inits = sorted({k[0] for k in keys})
     t = np.array([sum(int(c[j]) * (int(b[lv][k]) - int(a[lv][k])) for k in keys if k[0] == i
                       for j, lv in enumerate(levels)) for i in inits], np.int64)
-    if len(inits) <= 20:
-        signs = 1 - 2 * ((np.arange(2 ** len(inits))[:, None] >> np.arange(len(inits))) & 1)
-    else:
-        signs = rng.choice([-1, 1], size=(200000, len(inits)))
-    p = float(np.mean(np.abs(signs @ t) >= abs(int(t.sum()))))
+    p = sign_flip_p(t, rng)
     return {"initial_states": len(inits), "statistic": float(t.sum()) / len(levels),
             "states_b_steeper": int((t < 0).sum()), "states_b_flatter": int((t > 0).sum()), "p_perm_states": p,
             "note": "positive statistic: success_b - success_a grows with |angle| (b more robust)"}
@@ -74,6 +70,9 @@ def table(rows: list[dict]) -> list[dict]:
 
 
 def analyse(runs: Path, arms: list[str]) -> dict:
+    if "stock" in arms:
+        raise SystemExit('"stock" is the unmodified checkpoint here, so it cannot also name a fine-tuned arm: give the '
+                         "stock-view control its own name (its training folder and its camft-<arm>-a/-b runs)")
     rng = np.random.default_rng(0)
     data = {arm: load_arm(runs, arm) for arm in ["stock", *arms]}
     by = {arm: cells(eps) for arm, eps in data.items()}
@@ -106,6 +105,7 @@ def analyse(runs: Path, arms: list[str]) -> dict:
                                        "score = rank of |angle|, both directions")
         res["trend_stock"] = trend(st, both, rng, [mags.index(abs(lv)) for lv in both],
                                    "score = rank of |angle|, both directions")
+        table([res["trend_finetuned"], res["trend_stock"]])  # Holm across the two policies (PLAN.md)
         res["slope_difference"] = slope_difference(st, ft, both, rng)
         p = res["primary_rotated_pooled"]
         res["verdict_primary"] = (
@@ -162,7 +162,8 @@ def show(out: dict) -> None:
                       f"| {x['lost']} / {x['gained']} | {x['p_perm_states']:.3g} | {x['p_holm']:.3g} |")
         for k in ("trend_stock", "trend_finetuned"):
             t = r[k]
-            print(f"{k}: {t['states_falling']} states falling, {t['states_rising']} rising, p {t['p_perm_states']:.3g}")
+            print(f"{k}: {t['states_falling']} states falling, {t['states_rising']} rising, "
+                  f"p {t['p_perm_states']:.3g}, Holm {t['p_holm']:.3g}")
         sd = r["slope_difference"]
         print(f"slope difference: {sd['states_b_flatter']} states flatter, {sd['states_b_steeper']} steeper, "
               f"p {sd['p_perm_states']:.3g}")

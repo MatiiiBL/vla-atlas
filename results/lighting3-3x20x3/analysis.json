@@ -60,6 +60,16 @@
     "19": 1.0
   },
   "trend": {
+    "levels": [
+      0.15,
+      1.0,
+      1.6
+    ],
+    "scores": [
+      0,
+      1,
+      2
+    ],
     "initial_states": 20,
     "blocks": 60,
     "statistic": -9.0,

@@ -26,6 +26,7 @@ from atlas.factors import FACTORS, WORDED, COLOURS
 REPO = Path(__file__).resolve().parents[1]
 Z = 1.959963984540054
 BOOT = 10000
+DRAWS = 200000  # random sign vectors, above 20 initial states
 
 
 def wilson(k: int, n: int) -> list[float]:
@@ -47,6 +48,18 @@ def holm(ps: list[float]) -> list[float]:
     return adj
 
 
+def sign_flip_p(t: np.ndarray, rng) -> float:
+    """Two-sided sign-flip p of integer per-state totals t: P(|sum of +-t_i| >= |sum of t_i|). Exact over all 2^n sign
+    vectors up to 20 states; above that from random ones, where the observed vector counts as one of them, so p is
+    never 0 (Phipson & Smyth 2010)."""
+    n, obs = len(t), abs(int(t.sum()))
+    if n <= 20:
+        signs = 1 - 2 * ((np.arange(2 ** n)[:, None] >> np.arange(n)) & 1)
+        return float(np.mean(np.abs(signs @ t) >= obs))
+    signs = rng.choice([-1, 1], size=(DRAWS, n))
+    return float((np.sum(np.abs(signs @ t) >= obs) + 1) / (DRAWS + 1))
+
+
 def compare(a: dict, b: dict, rng) -> dict:
     """a, b: {(init_state, repeat): success}. Effect = rate(b) - rate(a), over the pairs both have."""
     keys = sorted(set(a) & set(b))
@@ -61,11 +74,7 @@ def compare(a: dict, b: dict, rng) -> dict:
     diffs = (y.astype(float) - x.astype(float))
     sums = np.array([diffs[by_init[i]].sum() for i in inits])
     counts = np.array([by_init[i].sum() for i in inits])
-    if len(inits) <= 20:
-        signs = 1 - 2 * ((np.arange(2 ** len(inits))[:, None] >> np.arange(len(inits))) & 1)
-    else:
-        signs = rng.choice([-1, 1], size=(200000, len(inits)))
-    p_perm = float(np.mean(np.abs(signs @ sums.astype(np.int64)) >= abs(int(sums.sum()))))
+    p_perm = sign_flip_p(sums.astype(np.int64), rng)
     draws = rng.integers(0, len(inits), size=(BOOT, len(inits)))
     boot = sums[draws].sum(1) / counts[draws].sum(1)
     return {"pairs": len(keys), "rate_a": float(x.mean()), "rate_b": float(y.mean()),
@@ -85,11 +94,7 @@ def trend(by: dict, levels: list, rng, scores=None, note="score = level rank") -
     inits = sorted({k[0] for k in keys})
     t2 = np.array([sum(int(c[j]) * by[lv][k] for k in keys if k[0] == i for j, lv in enumerate(levels)) for i in inits],
                   np.int64)
-    if len(inits) <= 20:
-        signs = 1 - 2 * ((np.arange(2 ** len(inits))[:, None] >> np.arange(len(inits))) & 1)
-    else:
-        signs = rng.choice([-1, 1], size=(200000, len(inits)))
-    p = float(np.mean(np.abs(signs @ t2) >= abs(int(t2.sum()))))
+    p = sign_flip_p(t2, rng)
     return {"levels": [float(lv) for lv in levels], "scores": s.tolist(), "initial_states": len(inits),
             "blocks": len(keys), "statistic": float(t2.sum()) / len(levels),
             "states_falling": int((t2 < 0).sum()), "states_rising": int((t2 > 0).sum()), "p_perm_states": p,
@@ -105,6 +110,9 @@ def analyse(run_id: str, results: Path) -> dict:
     for e in eps:
         by.setdefault(e["level"], {})[(e["init_state"], e["seed"])] = bool(e["success"])
     levels = sorted(by)
+    if factor.stock not in by:
+        raise SystemExit(f"{run_id} has no episodes at the stock level ({factor.label(factor.stock)}), which every "
+                         "comparison here is against; scripts/summarize.py gives its rates")
     out["levels"] = [{"level": lv, "label": factor.label(lv), "n": len(by[lv]), "successes": sum(by[lv].values()),
                       "rate": sum(by[lv].values()) / len(by[lv]), "ci95": wilson(sum(by[lv].values()), len(by[lv]))}
                      for lv in levels]
@@ -114,7 +122,7 @@ def analyse(run_id: str, results: Path) -> dict:
     out["stock_rate_by_init"] = {i: float(np.mean([v for k, v in st.items() if k[0] == i])) for i in inits}
     tables = {"vs_stock": [(factor.stock, lv) for lv in levels if lv != factor.stock]}
     if factor.name in ("lighting", "camera") and len(levels) > 2:
-        if min(levels) >= 0:
+        if factor.stock not in (levels[0], levels[-1]) and min(levels) >= 0:  # else vs_stock already has this pair
             tables["lowest_vs_highest"] = [(levels[0], levels[-1])]
         if factor.name == "camera" and min(levels) < 0:
             # Confirmation run (both directions), analysis fixed before it ran (PLAN.md): the primary test is the

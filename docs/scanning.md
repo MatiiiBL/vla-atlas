@@ -11,10 +11,12 @@ Everything marked *tested* was run on the M4 Air. Everything marked
 
 ### The room (RoomPlan on an iPhone Pro, plus a textured scan)
 
-The robot's camera (LIBERO's `agentview`) sits at the front edge of the table,
-1.35 m up, and looks back across the table at the robot. **The background the
-policy sees is whatever stands behind the robot's base**, from the floor to
-about 2 m. That wall matters most, so scan it best.
+The robot's camera (LIBERO's `agentview`) sits 0.16 m in front of the table's
+front edge, 1.61 m up, and looks back across the table at the robot, 39° down.
+**The background the policy sees is whatever stands behind the robot's base.**
+Because the camera looks down, only the lower part of it is in view: up to
+about 1 m on a wall 2 m from the camera. That wall matters most, so scan it
+best, and higher than 1 m: the orbit view and other placements show more.
 
 - **Two captures of the same room.**
   - **RoomPlan** gives parametric boxes for walls, floor, doors, windows and
@@ -90,7 +92,8 @@ entry there (or a small CLI flag). The steps it runs are in `atlas/room.py`:
    MuJoCo's Z-up.
 2. **Floor and yaw.** The floor is the lowest well-populated level of
    upward-facing surface, and it becomes z = 0. The walls are turned to the
-   x/y axes using the area-weighted histogram of wall-facing directions.
+   x/y axes using the centre of the peak in the area-weighted histogram of
+   wall-facing directions (0.5° bins).
 3. **Walls** are placed where the most wall-facing surface is, not at the
    bounding box, because a scan reaches past its walls through doorways and
    windows. A side where no wall was seen falls back to the bounding box and

@@ -38,6 +38,30 @@ def wilson(k: int, n: int, z: float = 1.959964) -> tuple[float, float]:
     return (max(0.0, c - h), min(1.0, c + h))
 
 
+def checkpoint_name(cfg: dict) -> str:
+    """"smolvla_libero" for the stock checkpoint; "fine-tuned: render" for .../runs/render/policy, which
+    scripts/finetune/overnight.sh evaluates (every fine-tuned checkpoint's folder is called "policy")."""
+    p = Path(cfg["policy_path"])
+    return f"fine-tuned: {p.parent.name}" if p.name == "policy" else p.name
+
+
+def per_level(counts: list[int], what: str = "episodes per level") -> str:
+    """"40 episodes per level", or "20–40 episodes per level" for a run stopped between levels."""
+    lo, hi = min(counts, default=0), max(counts, default=0)
+    return f"{lo} {what}" if lo == hi else f"{lo}–{hi} {what}"
+
+
+def sessions(header: dict, n_episodes: int) -> list[dict]:
+    """Every (re)start of the run that recorded episodes, with its commit: header["git"] is only the first one's."""
+    ss = header["sessions"]
+    if ss[0]["skipped"]:  # started before sessions were recorded, and resumed since
+        ss = [{"started": header["started"], "skipped": 0, "git": header["git"]}, *ss]
+    done = [s["skipped"] for s in ss] + [n_episodes]
+    known = done == sorted(done)  # else episodes were lost between sessions and run again: whose, run.json does not say
+    return [{"started": s["started"], "episodes": b - a if known else None, "commit": s["git"]["commit"],
+             "dirty_code": s["git"].get("dirty_code", s["git"]["dirty"])} for s, a, b in zip(ss, done, done[1:]) if b != a]
+
+
 def summarize(run_id: str, results_dir: Path) -> dict:
     run_dir = P.DATA / "runs" / run_id
     header = json.loads((run_dir / "run.json").read_text())
@@ -73,7 +97,7 @@ def summarize(run_id: str, results_dir: Path) -> dict:
     stp = [e["step_ms_median"] for e in eps if e["step_ms_median"]]
     summary = {
         "run_id": run_id,
-        "what": (f"{header['policy']['type']} ({Path(cfg['policy_path']).name}) on {cfg['suite']} task "
+        "what": (f"{header['policy']['type']} ({checkpoint_name(cfg)}) on {cfg['suite']} task "
                  f"{cfg['task_id']}, factor '{cfg['factor']}', {len(cfg['init_states'])} stored initial states "
                  f"x {len(cfg['levels'])} levels x {cfg['repeats']} repeat(s), simulated"),
         "instruction": eps[0]["instruction"] if eps else None,
@@ -101,6 +125,8 @@ def summarize(run_id: str, results_dir: Path) -> dict:
         "git": header["git"],
         "started": header["started"],
     }
+    if "sessions" in header:
+        summary["sessions"] = sessions(header, len(eps))
     if "quant" in header:  # a quantised run (atlas/quantize.py); fp32 runs have neither key, as before
         summary["what"] += f", quantised: {header['quant']}"
         summary["quant"] = header["quant"]
@@ -157,13 +183,28 @@ def pack_scene(raw_scene: Path, first_meta: dict, first_frame: np.ndarray, dest:
     return rel
 
 
+def check_scene_fits(run_id: str) -> None:
+    """A run exports one scene, its first episode's; a sweep over the background factor's rooms would need one per level."""
+    src = P.DATA / "runs" / run_id
+    raw = src / "scene" / "scene.json"
+    if not raw.exists():
+        return
+    nbody = len(json.loads(raw.read_text())["bodies"])
+    for e in (json.loads(line) for line in (src / "episodes.jsonl").read_text().splitlines() if line.strip()):
+        n = np.load(src / "episodes" / e["episode_id"] / "poses.npy", mmap_mode="r").shape[1]
+        if n != nbody:
+            raise SystemExit(f"{run_id}: {e['episode_id']} has {n} bodies and the run's scene {nbody}, so the viewer "
+                             "cannot replay it; it needs one run per background")
+
+
 def export_viewer(summary: dict, dest: Path) -> dict:
     run_id = summary["run_id"]
     src = P.DATA / "runs" / run_id
     dst = dest / "runs" / run_id
+    lines = [json.loads(line) for line in (src / "episodes.jsonl").read_text().splitlines() if line.strip()]
+    check_scene_fits(run_id)
     if dst.exists():
         shutil.rmtree(dst)
-    lines = [json.loads(line) for line in (src / "episodes.jsonl").read_text().splitlines() if line.strip()]
     first_dir = src / "episodes" / lines[0]["episode_id"]
     first_meta = json.loads((first_dir / "meta.json").read_text())
     scene = pack_scene(src / "scene", first_meta, np.load(first_dir / "poses.npy")[0], dest)
@@ -180,7 +221,11 @@ def export_viewer(summary: dict, dest: Path) -> dict:
         episodes.append({k: e[k] for k in ("level", "init_state", "success", "success_step", "n_steps")}
                         | {"id": e["episode_id"], "repeat": e.get("repeat", 0), "seed": e["seed"]})
     m, v, g = summary["machine"], summary["versions"], summary["git"]
-    n_per = summary["levels"][0]["n"] if summary["levels"] else 0
+    parts = summary.get("sessions") or [{"commit": g["commit"], "dirty_code": g.get("dirty_code", g["dirty"])}]
+    commits = list(dict.fromkeys(s["commit"][:7] or "unknown" for s in parts))  # a resumed run may span several
+    ckpt, device = checkpoint_name(summary["config"]), summary["config"]["device"].upper()
+    stock = ckpt == P.SMOLVLA_LIBERO.name
+    quant = f", quantised: {summary['quant']}" if "quant" in summary else ""
     return {
         "run_id": run_id,
         "scene": scene,
@@ -188,17 +233,18 @@ def export_viewer(summary: dict, dest: Path) -> dict:
         "factor_description": summary["factor_description"],
         "axis_label": summary["axis_label"],
         "instruction": summary["instruction"],
-        "policy_label": "SmolVLA (LIBERO fine-tune)",
+        "policy_label": f"SmolVLA ({'LIBERO fine-tune' if stock else ckpt}{quant})",
         "levels": summary["levels"],
         "cells": summary["cells"],
         "episodes": episodes,
         "provenance": (
             f"Measured {summary['started'][:10]} on an {m['chip']} ({m['model']}, {m['memory_gb']} GB, {m['os']}): "
-            f"SmolVLA, HuggingFaceVLA/smolvla_libero, on {summary['config']['suite']} task "
+            f"SmolVLA, {'HuggingFaceVLA/smolvla_libero' if stock else ckpt}{quant}, on {summary['config']['suite']} task "
             f"{summary['config']['task_id']}, in MuJoCo {v['mujoco']} via robosuite {v['robosuite']} / LIBERO "
-            f"(hf-libero {v['hf-libero']}), lerobot {v['lerobot']}, torch {v['torch']} on MPS. "
-            f"{summary['n_episodes']} episodes, {n_per} per level. Commit {g['commit'][:7]}"
-            f"{' (uncommitted code changes)' if g.get('dirty_code', g['dirty']) else ''}."
+            f"(hf-libero {v['hf-libero']}), lerobot {v['lerobot']}, torch {v['torch']} on {device}. "
+            f"{summary['n_episodes']} episodes, {per_level([lv['n'] for lv in summary['levels']], 'per level')}. "
+            f"Commit{'s' if len(commits) > 1 else ''} {', '.join(commits)}"
+            f"{' (uncommitted code changes)' if any(s['dirty_code'] for s in parts) else ''}."
         ),
         "notes": (
             "Simulation only: one small policy, one scene, one task, a handful of episodes per level. "
@@ -217,14 +263,16 @@ def main():
     ap.add_argument("--viewer-dir", type=Path, default=REPO / "viewer" / "public" / "data",
                     help="where --viewer writes (default: viewer/public/data/)")
     a = ap.parse_args()
-    runs = []
+    summaries = []
     for rid in a.run_ids:
         s = summarize(rid, a.results_dir)
         print(json.dumps({"run": rid, "levels": [(l["label"], f"{l['successes']}/{l['n']}") for l in s["levels"]],
                           "timing": s["timing"]}, indent=1))
-        if a.viewer:
-            runs.append(export_viewer(s, a.viewer_dir))
+        summaries.append(s)
     if a.viewer:
+        for rid in a.run_ids:  # before writing any
+            check_scene_fits(rid)
+        runs = [export_viewer(s, a.viewer_dir) for s in summaries]
         (a.viewer_dir / "atlas.json").write_text(json.dumps({"runs": runs}, indent=1))
 
 

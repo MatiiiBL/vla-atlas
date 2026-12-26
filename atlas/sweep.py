@@ -20,6 +20,7 @@ are skipped, and every (re)start is recorded in run.json's "sessions".
 from __future__ import annotations
 
 import json
+import os
 import platform
 import resource
 import subprocess
@@ -112,8 +113,11 @@ CODE_PATHS = ("atlas", "scripts", "pyproject.toml", "viewer/tools")  # what deci
 
 def git_state(repo: Path) -> dict[str, str | bool | list]:
     """HEAD, and whether the tree has uncommitted changes: anywhere ("dirty"), and in the code that runs
-    episodes ("dirty_code"; docs, results and viewer data do not change outcomes)."""
+    episodes ("dirty_code"; docs, results and viewer data do not change outcomes). "commit" is empty when repo is not
+    the top of a git checkout: unpacked inside another one, HEAD would be the other project's."""
+    top = subprocess.run(["git", "-C", str(repo), "rev-parse", "--show-toplevel"], capture_output=True, text=True)
     rev = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True)
+    own = bool(top.stdout.strip()) and os.path.samefile(top.stdout.strip(), repo)
     # -z: paths are not quoted, and a rename or copy is "XY new\0old\0" (both paths count as changed)
     status = subprocess.run(["git", "-C", str(repo), "status", "--porcelain", "-z"], capture_output=True, text=True)
     changed, entries = [], iter(status.stdout.split("\0"))
@@ -123,7 +127,7 @@ def git_state(repo: Path) -> dict[str, str | bool | list]:
             if "R" in e[:2] or "C" in e[:2]:  # either column: " R" is an intent-to-add rename
                 changed.append(next(entries))
     code = [f for f in changed if any(f == c or f.startswith(c + "/") for c in CODE_PATHS)]
-    return {"commit": rev.stdout.strip(), "dirty": bool(changed), "dirty_code": bool(code), "changed": changed}
+    return {"commit": rev.stdout.strip() if own else "", "dirty": bool(changed), "dirty_code": bool(code), "changed": changed}
 
 
 def load_policy(cfg: SweepConfig, env_cfg: LiberoEnvConfig):
@@ -312,6 +316,10 @@ def run_sweep(cfg: SweepConfig, run_dir: Path, repo: Path, resume: bool = False,
     not imported and run.json is written as before. Any other arm is recorded in run.json ("quant" and the
     "quantization" report); a resumed run must use the same arm. Kept out of SweepConfig so that fp32 run.json
     files, and resuming runs recorded before this option, stay exactly as they were."""
+    ids = [episode_id(cfg, *p) for p in plan(cfg)]
+    if len(set(ids)) != len(ids):  # e.g. --init-states 0 1 1: the copies would share a folder and count twice
+        raise SystemExit(f"the plan has episodes more than once: {sorted({i for i in ids if ids.count(i) > 1})[:5]}; "
+                         "give each level and initial state once")
     run_dir.mkdir(parents=True, exist_ok=True)
     log_path = run_dir / "episodes.jsonl"
     done, done_lines = {}, {}

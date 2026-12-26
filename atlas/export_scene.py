@@ -8,7 +8,7 @@ Output, in one directory:
   tex_<i>.png   the 2D textures the visual materials use
 
 The replay moves bodies, not geoms: an episode stores each body's world pose
-per step (see atlas/record.py) and the viewer places geoms at their fixed
+per step (poses.npy, see atlas/sweep.py) and the viewer places geoms at their fixed
 offsets inside their body. Quaternions are MuJoCo's (w, x, y, z).
 
 Visual geoms are the ones a camera draws: robosuite puts them in group 1,
@@ -33,6 +33,7 @@ GEOM_TYPES = {
     mujoco.mjtGeom.mjGEOM_MESH: "mesh",
 }
 VISUAL_GROUPS = (1,)
+DEFAULT_RGBA = np.array([0.5, 0.5, 0.5, 1.0], np.float32)  # a geom with any other colour is drawn in it, material or not
 TEXROLE_RGB = int(mujoco.mjtTextureRole.mjTEXROLE_RGB)
 
 
@@ -92,8 +93,8 @@ def export_scene(m: mujoco.MjModel, out_dir: Path, stock: bool = False) -> dict:
         if gtype is None or int(m.geom_group[g]) not in VISUAL_GROUPS:
             continue
         mat = int(m.geom_matid[g])
-        rgba = m.mat_rgba[mat] if mat >= 0 else m.geom_rgba[g]
-        if rgba[3] <= 0.0:
+        own = mat < 0 or not np.array_equal(m.geom_rgba[g], DEFAULT_RGBA)
+        if (m.geom_rgba[g] if own else m.mat_rgba[mat])[3] <= 0.0:
             continue
         geom = {
             "name": _name(m, mujoco.mjtObj.mjOBJ_GEOM, g),

@@ -2,7 +2,7 @@
 
 lerobot's LiberoEnv creates its simulator lazily, so SceneLiberoEnv is constructed for real here (from a stand-in
 task suite) and its reset runs lerobot's own reset against a stand-in simulator. Needs lerobot, libero and the
-LIBERO assets (scripts/fetch.py); skipped otherwise.
+LIBERO assets (README.md, "Run it"); skipped otherwise.
 """
 import importlib
 import sys

@@ -3,5 +3,7 @@ numpy
 scipy
 pyyaml
 pillow
+matplotlib
+mujoco==3.8.1  # as in pyproject.toml
 pytest
 pytest-cov

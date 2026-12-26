@@ -36,7 +36,7 @@ from scipy import ndimage
 import atlas.paths as P
 
 ROOMS_DIR = P.DATA / "rooms"
-COMPONENT = {5126: np.float32, 5125: np.uint32, 5123: np.uint16, 5121: np.uint8}
+COMPONENT = {5126: np.float32, 5125: np.uint32, 5123: np.uint16, 5121: np.uint8, 5122: np.int16, 5120: np.int8}
 NCOMP = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
 Y_UP_TO_Z_UP = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], dtype=np.float64)
 
@@ -59,6 +59,12 @@ def read_glb(path: Path) -> dict[str, Any]:
 
     def accessor(i: int) -> np.ndarray:
         a = gltf["accessors"][i]
+        values = stored(a)
+        if a.get("normalized"):  # integers that stand for 0..1 (unsigned) or -1..1 (signed), e.g. texture coordinates
+            return np.maximum(values.astype(np.float32) / np.iinfo(values.dtype).max, -1.0)
+        return values
+
+    def stored(a: dict) -> np.ndarray:
         v = gltf["bufferViews"][a["bufferView"]]
         n, dt = NCOMP[a["type"]], np.dtype(COMPONENT[a["componentType"]])
         stride = v.get("byteStride", n * dt.itemsize)
@@ -147,7 +153,15 @@ def align(Pz: np.ndarray, F: np.ndarray) -> dict[str, float]:
     ang = np.degrees(np.arctan2(fn[vertical, 1], fn[vertical, 0])) % 90.0
     h, e = np.histogram(ang, bins=180, range=(0, 90), weights=area[vertical])
     h = np.convolve(np.concatenate([h[-3:], h, h[:3]]), np.ones(7) / 7, mode="valid")  # circular smoothing
-    yaw = float(e[int(np.argmax(h))] + 0.25)
+    # Clean walls fall into one or two bins, so the smoothed peak is a flat top several bins wide. Take its centre:
+    # argmax is its first bin, up to 1.5 degrees low.
+    first = last = int(np.argmax(h))
+    top, n = h[first] * (1 - 1e-9), len(h)
+    while last - first < n and h[(first - 1) % n] >= top:
+        first -= 1
+    while last - first < n and h[(last + 1) % n] >= top:
+        last += 1
+    yaw = 0.5 * ((first + last) / 2 % n) + 0.25  # bins are 0.5 degrees wide
     if yaw > 45:
         yaw -= 90
     return {"floor_z": floor_z, "wall_angle_deg": yaw}

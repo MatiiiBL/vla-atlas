@@ -6,8 +6,10 @@ nothing here reads or writes the real ~/vla-atlas-data.
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
+import tomllib
 import types
 from pathlib import Path
 from types import SimpleNamespace
@@ -63,6 +65,13 @@ def test_libero_imported_after_paths_neither_prompts_nor_downloads(tmp_path):
     got = _fresh_import(tmp_path, "import libero.libero as L\nassert L.get_libero_path('assets') == str(P.LIBERO_ASSETS)",
                         VLA_ATLAS_DATA=str(tmp_path / "d"))
     assert (Path(got["LIBERO_CONFIG_PATH"]) / "config.yaml").exists()
+
+
+def test_every_package_under_atlas_is_installed():
+    """pyproject lists the packages: one left out is missing from a wheel or a non-editable install."""
+    listed = tomllib.loads((REPO / "pyproject.toml").read_text())["tool"]["setuptools"]["packages"]
+    on_disk = {".".join(p.parent.relative_to(REPO).parts) for p in (REPO / "atlas").rglob("__init__.py")}
+    assert set(listed) == on_disk
 
 
 # --- _write_libero_config, in process, against a fake installed `libero` ---------------------------------------
@@ -134,8 +143,12 @@ def fake_libero(monkeypatch):
 
 
 def test_assets_missing_is_an_error_that_says_how_to_fetch_them(data, fake_libero):
-    with pytest.raises(FileNotFoundError, match="scripts/fetch.py"):
+    with pytest.raises(FileNotFoundError) as e:
         P.point_libero_at_assets()
+    msg = str(e.value)
+    assert str(data / "libero_assets") in msg
+    assert "lerobot/libero-assets" in msg and "lerobot/libero-assets" in (REPO / "README.md").read_text()
+    assert all((REPO / f).exists() for f in re.findall(r"[\w/]+\.py", msg))  # names no script that does not exist
     assert fake_libero._assets_path_cache is None
 
 

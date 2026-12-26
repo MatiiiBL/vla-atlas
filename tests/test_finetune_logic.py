@@ -515,6 +515,12 @@ def test_render_task_output_feeds_the_dataset_and_resumes(R, tmp_path, monkeypat
     (out / "demo002.npz").unlink()  # past the deadline no new demo starts
     assert render(deadline=time.time() - 1)["rendered"] == 0 and not (out / "demo002.npz").exists()
 
+    before = (out / "task.json").read_text()
+    with pytest.raises(SystemExit, match="max_deg"):  # other settings: not a mix under a task.json that names one of them
+        R.render_task(npz, out, task=0, slots=2, max_deg=45.0, seed=0)
+    assert (out / "task.json").read_text() == before
+    assert render(max_demos=1)["rendered"] == 0  # the number of demos may differ (a smoke render, then all)
+
     name[0] = "another_task"  # the NPZ is for a different task than the suite's task 0
     other = tmp_path / "other" / "task0"
     with pytest.raises(ValueError, match="another_task"):

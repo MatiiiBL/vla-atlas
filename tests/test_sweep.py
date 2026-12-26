@@ -258,6 +258,26 @@ def test_git_state_sees_intent_to_add_renames(sweep, repo, moved):
     assert sweep.git_state(repo)["dirty_code"] is True
 
 
+@needs_git
+def test_git_state_of_a_folder_inside_another_repo_names_no_commit(sweep, repo):
+    """A ZIP of this project unpacked inside some other checkout: that repo's HEAD is not this code."""
+    inner = repo / "downloads" / "vla-atlas"
+    (inner / "atlas").mkdir(parents=True)
+    assert sweep.git_state(inner)["commit"] == ""
+
+
+@needs_git
+def test_git_state_accepts_the_checkout_by_another_name(sweep, repo, tmp_path):
+    """A symlink, or on macOS another letter case (cd keeps it as typed): still this project's own checkout."""
+    commit = sweep.git_state(repo)["commit"]
+    link = tmp_path / "link"
+    link.symlink_to(repo, target_is_directory=True)
+    assert commit and sweep.git_state(link)["commit"] == commit
+    other_case = repo.with_name(repo.name.swapcase())
+    if other_case.exists():
+        assert sweep.git_state(other_case)["commit"] == commit
+
+
 def test_machine_info_survives_missing_sysctl(sweep, monkeypatch):
     def no_sysctl(*a, **k):
         raise FileNotFoundError("sysctl")
@@ -547,6 +567,15 @@ def test_fresh_run_records_every_episode_once_in_plan_order(sweep, harness):
     assert h["started"] == h["sessions"][0]["started"]
 
 
+@pytest.mark.parametrize("repeated", [dict(init_states=[0, 1, 1]), dict(levels=[0.5, 1.0, 1.0]),
+                                      dict(levels=[1.0, 1.0000001])])  # two levels, one id (ids use %g)
+def test_a_plan_with_the_same_episode_twice_is_refused(sweep, harness, repeated):
+    """The second copy would overwrite the first one's files and be counted as another episode."""
+    with pytest.raises(SystemExit, match="more than once"):
+        harness.run(_cfg(sweep, **repeated))
+    assert harness.loads == 0 and harness.calls == [] and not harness.run_dir.exists()
+
+
 def test_existing_run_is_not_continued_without_resume(sweep, harness):
     cfg = _cfg(sweep)
     harness.run(cfg)
@@ -715,15 +744,30 @@ def test_cli_refuses_uncommitted_code_unless_allowed(cli, dirty_code, allow, run
     assert len(cli.calls) == int(runs)
 
 
-def test_cli_stop_by_sets_the_deadline_and_exits_3_when_reached(sweep, cli):
+def _set_clock(monkeypatch, now: str) -> None:
+    t = time.mktime(time.strptime(now, "%Y-%m-%d %H:%M"))
+    strftime = time.strftime
+    monkeypatch.setattr(time, "time", lambda: t)
+    monkeypatch.setattr(time, "strftime", lambda fmt, when=None: strftime(fmt, when or time.localtime(t)))
+
+
+def test_cli_refuses_to_run_without_a_commit_to_name(cli):
+    """Outside a git checkout (a ZIP download) there is no commit, so nothing could say what code ran."""
+    cli.git = {"commit": "", "dirty": False, "dirty_code": False, "changed": []}
+    with pytest.raises(SystemExit, match="--allow-dirty"):
+        cli.run(*ARGS)
+    assert cli.calls == []
+    cli.run(*ARGS, "--allow-dirty")
+    assert len(cli.calls) == 1
+
+
+def test_cli_stop_by_sets_the_deadline_and_exits_3_when_reached(sweep, cli, monkeypatch):
+    _set_clock(monkeypatch, "2026-12-08 01:00")
     cli.run(*ARGS, "--stop-by", "2026-12-08 07:30")
     assert cli.calls[0].deadline == time.mktime(time.strptime("2026-12-08 07:30", "%Y-%m-%d %H:%M"))
 
-    before = time.strftime("%Y-%m-%d")
     cli.run(*ARGS, "--stop-by", "07:45")  # documented: HH:MM is today
-    after = time.strftime("%Y-%m-%d")
-    assert cli.calls[1].deadline in {time.mktime(time.strptime(f"{d} 07:45", "%Y-%m-%d %H:%M"))
-                                     for d in (before, after)}
+    assert cli.calls[1].deadline == time.mktime(time.strptime("2026-12-08 07:45", "%Y-%m-%d %H:%M"))
 
     cli.raise_ = sweep.DeadlineReached("stopping")
     with pytest.raises(SystemExit) as e:
@@ -733,6 +777,17 @@ def test_cli_stop_by_sets_the_deadline_and_exits_3_when_reached(sweep, cli):
     cli.raise_ = RuntimeError("boom")
     with pytest.raises(RuntimeError):
         cli.run(*ARGS)
+
+
+def test_cli_stop_by_already_past_today_says_so_before_loading_anything(cli, monkeypatch, capsys):
+    """Started at 22:00 with "--stop-by 07:45": today's 07:45 is gone, so nothing could run. It used to load the
+    policy and stop with "0 episodes recorded". Still exit 3: scripts/safety_pilot.sh passes a bare HH:MM cutoff
+    and takes 3 as "past the cutoff"."""
+    _set_clock(monkeypatch, "2026-12-07 22:00")
+    with pytest.raises(SystemExit) as e:
+        cli.run(*ARGS, "--stop-by", "07:45")
+    assert e.value.code == 3 and cli.calls == []
+    assert '--stop-by "2026-12-08 07:45"' in capsys.readouterr().err  # what to pass for tomorrow morning
 
 
 # --- quantisation (--quant) -----------------------------------------------------------------------------------
