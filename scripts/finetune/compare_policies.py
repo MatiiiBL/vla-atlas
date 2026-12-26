@@ -1,6 +1,6 @@
 """Stock vs fine-tuned SmolVLA on the camera sweep: the analysis fixed in PLAN.md before the evaluation ran.
 
-  python scripts/finetune/compare_policies.py [--arms render [image stock]] [--runs-dir DIR] [--out DIR]
+  python scripts/finetune/compare_policies.py [--arms render [image ...]] [--runs-dir DIR] [--out DIR]
 
 Reads the eval runs written by scripts/finetune/overnight.sh (STAGE=eval): camft-<arm>-a and camft-<arm>-b
 (layouts 20-29 and 30-39) under ~/vla-atlas-data/runs, with arm "stock" the unmodified checkpoint. Every arm
@@ -70,6 +70,9 @@ def table(rows: list[dict]) -> list[dict]:
 
 
 def analyse(runs: Path, arms: list[str]) -> dict:
+    if "stock" in arms:
+        raise SystemExit('"stock" is the unmodified checkpoint here, so it cannot also name a fine-tuned arm: give the '
+                         "stock-view control its own name (its training folder and its camft-<arm>-a/-b runs)")
     rng = np.random.default_rng(0)
     data = {arm: load_arm(runs, arm) for arm in ["stock", *arms]}
     by = {arm: cells(eps) for arm, eps in data.items()}

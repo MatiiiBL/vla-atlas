@@ -11,6 +11,7 @@ import itertools
 import json
 import math
 import shutil
+import subprocess
 import sys
 from fractions import Fraction
 from pathlib import Path
@@ -529,9 +530,28 @@ def test_compare_policies_arm_not_run_yet_is_not_evaluated(tmp_path, capsys):
     assert "image: no paired cells yet" in capsys.readouterr().out
 
 
+def test_the_checkpoints_name_is_refused_as_a_fine_tuned_arm(tmp_path):
+    """Until the control is renamed (below): "--arms render stock" compared render with the checkpoint and printed it as
+    the control."""
+    write_arm(tmp_path, "stock", lambda i, lv: True)
+    write_arm(tmp_path, "render", lambda i, lv: True)
+    with pytest.raises(SystemExit, match="unmodified checkpoint"):
+        C.analyse(tmp_path, ["render", "stock"])
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+def test_overnight_eval_refuses_the_checkpoints_name_as_an_arm(tmp_path):
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "VLA_ATLAS_DATA": str(tmp_path / "data"), "STAGE": "eval",
+           "EVAL_ARMS": "render stock"}
+    r = subprocess.run(["bash", str(REPO / "scripts" / "finetune" / "overnight.sh"), "run", "now"], env=env,
+                       capture_output=True, text=True, timeout=60)
+    logs = "".join(p.read_text() for p in (tmp_path / "data").rglob("*.log"))
+    assert r.returncode == 2 and "unmodified checkpoint" in r.stdout + r.stderr + logs
+
+
 @pytest.mark.xfail(strict=True, reason="BUG: the stock-view control arm is named 'stock' (configs/finetune/"
-                   "stock.yaml), the same name compare_policies.py:78 and scripts/finetune/overnight.sh:104-105 "
-                   "give the unmodified checkpoint, so 'render vs stock-control' compares against the checkpoint")
+                   "stock.yaml), the name compare_policies.py and scripts/finetune/overnight.sh give the unmodified "
+                   "checkpoint. Both refuse it as a fine-tuned arm, so the control cannot be compared until it is renamed")
 def test_stock_control_arm_is_a_different_policy_from_the_checkpoint(tmp_path):
     # PLAN: "the augmentation claim needs render > stock-control, not only render > checkpoint"
     control = yaml.safe_load((REPO / "configs" / "finetune" / "stock.yaml").read_text())["name"]

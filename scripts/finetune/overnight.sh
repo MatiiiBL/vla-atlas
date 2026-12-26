@@ -35,6 +35,10 @@ WORK=$FT/overnight-$STAGE
 LOG=$WORK/overnight.log
 ERR=$WORK/overnight.err
 PIDF=$WORK/wrapper.pid
+case "$STAGE: $EVAL_ARMS " in eval:*" stock "*)
+  echo "EVAL_ARMS contains stock, which here is the unmodified checkpoint (always evaluated): the fine-tuned" \
+    "stock-view control would be skipped without a word; give it another name" >&2; exit 2 ;;
+esac
 mkdir -p "$WORK"
 export PYTHONPATH=$REPO  # this checkout's atlas/, not another workspace's editable install
 
