@@ -208,6 +208,8 @@ def apply(robosuite_env: Any, factor: str, level: float) -> dict[str, Any]:
     if factor == "colour":
         return apply_colour(robosuite_env, level)
     if factor == "background":  # built into the model at load time (atlas.room.install_room)
+        if level != BACKGROUND.stock and level not in ROOMS:  # the model was built stock: do not record it as a room
+            raise KeyError(f"no room for background level {level}; known: {sorted(ROOMS)}")
         name = ROOMS.get(level)
         info = {"room": name, "bodies": int(_model(robosuite_env).nbody)}
         if name:

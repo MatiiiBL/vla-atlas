@@ -450,6 +450,12 @@ def test_background_room_records_its_placement_and_source(scene, tmp_path, monke
         np.testing.assert_array_equal(v, before[k], err_msg=k)
 
 
+def test_background_level_without_a_room_raises(scene):
+    """Not a silent stock scene recorded as that level."""
+    with pytest.raises(KeyError, match="2.0"):
+        F.apply(scene.env, "background", 2.0)
+
+
 def test_unknown_factor_raises(scene):
     with pytest.raises(KeyError, match="texture"):
         F.apply(scene.env, "texture", 1.0)
