@@ -13,8 +13,9 @@ concurrency:
 
 jobs:
   test:
-    # Light job: no torch, lerobot, MuJoCo or LIBERO assets. Tests that need them
-    # skip themselves (pytest.importorskip / ATLAS_SIM_TESTS); run those locally.
+    # Light job: no torch, lerobot or LIBERO assets. Tests that need them skip
+    # themselves (pytest.importorskip / ATLAS_SIM_TESTS); run those locally.
+    # MuJoCo is here for the tests on small compiled models; none of them renders.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -28,4 +29,22 @@ jobs:
       - name: pytest
         env:
           PYTHONPATH: .
+          MUJOCO_GL: disable
         run: python -m pytest tests -q -rs --cov=atlas --cov=scripts --cov-report=term
+
+  viewer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: viewer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: viewer/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
