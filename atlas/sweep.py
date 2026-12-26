@@ -312,6 +312,10 @@ def run_sweep(cfg: SweepConfig, run_dir: Path, repo: Path, resume: bool = False,
     not imported and run.json is written as before. Any other arm is recorded in run.json ("quant" and the
     "quantization" report); a resumed run must use the same arm. Kept out of SweepConfig so that fp32 run.json
     files, and resuming runs recorded before this option, stay exactly as they were."""
+    ids = [episode_id(cfg, *p) for p in plan(cfg)]
+    if len(set(ids)) != len(ids):  # e.g. --init-states 0 1 1: the copies would share a folder and count twice
+        raise SystemExit(f"the plan has episodes more than once: {sorted({i for i in ids if ids.count(i) > 1})[:5]}; "
+                         "give each level and initial state once")
     run_dir.mkdir(parents=True, exist_ok=True)
     log_path = run_dir / "episodes.jsonl"
     done, done_lines = {}, {}

@@ -547,6 +547,15 @@ def test_fresh_run_records_every_episode_once_in_plan_order(sweep, harness):
     assert h["started"] == h["sessions"][0]["started"]
 
 
+@pytest.mark.parametrize("repeated", [dict(init_states=[0, 1, 1]), dict(levels=[0.5, 1.0, 1.0]),
+                                      dict(levels=[1.0, 1.0000001])])  # two levels, one id (ids use %g)
+def test_a_plan_with_the_same_episode_twice_is_refused(sweep, harness, repeated):
+    """The second copy would overwrite the first one's files and be counted as another episode."""
+    with pytest.raises(SystemExit, match="more than once"):
+        harness.run(_cfg(sweep, **repeated))
+    assert harness.loads == 0 and harness.calls == [] and not harness.run_dir.exists()
+
+
 def test_existing_run_is_not_continued_without_resume(sweep, harness):
     cfg = _cfg(sweep)
     harness.run(cfg)
